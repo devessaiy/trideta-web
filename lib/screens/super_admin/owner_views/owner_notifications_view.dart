@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 import 'package:trideta_v2/screens/super_admin/owner_views/school_master_details_screen.dart';
 
 class OwnerNotificationsView extends StatefulWidget {
@@ -90,88 +91,173 @@ class _OwnerNotificationsViewState extends State<OwnerNotificationsView> {
     }
   }
 
+  // ===========================================================================
+  // 🖼️ UI ONLY — presentation below. Loading, filtering and mark-as-read
+  // above are unchanged.
+  // ===========================================================================
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
     Color primaryColor = Theme.of(context).primaryColor;
 
     final filtered = _filtered;
 
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        title: const Text("Notifications", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        centerTitle: true,
-        actions: [
-          if (_unreadCount > 0)
-            TextButton(
-              onPressed: _markAllAsRead,
-              child: Text("Mark all read", style: TextStyle(color: primaryColor, fontWeight: FontWeight.w600, fontSize: 12)),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: [
-                    _buildFilterChip("All", "all", isDark, textColor, primaryColor),
-                    ..._typeLabels.entries.map((e) => Padding(
-                          padding: const EdgeInsets.only(left: 10),
-                          child: _buildFilterChip(e.value, e.key, isDark, textColor, primaryColor),
-                        )),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              child: _isLoading && _notifications.isEmpty
-                  ? Center(child: TridetaLoader(color: primaryColor))
-                  : _hasError && _notifications.isEmpty
-                      ? Center(child: Text("Failed to load notifications.", style: TextStyle(color: textColor)))
-                      : RefreshIndicator(
-                          onRefresh: _fetchNotifications,
-                          color: primaryColor,
-                          child: filtered.isEmpty
-                              ? ListView(
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  children: [
-                                    SizedBox(
-                                      height: MediaQuery.of(context).size.height * 0.5,
-                                      child: Center(
-                                        child: Text("No notifications here.",
-                                            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey.shade500)),
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : ListView.builder(
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.only(top: 4, bottom: 40),
-                                  itemCount: filtered.length,
-                                  itemBuilder: (context, index) =>
-                                      _buildNotificationTile(filtered[index], isDark, textColor, cardColor),
+      backgroundColor: PUi.bg(isDark),
+      body: PBackdrop(
+        accent: primaryColor,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final double side = constraints.maxWidth >= 900 ? 40 : 20;
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 820),
+                  child: Column(
+                    children: [
+                      // ─── TOP BAR ───
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(side - 8, 8, side, 0),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: () => Navigator.maybePop(context),
+                              style: IconButton.styleFrom(
+                                backgroundColor: PUi.surface(isDark),
+                                side: BorderSide(color: PUi.border(isDark)),
+                                minimumSize: const Size(44, 44),
+                              ),
+                              icon: Icon(
+                                Icons.arrow_back_rounded,
+                                color: PUi.ink(isDark),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                "Notifications",
+                                style: PUi.title(isDark, size: 26),
+                              ),
+                            ),
+                            if (_unreadCount > 0)
+                              TextButton(
+                                onPressed: _markAllAsRead,
+                                style: TextButton.styleFrom(
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
                                 ),
+                                child: Text(
+                                  "Mark all read",
+                                  style: TextStyle(
+                                    color: primaryColor,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-            ),
-          ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // ─── TYPE FILTERS ───
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: side),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          child: Row(
+                            children: [
+                              _buildFilterChip("All", "all", isDark, primaryColor),
+                              ..._typeLabels.entries.map(
+                                (e) => _buildFilterChip(
+                                  e.value,
+                                  e.key,
+                                  isDark,
+                                  primaryColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      Expanded(
+                        child: _isLoading && _notifications.isEmpty
+                            ? Center(child: TridetaLoader(color: primaryColor))
+                            : _hasError && _notifications.isEmpty
+                            ? Center(
+                                child: PEmptyState(
+                                  title: "Failed to load notifications.",
+                                  message: "Pull down to try again.",
+                                  accent: primaryColor,
+                                ),
+                              )
+                            : RefreshIndicator(
+                                onRefresh: _fetchNotifications,
+                                color: primaryColor,
+                                child: filtered.isEmpty
+                                    ? ListView(
+                                        physics:
+                                            const AlwaysScrollableScrollPhysics(),
+                                        children: [
+                                          SizedBox(
+                                            height:
+                                                MediaQuery.of(
+                                                  context,
+                                                ).size.height *
+                                                0.5,
+                                            child: Center(
+                                              child: PEmptyState(
+                                                title: "No notifications here.",
+                                                accent: primaryColor,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : ListView.builder(
+                                        physics:
+                                            const AlwaysScrollableScrollPhysics(),
+                                        padding: EdgeInsets.fromLTRB(
+                                          side,
+                                          4,
+                                          side,
+                                          40,
+                                        ),
+                                        itemCount: filtered.length,
+                                        itemBuilder: (context, index) =>
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: _buildNotificationTile(
+                                                filtered[index],
+                                                isDark,
+                                              ),
+                                            ),
+                                      ),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildNotificationTile(Map<String, dynamic> notification, bool isDark, Color textColor, Color cardColor) {
+  Widget _buildNotificationTile(
+    Map<String, dynamic> notification,
+    bool isDark,
+  ) {
     final type = notification['type'] as String;
     final isUnread = notification['is_read'] != true;
     final date = DateTime.parse(notification['created_at']).toLocal();
@@ -204,87 +290,114 @@ class _OwnerNotificationsViewState extends State<OwnerNotificationsView> {
         color = Colors.grey;
     }
 
-    return Column(
-      children: [
-        Material(
-          color: isUnread ? color.withValues(alpha: 0.04) : Colors.transparent,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-            leading: Stack(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
-                  child: Icon(icon, color: color, size: 20),
-                ),
-                if (isUnread)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(color: color, shape: BoxShape.circle, border: Border.all(color: cardColor, width: 2)),
-                    ),
-                  ),
-              ],
-            ),
-            title: Text(
-              notification['title'] ?? '',
-              style: TextStyle(fontWeight: isUnread ? FontWeight.bold : FontWeight.w600, fontSize: 14, color: textColor),
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(notification['body'] ?? '', style: TextStyle(fontSize: 12, color: Colors.grey.shade500, height: 1.3)),
-                  const SizedBox(height: 4),
-                  Text(DateFormat('MMM dd, yyyy • hh:mm a').format(date),
-                      style: TextStyle(fontSize: 10, color: Colors.grey.shade400)),
-                ],
+    return PCard(
+      radius: 26,
+      padding: const EdgeInsets.all(16),
+      color: isUnread ? PUi.tint(color, isDark, 0.04) : null,
+      borderColor: isUnread ? color.withValues(alpha: 0.3) : null,
+      onTap: () {
+        _markAsRead(notification);
+        if (notification['school_id'] != null) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => SchoolMasterDetailsScreen(
+                school: {'id': notification['school_id']},
               ),
             ),
-            isThreeLine: true,
-            onTap: () {
-              _markAsRead(notification);
-              if (notification['school_id'] != null) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SchoolMasterDetailsScreen(school: {'id': notification['school_id']}),
+          );
+        }
+      },
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              PIconBadge(icon: icon, color: color, size: 46, iconSize: 22),
+              if (isUnread)
+                Positioned(
+                  right: -1,
+                  top: -1,
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: PUi.surface(isDark), width: 2),
+                    ),
                   ),
-                );
-              }
-            },
+                ),
+            ],
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 88, right: 24),
-          child: Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200),
-        ),
-      ],
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  notification['title'] ?? '',
+                  style: TextStyle(
+                    fontWeight: isUnread ? FontWeight.w800 : FontWeight.w600,
+                    fontSize: 14.5,
+                    color: PUi.ink(isDark),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  notification['body'] ?? '',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: PUi.muted(isDark),
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  DateFormat('MMM dd, yyyy • hh:mm a').format(date),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: PUi.muted(isDark).withValues(alpha: 0.8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildFilterChip(String label, String value, bool isDark, Color textColor, Color primaryColor) {
+  Widget _buildFilterChip(
+    String label,
+    String value,
+    bool isDark,
+    Color primaryColor,
+  ) {
     bool isSelected = _typeFilter == value;
-    return GestureDetector(
-      onTap: () => setState(() => _typeFilter = value),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? primaryColor.withValues(alpha: 0.1) : (isDark ? const Color(0xFF1E1E1E) : Colors.white),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? primaryColor : (isDark ? Colors.white24 : Colors.grey.shade300), width: 1.5),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? primaryColor : (isDark ? Colors.white70 : Colors.grey.shade600),
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-            fontSize: 12,
+    return Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: GestureDetector(
+        onTap: () => setState(() => _typeFilter = value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+          decoration: BoxDecoration(
+            color: isSelected ? primaryColor : PUi.surface(isDark),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(
+              color: isSelected ? primaryColor : PUi.border(isDark),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : PUi.muted(isDark),
+              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              fontSize: 13,
+            ),
           ),
         ),
       ),

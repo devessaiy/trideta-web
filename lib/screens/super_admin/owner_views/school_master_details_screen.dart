@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
 class SchoolMasterDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> school;
@@ -440,12 +441,13 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
 
   // ── BUILD ────────────────────────────────────────────────────────
 
+  // ===========================================================================
+  // 🖼️ UI ONLY — presentation below. Data loading, status changes, free-access
+  // toggle and the payment sheet above are unchanged.
+  // ===========================================================================
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    final Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
     final Color primaryColor = Theme.of(context).primaryColor;
 
     final String status = _school['subscription_status']?.toString() ?? 'active';
@@ -456,388 +458,683 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
     final String tier = (_school['subscription_tier'] ?? 'tier_1').toString();
     final tierMeta = _tierInfo[tier];
 
-    Color statusColor = isActive ? Colors.green : (isPaused ? Colors.orange : Colors.red);
-    String displayStatus = isActive ? 'ACTIVE' : (isPaused ? 'PAUSED (OWING)' : 'TERMINATED');
+    Color statusColor = isActive
+        ? Colors.green
+        : (isPaused ? Colors.orange : Colors.red);
+    String displayStatus = isActive
+        ? 'ACTIVE'
+        : (isPaused ? 'PAUSED (OWING)' : 'TERMINATED');
 
     String? expiryText;
-    if (!isFreeGranted && tier != 'tier_1' && _school['subscription_expiry_date'] != null) {
+    if (!isFreeGranted &&
+        tier != 'tier_1' &&
+        _school['subscription_expiry_date'] != null) {
       final expiry = DateTime.tryParse(_school['subscription_expiry_date']);
       if (expiry != null) {
         final daysLeft = expiry.difference(DateTime.now()).inDays;
         expiryText = daysLeft < 0
             ? "Expired ${-daysLeft} day${-daysLeft == 1 ? '' : 's'} ago"
             : daysLeft == 0
-                ? "Expires today"
-                : "$daysLeft day${daysLeft == 1 ? '' : 's'} remaining";
+            ? "Expires today"
+            : "$daysLeft day${daysLeft == 1 ? '' : 's'} remaining";
       }
     }
 
+    final header = _buildSchoolHeader(isDark, primaryColor);
+    final statusCard = _buildStatusCard(
+      isDark: isDark,
+      statusColor: statusColor,
+      displayStatus: displayStatus,
+      isActive: isActive,
+      isTerminated: isTerminated,
+      isFreeGranted: isFreeGranted,
+      tier: tier,
+      tierMeta: tierMeta,
+      expiryText: expiryText,
+    );
+    final metrics = Row(
+      children: [
+        Expanded(
+          child: _buildMetricCard(
+            "Students",
+            _studentCount.toString(),
+            Icons.groups_rounded,
+            Colors.blue,
+            isDark,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _buildMetricCard(
+            "Active Staff",
+            _staffCount.toString(),
+            Icons.badge_rounded,
+            Colors.purple,
+            isDark,
+          ),
+        ),
+      ],
+    );
+    final chart = _buildUsageChart(isDark, primaryColor);
+    final ledger = _buildLedger(isDark);
+    final audit = _buildAudit(isDark);
+
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text("Intelligence Hub", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
-      ),
-      body: _isLoading
-          ? Center(child: TridetaLoader(color: primaryColor))
-          : AbsorbPointer(
-              absorbing: _isActionInProgress,
-              child: Stack(
-                children: [
-                  SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // ─── HEADER ───
-                        Container(
-                          width: double.infinity,
-                          color: cardColor,
-                          padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 24),
-                          child: Column(
-                            children: [
-                              CircleAvatar(
-                                radius: 45,
-                                backgroundColor: primaryColor.withValues(alpha: 0.1),
-                                backgroundImage: _school['logo_url'] != null ? NetworkImage(_school['logo_url']) : null,
-                                child: _school['logo_url'] == null
-                                    ? Icon(Icons.domain_rounded, size: 40, color: primaryColor)
-                                    : null,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(_school['name'] ?? 'Unnamed School',
-                                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: textColor)),
-                              const SizedBox(height: 4),
-                              Text(_school['acronym'] ?? '', style: TextStyle(color: Colors.grey.shade500)),
-                            ],
-                          ),
-                        ),
-
-                        // ─── SUBSCRIPTION STATUS CARD ───
-                        Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: cardColor,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: statusColor.withValues(alpha: 0.3)),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: statusColor.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(displayStatus,
-                                          style: TextStyle(color: statusColor, fontWeight: FontWeight.w900, fontSize: 12)),
-                                    ),
-                                    if (isFreeGranted)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                        decoration: BoxDecoration(
-                                            color: Colors.teal.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
-                                        child: const Text("FREE/GRANTED",
-                                            style: TextStyle(color: Colors.teal, fontWeight: FontWeight.w900, fontSize: 12)),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  tierMeta != null
-                                      ? "${tierMeta['label']} (${tier.toUpperCase()}) • ${currencyFormat.format(tierMeta['price_per_term'] ?? 0)}/term"
-                                      : tier.toUpperCase(),
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: textColor),
-                                ),
-                                if (expiryText != null) ...[
-                                  const SizedBox(height: 4),
-                                  Text(expiryText,
-                                      style: TextStyle(
-                                        color: expiryText.contains('Expired') ? Colors.red : Colors.grey.shade500,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      )),
-                                ],
-                                const Divider(height: 28),
-
-                                // Free/Granted toggle
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text("Free / Granted Access",
-                                        style: TextStyle(fontWeight: FontWeight.w600, color: textColor, fontSize: 13)),
-                                    Switch(
-                                      value: isFreeGranted,
-                                      activeThumbColor: Colors.teal,
-                                      onChanged: (v) => _confirmAndSetFreeGranted(v),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-
-                                // Status action buttons
-                                Wrap(
-                                  spacing: 10,
-                                  runSpacing: 10,
-                                  children: [
-                                    if (!isActive)
-                                      _statusButton("Reactivate", Colors.green, Icons.check_circle_outline_rounded,
-                                          () => _confirmAndSetStatus('active', destructive: false)),
-                                    if (isActive)
-                                      _statusButton("Pause", Colors.orange, Icons.pause_circle_outline_rounded,
-                                          () => _confirmAndSetStatus('paused_payment', destructive: false)),
-                                    if (!isTerminated)
-                                      _statusButton("Terminate", Colors.red, Icons.block_rounded,
-                                          () => _confirmAndSetStatus('terminated', destructive: true)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        // ─── USAGE STATS ───
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                  child: _buildMetricCard("Students", _studentCount.toString(), Icons.groups_rounded,
-                                      Colors.blue, cardColor, textColor)),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                  child: _buildMetricCard("Active Staff", _staffCount.toString(), Icons.badge_rounded,
-                                      Colors.purple, cardColor, textColor)),
-                            ],
-                          ),
-                        ),
-
-                        // ─── USAGE GRAPH ───
-                        const SizedBox(height: 24),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Container(
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              color: cardColor,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.insights_rounded, color: Colors.orange, size: 20),
-                                    const SizedBox(width: 8),
-                                    Text("WEEKLY ACTIVITY",
-                                        style: TextStyle(
-                                            color: Colors.grey.shade500, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
-                                  ],
-                                ),
-                                const SizedBox(height: 24),
-                                SizedBox(
-                                  height: 100,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: List.generate(7, (index) {
-                                      int maxUsage = _weeklyUsage.reduce((curr, next) => curr > next ? curr : next);
-                                      if (maxUsage == 0) maxUsage = 1;
-                                      double heightFactor = (_weeklyUsage[index] / maxUsage).clamp(0.1, 1.0);
-                                      return Column(
-                                        mainAxisAlignment: MainAxisAlignment.end,
+      backgroundColor: PUi.bg(isDark),
+      body: PBackdrop(
+        accent: primaryColor,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              // ─── TOP BAR ───
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 20, 0),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      style: IconButton.styleFrom(
+                        backgroundColor: PUi.surface(isDark),
+                        side: BorderSide(color: PUi.border(isDark)),
+                        minimumSize: const Size(44, 44),
+                      ),
+                      icon: Icon(
+                        Icons.arrow_back_rounded,
+                        color: PUi.ink(isDark),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      "Intelligence Hub",
+                      style: PUi.title(isDark, size: 22),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: _isLoading
+                    ? Center(child: TridetaLoader(color: primaryColor))
+                    : AbsorbPointer(
+                        absorbing: _isActionInProgress,
+                        child: Stack(
+                          children: [
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final bool wide = constraints.maxWidth >= 900;
+                                final Widget body = wide
+                                    ? Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          Container(
-                                            width: 18,
-                                            height: 80 * heightFactor,
-                                            decoration: BoxDecoration(
-                                              borderRadius: BorderRadius.circular(6),
-                                              gradient: LinearGradient(
-                                                colors: [primaryColor, primaryColor.withValues(alpha: 0.4)],
-                                                begin: Alignment.topCenter,
-                                                end: Alignment.bottomCenter,
-                                              ),
+                                          Expanded(
+                                            flex: 5,
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                header,
+                                                const SizedBox(height: 22),
+                                                statusCard,
+                                                const SizedBox(height: 22),
+                                                metrics,
+                                                const SizedBox(height: 22),
+                                                chart,
+                                              ],
                                             ),
                                           ),
-                                          const SizedBox(height: 8),
-                                          Text(["M", "T", "W", "T", "F", "S", "S"][index],
-                                              style: TextStyle(fontSize: 10, color: Colors.grey.shade500, fontWeight: FontWeight.bold)),
+                                          const SizedBox(width: 32),
+                                          Expanded(
+                                            flex: 6,
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                ledger,
+                                                const SizedBox(height: 32),
+                                                audit,
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          header,
+                                          const SizedBox(height: 20),
+                                          statusCard,
+                                          const SizedBox(height: 20),
+                                          metrics,
+                                          const SizedBox(height: 20),
+                                          chart,
+                                          const SizedBox(height: 30),
+                                          ledger,
+                                          const SizedBox(height: 30),
+                                          audit,
                                         ],
                                       );
-                                    }),
+
+                                return SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  padding: EdgeInsets.fromLTRB(
+                                    wide ? 40 : 20,
+                                    wide ? 28 : 16,
+                                    wide ? 40 : 20,
+                                    120,
                                   ),
+                                  child: Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 1180,
+                                      ),
+                                      child: body,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            if (_isActionInProgress)
+                              Container(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                child: Center(
+                                  child: TridetaLoader(color: primaryColor),
                                 ),
-                              ],
-                            ),
-                          ),
+                              ),
+                          ],
                         ),
-
-                        // ─── PAYMENT HISTORY ───
-                        const SizedBox(height: 30),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Text("FINANCIAL LEDGER",
-                              style: TextStyle(color: Colors.grey.shade500, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
-                        ),
-                        const SizedBox(height: 10),
-                        if (_paymentHistory.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Center(child: Text("No payment records found.", style: TextStyle(color: Colors.grey.shade500))),
-                          )
-                        else
-                          Container(
-                            color: cardColor,
-                            child: ListView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _paymentHistory.length,
-                              itemBuilder: (context, index) {
-                                final payment = _paymentHistory[index];
-                                DateTime date = DateTime.parse(payment['created_at']).toLocal();
-                                final isPending = payment['status'] == 'pending';
-                                final isFailed = payment['status'] == 'failed';
-                                final provider = (payment['provider'] ?? 'manual').toString();
-
-                                return Column(
-                                  children: [
-                                    ListTile(
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                                      leading: Container(
-                                        padding: const EdgeInsets.all(10),
-                                        decoration: BoxDecoration(
-                                          color: (isFailed ? Colors.red : (isPending ? Colors.orange : Colors.green))
-                                              .withValues(alpha: 0.1),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(
-                                          isFailed ? Icons.close_rounded : (isPending ? Icons.hourglass_top_rounded : Icons.arrow_downward_rounded),
-                                          color: isFailed ? Colors.red : (isPending ? Colors.orange : Colors.green),
-                                          size: 20,
-                                        ),
-                                      ),
-                                      title: Text(currencyFormat.format(payment['amount_paid'] ?? 0),
-                                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: textColor)),
-                                      subtitle: Text(
-                                        "${(payment['tier_paid_for'] ?? '').toString().toUpperCase()} • ${payment['payment_cycle']} • ${provider.toUpperCase()}",
-                                        style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.w600),
-                                      ),
-                                      trailing: Text(DateFormat('MMM dd, yyyy').format(date),
-                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade400)),
-                                    ),
-                                    if (index != _paymentHistory.length - 1)
-                                      Padding(
-                                        padding: const EdgeInsets.only(left: 80, right: 24),
-                                        child: Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200),
-                                      ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-
-                        // ─── AUDIT / STATUS HISTORY ───
-                        const SizedBox(height: 30),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Text("STATUS & AUDIT HISTORY",
-                              style: TextStyle(color: Colors.grey.shade500, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
-                        ),
-                        const SizedBox(height: 10),
-                        if (_auditLog.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Center(child: Text("No audit history yet.", style: TextStyle(color: Colors.grey.shade500))),
-                          )
-                        else
-                          Container(
-                            color: cardColor,
-                            child: ListView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _auditLog.length,
-                              itemBuilder: (context, index) {
-                                final entry = _auditLog[index];
-                                DateTime date = DateTime.parse(entry['created_at']).toLocal();
-                                return Column(
-                                  children: [
-                                    ListTile(
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                                      leading: Icon(_iconForAction(entry['action']), color: Colors.grey.shade500, size: 20),
-                                      title: Text(_formatAction(entry['action']),
-                                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: textColor)),
-                                      subtitle: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          if (entry['previous_value'] != null || entry['new_value'] != null)
-                                            Text(
-                                              "${entry['previous_value'] ?? '—'} → ${entry['new_value'] ?? '—'}",
-                                              style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
-                                            ),
-                                          if (entry['reason'] != null && entry['reason'].toString().isNotEmpty)
-                                            Text('"${entry['reason']}"',
-                                                style: TextStyle(fontSize: 11, color: Colors.grey.shade400, fontStyle: FontStyle.italic)),
-                                          Text("by ${entry['_admin_name']} • ${DateFormat('MMM dd, yyyy • hh:mm a').format(date)}",
-                                              style: TextStyle(fontSize: 10, color: Colors.grey.shade400)),
-                                        ],
-                                      ),
-                                      isThreeLine: true,
-                                    ),
-                                    if (index != _auditLog.length - 1)
-                                      Padding(
-                                        padding: const EdgeInsets.only(left: 60, right: 24),
-                                        child: Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200),
-                                      ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-
-                        const SizedBox(height: 100),
-                      ],
-                    ),
-                  ),
-                  if (_isActionInProgress)
-                    Container(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      child: Center(child: TridetaLoader(color: primaryColor)),
-                    ),
-                ],
+                      ),
               ),
-            ),
+            ],
+          ),
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: primaryColor,
         elevation: 4,
+        shape: const StadiumBorder(),
         onPressed: () => _showPaymentBottomSheet(primaryColor, isDark),
         icon: const Icon(Icons.add_card_rounded, color: Colors.white),
-        label: const Text("RECORD PAYMENT",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1)),
+        label: const Text(
+          "RECORD PAYMENT",
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
+          ),
+        ),
       ),
     );
   }
 
-  Widget _statusButton(String label, Color color, IconData icon, VoidCallback onPressed) {
+  // ─── HEADER ───
+  Widget _buildSchoolHeader(bool isDark, Color primaryColor) {
+    return PCard(
+      radius: 30,
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: primaryColor.withValues(alpha: 0.4),
+                  width: 2,
+                ),
+              ),
+              child: CircleAvatar(
+                radius: 46,
+                backgroundColor: PUi.tint(primaryColor, isDark, 0.12),
+                backgroundImage: _school['logo_url'] != null
+                    ? NetworkImage(_school['logo_url'])
+                    : null,
+                child: _school['logo_url'] == null
+                    ? Icon(Icons.domain_rounded, size: 40, color: primaryColor)
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              _school['name'] ?? 'Unnamed School',
+              textAlign: TextAlign.center,
+              style: PUi.title(isDark, size: 24),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _school['acronym'] ?? '',
+              style: TextStyle(
+                color: PUi.muted(isDark),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── SUBSCRIPTION STATUS ───
+  Widget _buildStatusCard({
+    required bool isDark,
+    required Color statusColor,
+    required String displayStatus,
+    required bool isActive,
+    required bool isTerminated,
+    required bool isFreeGranted,
+    required String tier,
+    required Map<String, dynamic>? tierMeta,
+    required String? expiryText,
+  }) {
+    return PCard(
+      radius: 30,
+      padding: const EdgeInsets.all(22),
+      borderColor: statusColor.withValues(alpha: 0.35),
+      borderWidth: 1.5,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              PPill(text: displayStatus, color: statusColor),
+              if (isFreeGranted)
+                const PPill(text: "FREE/GRANTED", color: Colors.teal),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text(
+            tierMeta != null
+                ? "${tierMeta['label']} (${tier.toUpperCase()}) • ${currencyFormat.format(tierMeta['price_per_term'] ?? 0)}/term"
+                : tier.toUpperCase(),
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 15.5,
+              height: 1.35,
+              color: PUi.ink(isDark),
+            ),
+          ),
+          if (expiryText != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              expiryText,
+              style: TextStyle(
+                color: expiryText.contains('Expired')
+                    ? Colors.red
+                    : PUi.muted(isDark),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            child: Divider(height: 1, color: PUi.border(isDark)),
+          ),
+
+          // Free/Granted toggle
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  "Free / Granted Access",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: PUi.ink(isDark),
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              Switch(
+                value: isFreeGranted,
+                activeThumbColor: Colors.teal,
+                onChanged: (v) => _confirmAndSetFreeGranted(v),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Status action buttons
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              if (!isActive)
+                _statusButton(
+                  "Reactivate",
+                  Colors.green,
+                  Icons.check_circle_outline_rounded,
+                  () => _confirmAndSetStatus('active', destructive: false),
+                ),
+              if (isActive)
+                _statusButton(
+                  "Pause",
+                  Colors.orange,
+                  Icons.pause_circle_outline_rounded,
+                  () => _confirmAndSetStatus('paused_payment', destructive: false),
+                ),
+              if (!isTerminated)
+                _statusButton(
+                  "Terminate",
+                  Colors.red,
+                  Icons.block_rounded,
+                  () => _confirmAndSetStatus('terminated', destructive: true),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── WEEKLY ACTIVITY ───
+  Widget _buildUsageChart(bool isDark, Color primaryColor) {
+    return PCard(
+      radius: 30,
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const PIconBadge(
+                icon: Icons.insights_rounded,
+                color: Colors.orange,
+                size: 38,
+                iconSize: 18,
+              ),
+              const SizedBox(width: 12),
+              Text("WEEKLY ACTIVITY", style: PUi.sectionLabel(isDark)),
+            ],
+          ),
+          const SizedBox(height: 26),
+          SizedBox(
+            height: 110,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: List.generate(7, (index) {
+                int maxUsage = _weeklyUsage.reduce(
+                  (curr, next) => curr > next ? curr : next,
+                );
+                if (maxUsage == 0) maxUsage = 1;
+                double heightFactor = (_weeklyUsage[index] / maxUsage).clamp(
+                  0.1,
+                  1.0,
+                );
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 80 * heightFactor,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        gradient: LinearGradient(
+                          colors: [
+                            primaryColor,
+                            primaryColor.withValues(alpha: 0.4),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      ["M", "T", "W", "T", "F", "S", "S"][index],
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: PUi.muted(isDark),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String text, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 14),
+      child: Text(text, style: PUi.sectionLabel(isDark)),
+    );
+  }
+
+  // ─── PAYMENT HISTORY ───
+  Widget _buildLedger(bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionLabel("FINANCIAL LEDGER", isDark),
+        if (_paymentHistory.isEmpty)
+          PCard(
+            radius: 26,
+            padding: const EdgeInsets.all(28),
+            child: Center(
+              child: Text(
+                "No payment records found.",
+                style: TextStyle(color: PUi.muted(isDark)),
+              ),
+            ),
+          )
+        else
+          PCard(
+            radius: 26,
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (int index = 0; index < _paymentHistory.length; index++) ...[
+                  if (index > 0)
+                    Divider(
+                      height: 1,
+                      color: PUi.border(isDark),
+                      indent: 20,
+                      endIndent: 20,
+                    ),
+                  _buildPaymentRow(_paymentHistory[index], isDark),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPaymentRow(Map<String, dynamic> payment, bool isDark) {
+    DateTime date = DateTime.parse(payment['created_at']).toLocal();
+    final isPending = payment['status'] == 'pending';
+    final isFailed = payment['status'] == 'failed';
+    final provider = (payment['provider'] ?? 'manual').toString();
+    final Color c = isFailed
+        ? Colors.red
+        : (isPending ? Colors.orange : Colors.green);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Row(
+        children: [
+          PIconBadge(
+            icon: isFailed
+                ? Icons.close_rounded
+                : (isPending
+                      ? Icons.hourglass_top_rounded
+                      : Icons.arrow_downward_rounded),
+            color: c,
+            size: 46,
+            iconSize: 20,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  currencyFormat.format(payment['amount_paid'] ?? 0),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: PUi.ink(isDark),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  "${(payment['tier_paid_for'] ?? '').toString().toUpperCase()} • ${payment['payment_cycle']} • ${provider.toUpperCase()}",
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: PUi.muted(isDark),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            DateFormat('MMM dd, yyyy').format(date),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: PUi.muted(isDark),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── AUDIT / STATUS HISTORY ───
+  Widget _buildAudit(bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionLabel("STATUS & AUDIT HISTORY", isDark),
+        if (_auditLog.isEmpty)
+          PCard(
+            radius: 26,
+            padding: const EdgeInsets.all(28),
+            child: Center(
+              child: Text(
+                "No audit history yet.",
+                style: TextStyle(color: PUi.muted(isDark)),
+              ),
+            ),
+          )
+        else
+          PCard(
+            radius: 26,
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (int index = 0; index < _auditLog.length; index++) ...[
+                  if (index > 0)
+                    Divider(
+                      height: 1,
+                      color: PUi.border(isDark),
+                      indent: 20,
+                      endIndent: 20,
+                    ),
+                  _buildAuditRow(_auditLog[index], isDark),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildAuditRow(Map<String, dynamic> entry, bool isDark) {
+    DateTime date = DateTime.parse(entry['created_at']).toLocal();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PIconBadge(
+            icon: _iconForAction(entry['action']),
+            color: PUi.muted(isDark),
+            size: 42,
+            iconSize: 19,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _formatAction(entry['action']),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: PUi.ink(isDark),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (entry['previous_value'] != null ||
+                    entry['new_value'] != null)
+                  Text(
+                    "${entry['previous_value'] ?? '—'} → ${entry['new_value'] ?? '—'}",
+                    style: TextStyle(fontSize: 12, color: PUi.muted(isDark)),
+                  ),
+                if (entry['reason'] != null &&
+                    entry['reason'].toString().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '"${entry['reason']}"',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: PUi.muted(isDark),
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  "by ${entry['_admin_name']} • ${DateFormat('MMM dd, yyyy • hh:mm a').format(date)}",
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: PUi.muted(isDark).withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusButton(
+    String label,
+    Color color,
+    IconData icon,
+    VoidCallback onPressed,
+  ) {
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
         foregroundColor: color,
-        side: BorderSide(color: color.withValues(alpha: 0.5)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        side: BorderSide(color: color.withValues(alpha: 0.5), width: 1.2),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       ),
       onPressed: onPressed,
-      icon: Icon(icon, size: 16),
-      label: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+      icon: Icon(icon, size: 17),
+      label: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+      ),
     );
   }
 
@@ -883,26 +1180,39 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
     }
   }
 
-  Widget _buildMetricCard(String title, String count, IconData icon, Color color, Color cardColor, Color textColor) {
-    return Container(
+  Widget _buildMetricCard(
+    String title,
+    String count,
+    IconData icon,
+    Color color,
+    bool isDark,
+  ) {
+    return PCard(
+      radius: 26,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
-            child: Icon(icon, color: color, size: 20),
-          ),
+          PIconBadge(icon: icon, color: color, size: 42, iconSize: 20),
           const SizedBox(height: 16),
-          Text(count, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: textColor, letterSpacing: -0.5)),
-          const SizedBox(height: 4),
-          Text(title, style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.w600)),
+          Text(
+            count,
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              color: PUi.ink(isDark),
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: PUi.muted(isDark),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
 class OwnerSocialModerationView extends StatelessWidget {
   const OwnerSocialModerationView({super.key});
@@ -8,46 +9,49 @@ class OwnerSocialModerationView extends StatelessWidget {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
     Color primaryColor = Theme.of(context).primaryColor;
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(35),
-              decoration: BoxDecoration(
-                color: primaryColor.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.admin_panel_settings_rounded,
-                size: 80,
-                color: primaryColor,
+    return Container(
+      color: PUi.bg(isDark),
+      child: PBackdrop(
+        accent: primaryColor,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(32, 40, 32, 120),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PIconBadge(
+                      icon: Icons.admin_panel_settings_rounded,
+                      color: primaryColor,
+                      size: 140,
+                      iconSize: 66,
+                    ),
+                    const SizedBox(height: 36),
+                    Text(
+                      'Social Command Center',
+                      textAlign: TextAlign.center,
+                      style: PUi.title(isDark, size: 28),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'This module is currently offline. Once Social Space is deployed, you will monitor global feeds and maintain community guidelines here.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: PUi.muted(isDark),
+                        height: 1.6,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    PPill(text: "OFFLINE", color: primaryColor),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 35),
-            Text(
-              'Social Command Center',
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                color: isDark ? Colors.white : const Color(0xFF1A1A2E),
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'This module is currently offline. Once Social Space is deployed, you will monitor global feeds and maintain community guidelines here.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.grey.shade500,
-                height: 1.6,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

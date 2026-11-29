@@ -17,6 +17,7 @@ import 'package:trideta_v2/screens/admin/components/student_profile/profile_edit
 import 'package:trideta_v2/screens/admin/components/student_profile/profile_hero_header.dart';
 import 'package:trideta_v2/screens/admin/components/student_profile/profile_records_tab.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -165,6 +166,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
   String _currentTerm = "1st Term";
   double _walletBalance = 0.0;
   double _outstandingDebt = 0.0;
+  double _pastArrears =
+      0.0; // debt carried from earlier terms (negative wallet)
+  double _thisTermOwed =
+      0.0; // still owed on this term's fees, after any credit
 
   bool _isFetchingAcademics = true;
   String _attendancePercentage = "N/A";
@@ -309,53 +314,19 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
   }
 
   Future<void> _fetchFinancialData() async {
-    if (_schoolId == null || _currentSession.isEmpty) return;
     try {
-      final feesData = await _supabase
-          .from('fee_structures')
-          .select()
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _currentSession);
-
-      final txData = await _supabase
-          .from('transactions')
-          .select()
-          .eq('student_id', widget.id)
-          .eq('academic_session', _currentSession);
-
-      double expected = 0;
-      for (var fee in feesData) {
-        if (_doesItApply(fee['applicable_class_ids'], _classId ?? '') ||
-            _doesItApply(fee['applicable_classes'], widget.studentClass)) {
-          if (_doesItApply(
-            fee['applicable_categories'],
-            _studentCategory,
-            isCategory: true,
-          )) {
-            String fTerm = fee['academic_term'] ?? 'All Terms';
-            if (fTerm == _currentTerm || fTerm == 'All Terms') {
-              expected += (fee['amount'] ?? 0).toDouble();
-            }
-          }
-        }
-      }
-
-      double paid = 0;
-      for (var tx in txData) {
-        String tTerm = tx['academic_term'] ?? 'All Terms';
-        if (tTerm == _currentTerm ||
-            tTerm == 'All Terms' ||
-            _currentTerm == 'All Terms') {
-          paid += (tx['amount'] ?? 0).toDouble();
-        }
-      }
-
-      double termDebt = expected - paid;
-      double finalDebt = termDebt - _walletBalance;
-
+      // Same calculation the receipts use: past terms (negative wallet) plus
+      // what is still owed on this term's fees. "Past Arrears" payments are
+      // not counted as payments towards this term's fees.
+      final fin = await StudentFinanceCalculator.forStudent(
+        _supabase,
+        widget.id,
+      );
       if (mounted) {
         setState(() {
-          _outstandingDebt = finalDebt > 0 ? finalDebt : 0.0;
+          _pastArrears = fin.pastArrears;
+          _thisTermOwed = fin.thisTermOwed;
+          _outstandingDebt = fin.totalOwed;
         });
       }
     } catch (e) {
@@ -1164,7 +1135,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
           icon: Icons.account_balance_wallet_rounded,
           color: Colors.blue,
           title: "Wallet Balance",
-          subtitle: "Available credit",
+          subtitle: _walletBalance < 0
+              ? "Past arrears (owed from earlier terms)"
+              : "Available credit",
           amount: currencyFmt.format(_walletBalance),
         ),
         tile(
@@ -1173,7 +1146,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
               : Icons.check_circle_rounded,
           color: _outstandingDebt > 0 ? Colors.redAccent : Colors.green,
           title: "Outstanding Debt",
-          subtitle: "For $_currentTerm",
+          subtitle: _pastArrears > 0
+              ? "Past terms ${currencyFmt.format(_pastArrears)} + $_currentTerm ${currencyFmt.format(_thisTermOwed)}"
+              : "For $_currentTerm",
           amount: currencyFmt.format(_outstandingDebt),
         ),
       ],
@@ -1420,7 +1395,12 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 900),
                               child: Padding(
-                                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  14,
+                                  20,
+                                  0,
+                                ),
                                 child: isDesktop
                                     ? Row(
                                         crossAxisAlignment:

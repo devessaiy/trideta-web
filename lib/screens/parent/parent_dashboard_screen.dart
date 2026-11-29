@@ -1,6 +1,7 @@
 import 'dart:convert'; // 🚨 IMPORTED: For the Smart Shield JSON decoding
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
@@ -134,70 +135,15 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         // =======================================================================
         bool hasOutstandingDebt = false;
         try {
-          List<String> childIds = _myChildren
-              .map((c) => c['id'].toString())
-              .toList();
-
-          final txsData = await _supabase
-              .from('transactions')
-              .select('student_id, amount, academic_session, academic_term')
-              .filter('student_id', 'in', childIds);
-
-          final feesData = await _supabase
-              .from('fee_structures')
-              .select(
-                'amount, applicable_classes, applicable_categories, academic_term, academic_session, school_id',
-              )
-              .filter('school_id', 'in', schoolIds);
-
+          // One shared calculation (the same one the student profile and the
+          // receipts use): past terms (negative wallet) + this term's fees
+          // still unpaid, after any credit.
           for (var child in _myChildren) {
-            var school = child['schools'];
-            if (school == null) continue;
-
-            String currentSession = (school['current_session'] ?? '')
-                .toString();
-            String currentTerm = (school['current_term'] ?? '1st Term')
-                .toString();
-
-            String sClass =
-                (child['class_level'] ?? child['current_class'] ?? '')
-                    .toString();
-            String sCategory = (child['category'] ?? '').toString();
-            double walletBalance = (child['wallet_balance'] ?? 0).toDouble();
-
-            double expected = 0.0;
-            for (var fee in feesData) {
-              if (fee['school_id'].toString() == school['id'].toString() &&
-                  fee['academic_session'].toString() == currentSession &&
-                  (fee['academic_term'].toString() == currentTerm ||
-                      fee['academic_term'].toString() == 'All Terms')) {
-                if (_doesItApply(fee['applicable_classes'], sClass) &&
-                    _doesItApply(
-                      fee['applicable_categories'],
-                      sCategory,
-                      isCategory: true,
-                    )) {
-                  expected += (fee['amount'] ?? 0).toDouble();
-                }
-              }
-            }
-
-            double paid = 0.0;
-            for (var tx in txsData) {
-              if (tx['student_id'].toString() == child['id'].toString()) {
-                String txSession = (tx['academic_session'] ?? '').toString();
-                String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
-                if ((txSession == currentSession || txSession.isEmpty) &&
-                    (txTerm == currentTerm ||
-                        txTerm == 'All Terms' ||
-                        currentTerm == 'All Terms')) {
-                  paid += (tx['amount'] ?? 0).toDouble();
-                }
-              }
-            }
-
-            double balance = expected - paid - walletBalance;
-            if (balance > 0) {
+            final fin = await StudentFinanceCalculator.forStudent(
+              _supabase,
+              child['id'].toString(),
+            );
+            if (fin.totalOwed > 0) {
               hasOutstandingDebt = true;
               break;
             }
@@ -362,10 +308,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
                 },
                 destinations: [
                   NavigationDestination(
-                    icon: Icon(
-                      Icons.home_outlined,
-                      color: PUi.muted(isDark),
-                    ),
+                    icon: Icon(Icons.home_outlined, color: PUi.muted(isDark)),
                     selectedIcon: Icon(Icons.home_rounded, color: primaryColor),
                     label: 'Home',
                   ),
@@ -392,10 +335,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
                     label: 'Alerts',
                   ),
                   NavigationDestination(
-                    icon: Icon(
-                      Icons.person_outline,
-                      color: PUi.muted(isDark),
-                    ),
+                    icon: Icon(Icons.person_outline, color: PUi.muted(isDark)),
                     selectedIcon: Icon(Icons.person, color: primaryColor),
                     label: 'Profile',
                   ),
@@ -417,9 +357,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     Color primaryColor,
     Color navBarColor,
   ) {
-    final initial = _parentName.isNotEmpty
-        ? _parentName[0].toUpperCase()
-        : 'P';
+    final initial = _parentName.isNotEmpty ? _parentName[0].toUpperCase() : 'P';
 
     return Container(
       width: expanded ? 264 : 92,
@@ -429,7 +367,12 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       ),
       child: SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(expanded ? 20 : 14, 28, expanded ? 20 : 14, 20),
+          padding: EdgeInsets.fromLTRB(
+            expanded ? 20 : 14,
+            28,
+            expanded ? 20 : 14,
+            20,
+          ),
           child: Column(
             crossAxisAlignment: expanded
                 ? CrossAxisAlignment.stretch

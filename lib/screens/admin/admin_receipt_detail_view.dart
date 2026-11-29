@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:flutter/foundation.dart'; // 🚨 ADDED FOR kIsWeb
 import 'package:flutter/material.dart';
@@ -33,6 +34,8 @@ class _AdminReceiptDetailViewState extends State<AdminReceiptDetailView>
   String? _logo;
   double _currBal = 0.0;
   double _prevBal = 0.0;
+  ReceiptFinance?
+  _fin; // before / paid / after, split into previous terms and this term
 
   @override
   void initState() {
@@ -64,90 +67,17 @@ class _AdminReceiptDetailViewState extends State<AdminReceiptDetailView>
           _logo = s['logo_url'];
         });
 
-        if (stuId != null && targetSession.isNotEmpty) {
-          final studentData = await _supabase
-              .from('students')
-              .select('class_level, class_id, category')
-              .eq('id', stuId)
-              .single();
-
-          String sClass = (studentData['class_level'] ?? '').toString();
-          String sClassId = (studentData['class_id'] ?? '').toString();
-          String sCategory = (studentData['category'] ?? '').toString();
-
-          // 🚨 NOW FETCHING id
-          final rawFeeData = await _supabase
-              .from('fee_structures')
-              .select(
-                'id, fee_name, amount, applicable_classes, applicable_class_ids, applicable_categories, academic_session',
-              )
-              .eq('school_id', sId);
-
-          // 🚨 NOW FETCHING fee_id
-          final txData = await _supabase
-              .from('transactions')
-              .select('category, amount, academic_session, fee_id')
-              .eq('student_id', stuId);
-
-          // 🚨 GROUP PAYMENTS NATIVELY BY fee_id
-          Map<String, double> studentPayments = {};
-          for (var tx in txData) {
-            String existingTxSession = (tx['academic_session'] ?? '')
-                .toString();
-            if (existingTxSession == targetSession ||
-                existingTxSession.isEmpty) {
-              String txFeeId = (tx['fee_id'] ?? '').toString();
-              String txCategory = (tx['category'] ?? '').toString();
-              double amt = (tx['amount'] ?? 0).toDouble();
-
-              // Hybrid Matcher
-              String paymentKey = txFeeId.isNotEmpty ? txFeeId : txCategory;
-              studentPayments[paymentKey] =
-                  (studentPayments[paymentKey] ?? 0.0) + amt;
-            }
-          }
-
-          double outstanding = 0.0;
-
-          for (var fee in rawFeeData) {
-            String feeSession = (fee['academic_session'] ?? '').toString();
-            if (feeSession == targetSession || feeSession.isEmpty) {
-              String feeId = fee['id'].toString();
-              String feeName = fee['fee_name'].toString();
-              double expectedAmt = (fee['amount'] ?? 0).toDouble();
-
-              bool classMatch = false;
-
-              // Match by UUID first
-              final List<dynamic>? classIdsList = fee['applicable_class_ids'];
-              if (classIdsList != null &&
-                  classIdsList.isNotEmpty &&
-                  sClassId.isNotEmpty) {
-                classMatch = classIdsList.contains(sClassId);
-              } else {
-                classMatch = _doesItApply(fee['applicable_classes'], sClass);
-              }
-
-              bool categoryMatch = _doesItApply(
-                fee['applicable_categories'],
-                sCategory,
-                isCategory: true,
-              );
-
-              if (classMatch && categoryMatch) {
-                // 🚨 NATIVE UUID LOOKUP
-                double paidAmt =
-                    (studentPayments[feeId] ?? 0.0) +
-                    (studentPayments[feeName] ?? 0.0);
-
-                double remaining = expectedAmt - paidAmt;
-                if (remaining > 0) outstanding += remaining;
-              }
-            }
-          }
-
-          _currBal = outstanding;
-          _prevBal = _currBal + (widget.tx['amount'] ?? 0.0).toDouble();
+        // What the student owed before this payment, what was paid, and what is
+        // left, split into previous terms and this term. One shared calculation,
+        // the same one the student profile uses.
+        if (stuId != null) {
+          final fin = await StudentFinanceCalculator.forReceipt(
+            _supabase,
+            Map<String, dynamic>.from(widget.tx),
+          );
+          _fin = fin;
+          _currBal = fin.after.totalOwed;
+          _prevBal = fin.before.totalOwed;
         }
       }
     } catch (e) {
@@ -499,31 +429,35 @@ class _AdminReceiptDetailViewState extends State<AdminReceiptDetailView>
                                     style: TextStyle(color: Colors.black12),
                                   ),
                                 ),
-                                _buildTicketRow(
-                                  "PREVIOUS BALANCE",
-                                  NumberFormat.currency(
-                                    symbol: '₦',
-                                  ).format(_prevBal),
-                                ),
-                                _buildTicketRow(
-                                  "TOTAL AMOUNT PAID",
-                                  NumberFormat.currency(
-                                    symbol: '₦',
-                                  ).format(widget.tx['amount']),
-                                  isBold: true,
-                                  color: Colors.green.shade700,
-                                ),
-                                const Divider(
-                                  height: 30,
-                                  color: Colors.black26,
-                                ),
-                                _buildTicketRow(
-                                  "CURRENT OUTSTANDING",
-                                  NumberFormat.currency(
-                                    symbol: '₦',
-                                  ).format(_currBal),
-                                  isBold: true,
-                                ),
+                                if (_fin != null)
+                                  ..._financeRows()
+                                else ...[
+                                  _buildTicketRow(
+                                    "PREVIOUS BALANCE",
+                                    NumberFormat.currency(
+                                      symbol: '₦',
+                                    ).format(_prevBal),
+                                  ),
+                                  _buildTicketRow(
+                                    "TOTAL AMOUNT PAID",
+                                    NumberFormat.currency(
+                                      symbol: '₦',
+                                    ).format(widget.tx['amount']),
+                                    isBold: true,
+                                    color: Colors.green.shade700,
+                                  ),
+                                  const Divider(
+                                    height: 30,
+                                    color: Colors.black26,
+                                  ),
+                                  _buildTicketRow(
+                                    "CURRENT OUTSTANDING",
+                                    NumberFormat.currency(
+                                      symbol: '₦',
+                                    ).format(_currBal),
+                                    isBold: true,
+                                  ),
+                                ],
                                 const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 20),
                                   child: Text(
@@ -658,6 +592,36 @@ class _AdminReceiptDetailViewState extends State<AdminReceiptDetailView>
         ),
       ],
     );
+  }
+
+  /// Receipt rows: what was owed before, what was paid, what is left.
+  List<Widget> _financeRows() {
+    final fin = _fin!;
+    String m(double v) => NumberFormat.currency(symbol: '₦').format(v);
+    return [
+      _buildTicketRow("TERM", fin.termLabel),
+      const SizedBox(height: 6),
+      _buildTicketRow("OWED BEFORE THIS PAYMENT", "", isBold: true),
+      if (fin.before.previousKnown)
+        _buildTicketRow("  Previous terms", m(fin.before.pastArrears)),
+      _buildTicketRow("  This term", m(fin.before.thisTermOwed)),
+      _buildTicketRow("TOTAL OWED", m(fin.before.totalOwed), isBold: true),
+      const Divider(height: 30, color: Colors.black26),
+      _buildTicketRow(
+        "AMOUNT PAID",
+        m(fin.paid),
+        isBold: true,
+        color: Colors.green.shade700,
+      ),
+      const Divider(height: 30, color: Colors.black26),
+      _buildTicketRow("REMAINING", "", isBold: true),
+      if (fin.after.previousKnown)
+        _buildTicketRow("  Previous terms", m(fin.after.pastArrears)),
+      _buildTicketRow("  This term", m(fin.after.thisTermOwed)),
+      _buildTicketRow("TOTAL REMAINING", m(fin.after.totalOwed), isBold: true),
+      if (fin.after.credit > 0)
+        _buildTicketRow("WALLET CREDIT", m(fin.after.credit)),
+    ];
   }
 
   Widget _buildTicketRow(

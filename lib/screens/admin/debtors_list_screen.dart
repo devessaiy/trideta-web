@@ -34,6 +34,30 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
   // ===========================================================================
   // 🚨 LOGIC ENGINE: UPGRADED & BULLETPROOFED (CURRENT TERM ONLY)
   // ===========================================================================
+  /// Loads all of a school's payments, 1,000 rows at a time.
+  Future<List<Map<String, dynamic>>> _fetchAllTransactions(
+    String schoolId,
+  ) async {
+    const int pageSize = 1000;
+    final List<Map<String, dynamic>> all = [];
+    int from = 0;
+    while (true) {
+      final page = await _supabase
+          .from('transactions')
+          .select(
+            'student_id, category, amount, academic_session, academic_term, fee_id',
+          )
+          .eq('school_id', schoolId)
+          .order('created_at', ascending: true)
+          .order('id', ascending: true)
+          .range(from, from + pageSize - 1);
+      all.addAll(List<Map<String, dynamic>>.from(page));
+      if (page.length < pageSize) break;
+      from += pageSize;
+    }
+    return all;
+  }
+
   Future<void> _fetchDebtors() async {
     setState(() => _isLoading = true);
     try {
@@ -87,27 +111,33 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
         String feeSession = (fee['academic_session'] ?? '').toString();
         String feeTerm = (fee['academic_term'] ?? 'All Terms').toString();
 
+        // "All Terms" fees are charged once, in 1st Term; any balance moves to
+        // Past Arrears at the end of 1st Term, so later terms do not list them again.
         if ((feeSession == currentSession || feeSession.isEmpty) &&
-            (feeTerm == currentTerm || feeTerm == 'All Terms')) {
+            (feeTerm == currentTerm ||
+                (feeTerm == 'All Terms' && currentTerm == '1st Term'))) {
           feeData.add(fee);
         }
       }
 
       // 3. Get Transactions (STRICTLY FILTERED BY ACTIVE TIMELINE)
-      final txData = await _supabase
-          .from('transactions')
-          .select(
-            'student_id, category, amount, academic_session, academic_term, fee_id',
-          )
-          .eq('school_id', schoolId);
+      // Fetch every payment, page by page. One request returns at most 1,000 rows,
+      // so a busy school's older payments could silently go missing otherwise.
+      final List<Map<String, dynamic>> txData = await _fetchAllTransactions(
+        schoolId,
+      );
 
       Map<String, Map<String, double>> studentCategoryPayments = {};
       for (var tx in txData) {
         String txSession = (tx['academic_session'] ?? '').toString();
         String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
 
-        if ((txSession == currentSession || txSession.isEmpty) &&
-            (txTerm == currentTerm || txTerm == 'All Terms')) {
+        // A payment linked to a fee always counts for that fee, whatever term it was
+        // stamped with. Unlinked payments only count in the current session/term.
+        final bool hasFee = (tx['fee_id'] ?? '').toString().isNotEmpty;
+        if (hasFee ||
+            ((txSession == currentSession || txSession.isEmpty) &&
+                (txTerm == currentTerm || txTerm == 'All Terms'))) {
           String sId = tx['student_id'].toString();
           String txFeeId = (tx['fee_id'] ?? '').toString();
           String txCategory = (tx['category'] ?? '').toString();
@@ -187,9 +217,15 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
           }
         }
 
-        // 🚨 FLAWLESS MATH: Use Wallet ONLY as a credit buffer.
-        double availableCredit = walletBalance > 0 ? walletBalance : 0.0;
-        double finalTrueDebt = activeStudentDebt - availableCredit;
+        // WALLET RULE: a negative wallet is a debt carried over from earlier
+        // terms (past arrears); a positive wallet is credit (overpayment) that
+        // reduces what the student owes this term.
+        final double pastArrears = walletBalance < 0 ? -walletBalance : 0.0;
+        final double availableCredit = walletBalance > 0 ? walletBalance : 0.0;
+        final double currentOwed = (activeStudentDebt - availableCredit) > 0
+            ? activeStudentDebt - availableCredit
+            : 0.0;
+        final double finalTrueDebt = currentOwed + pastArrears;
 
         if (finalTrueDebt > 0) {
           tempDebtors.add({
@@ -200,6 +236,8 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
             'class': cClass,
             'phone': student['parent_phone'] ?? 'No Phone Provided',
             'debt': finalTrueDebt,
+            'arrears': pastArrears,
+            'current': currentOwed,
           });
         }
       }
@@ -634,7 +672,9 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 4.0),
                 child: Text(
-                  debtor['class'],
+                  (debtor['arrears'] as double) > 0
+                      ? "${debtor['class']} • incl. ${f.format(debtor['arrears'])} past arrears"
+                      : debtor['class'],
                   style: TextStyle(
                     color: Colors.grey.shade500,
                     fontSize: 13,
@@ -721,7 +761,7 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(
               _isFeesActivated
-                  ? "All students have fully paid their school fees\nfor the current term."
+                  ? "No student owes fees for the current term\nor any past arrears."
                   : "Fee structure hasn't been added for the current term, please add a fee structure to see debtors.",
               style: TextStyle(color: Colors.grey.shade500, height: 1.4),
               textAlign: TextAlign.center,

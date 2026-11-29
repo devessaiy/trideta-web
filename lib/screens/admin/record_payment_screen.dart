@@ -151,8 +151,12 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
         String ruleSession = (rule['academic_session'] ?? '').toString();
         String ruleTerm = (rule['academic_term'] ?? 'All Terms').toString();
 
+        // "All Terms" fees are charged once, in 1st Term. Whatever is left unpaid at
+        // the end of 1st Term moves to Past Arrears, so they are not offered again
+        // in 2nd and 3rd Term.
         if (ruleSession == _globalSession &&
-            (ruleTerm == _globalTerm || ruleTerm == 'All Terms')) {
+            (ruleTerm == _globalTerm ||
+                (ruleTerm == 'All Terms' && _globalTerm == '1st Term'))) {
           bool classMatch = false;
           final List<dynamic>? classIdsList = rule['applicable_class_ids'];
 
@@ -187,17 +191,20 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
 
         double paidAmt = 0.0;
         for (var tx in txData) {
-          String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
-          if (txTerm == _globalTerm ||
-              txTerm == 'All Terms' ||
-              _globalTerm == 'All Terms') {
-            String txFeeId = (tx['fee_id'] ?? '').toString();
+          String txFeeId = (tx['fee_id'] ?? '').toString();
+          if (txFeeId.isNotEmpty) {
+            // Linked to a fee: counts towards that fee only, whatever term it
+            // was stamped with (so a fee paid in 1st Term stays paid).
+            if (txFeeId == feeId) paidAmt += (tx['amount'] ?? 0).toDouble();
+          } else {
+            // Not linked to a fee (older records): match on term and name.
+            String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
             String txCategory = (tx['category'] ?? '').toString();
-
-            if (txFeeId.isNotEmpty && txFeeId == feeId) {
-              paidAmt += (tx['amount'] ?? 0).toDouble();
-            } else if (txCategory.toLowerCase().trim() ==
-                feeName.toLowerCase().trim()) {
+            if ((txTerm == _globalTerm ||
+                    txTerm == 'All Terms' ||
+                    _globalTerm == 'All Terms') &&
+                txCategory.toLowerCase().trim() ==
+                    feeName.toLowerCase().trim()) {
               paidAmt += (tx['amount'] ?? 0).toDouble();
             }
           }
@@ -205,6 +212,8 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
 
         double remaining = expectedAmt - paidAmt;
 
+        final double feeRoom =
+            remaining; // what the fee still needs, before any wallet credit
         if (remaining > 0) {
           if (availableCredit >= remaining) {
             availableCredit -= remaining;
@@ -220,6 +229,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
               'name': feeName,
               'display': '$feeName (Owes ₦${remaining.toStringAsFixed(0)})',
               'remaining': remaining,
+              'fee_room': feeRoom,
               'is_arrears': false,
             });
             totalDebt += remaining;
@@ -229,8 +239,15 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
 
       if (mounted) {
         setState(() {
-          _availableFeeOptions = options;
-          _selectedCategory = options.isNotEmpty ? options.first['name'] : null;
+          // Fees first, Past Arrears last, so a fee payment is not recorded as
+          // arrears by accident just because arrears happened to be the default.
+          _availableFeeOptions = [
+            ...options.where((o) => o['is_arrears'] != true),
+            ...options.where((o) => o['is_arrears'] == true),
+          ];
+          _selectedCategory = _availableFeeOptions.isNotEmpty
+              ? _availableFeeOptions.first['name']
+              : null;
           if (_selectedCategory != null) _autoFillAmount(_selectedCategory!);
           _outstandingBalance = totalDebt;
         });
@@ -458,6 +475,41 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
     );
     bool isArrears = selectedFeeOption['is_arrears'] ?? false;
     String? targetFeeId = isArrears ? null : selectedFeeOption['fee_id'];
+
+    // Heads-up when the payment is more than what is owed: the extra is saved
+    // in the student's wallet as credit and reduces what they owe later.
+    final double roomLeft =
+        ((isArrears
+                    ? selectedFeeOption['remaining']
+                    : (selectedFeeOption['fee_room'] ??
+                          selectedFeeOption['remaining']))
+                as num)
+            .toDouble();
+    if (inputAmount > roomLeft + 0.5) {
+      final double extra = inputAmount - roomLeft;
+      final bool? goAhead = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Payment is more than owed'),
+          content: Text(
+            'This is ₦${extra.toStringAsFixed(0)} more than what is owed on '
+            '"${selectedFeeOption['name']}". The extra ₦${extra.toStringAsFixed(0)} '
+            'will be saved in the student\'s wallet as credit. Continue?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Go Back'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      if (goAhead != true || !mounted) return;
+    }
 
     final fingerprint =
         "${_selectedStudent!['id']}|$_selectedCategory|$inputAmount|$_paymentMethod|$_globalSession|$_globalTerm";

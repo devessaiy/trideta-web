@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trideta_v2/main.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/widgets/color_picker_sheet.dart';
+import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 import 'package:trideta_v2/services/biometric_service.dart';
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
@@ -49,49 +50,54 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
       context: context,
       barrierDismissible: true,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        backgroundColor: PUi.surface(isDark),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: Text(
           "Choose Appearance",
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : Colors.black,
+            fontWeight: FontWeight.w800,
+            color: PUi.ink(isDark),
           ),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildThemeOption(
-              ctx,
-              prefs,
-              Icons.brightness_auto,
-              "System Default",
-              ThemeMode.system,
-              isDark,
-              primaryColor,
-            ),
-            const Divider(),
-            _buildThemeOption(
-              ctx,
-              prefs,
-              Icons.light_mode,
-              "Light Mode",
-              ThemeMode.light,
-              isDark,
-              primaryColor,
-            ),
-            const Divider(),
-            _buildThemeOption(
-              ctx,
-              prefs,
-              Icons.dark_mode,
-              "Dark Mode",
-              ThemeMode.dark,
-              isDark,
-              primaryColor,
-            ),
-          ],
+        content: SizedBox(
+          width: 300,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildThemeOption(
+                ctx,
+                prefs,
+                Icons.brightness_auto,
+                "System Default",
+                ThemeMode.system,
+                isDark,
+                primaryColor,
+              ),
+              const SizedBox(height: 10),
+              _buildThemeOption(
+                ctx,
+                prefs,
+                Icons.light_mode,
+                "Light Mode",
+                ThemeMode.light,
+                isDark,
+                primaryColor,
+              ),
+              const SizedBox(height: 10),
+              _buildThemeOption(
+                ctx,
+                prefs,
+                Icons.dark_mode,
+                "Dark Mode",
+                ThemeMode.dark,
+                isDark,
+                primaryColor,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -106,21 +112,35 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
     bool isDark,
     Color primary,
   ) {
-    return ListTile(
-      leading: Icon(icon, color: primary, size: 28),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: isDark ? Colors.white : Colors.black87,
-          fontWeight: FontWeight.w600,
+    return Material(
+      color: PUi.surfaceAlt(isDark),
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () async {
+          themeNotifier.value = mode;
+          await prefs.setBool('has_chosen_theme', true);
+          await prefs.setString('saved_theme', mode.toString().split('.').last);
+          if (ctx.mounted) Navigator.pop(ctx);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(
+            children: [
+              Icon(icon, color: primary, size: 24),
+              const SizedBox(width: 14),
+              Text(
+                title,
+                style: TextStyle(
+                  color: PUi.ink(isDark),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      onTap: () async {
-        themeNotifier.value = mode;
-        await prefs.setBool('has_chosen_theme', true);
-        await prefs.setString('saved_theme', mode.toString().split('.').last);
-        if (ctx.mounted) Navigator.pop(ctx);
-      },
     );
   }
 
@@ -311,183 +331,198 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
     }
   }
 
+  // ===========================================================================
+  // 🖼️ UI ONLY — presentation below.
+  // ===========================================================================
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color textColor = PUi.ink(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        title: const Text("Settings", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(top: 10, bottom: 60),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  "Master Console Settings",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                    color: textColor,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 30),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  "App Customization",
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey.shade500,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              _buildTile(
-                isDark,
-                textColor,
-                Icons.brightness_6,
-                "App Theme",
-                "Light, Dark, or System",
-                primaryColor,
-                () async {
-                  final prefs = await SharedPreferences.getInstance();
-                  _showThemeSelectionPopup(prefs);
-                },
-              ),
-              _buildTile(
-                isDark,
-                textColor,
-                Icons.color_lens,
-                "Brand Color",
-                "Change primary accent color",
-                primaryColor,
-                () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (ctx) =>
-                        ColorPickerSheet(currentColor: primaryColor),
-                  );
-                },
-              ),
-              const SizedBox(height: 30),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  "Security Settings",
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey.shade500,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              _buildTile(
-                isDark,
-                textColor,
-                Icons.lock_reset,
-                "Change Password",
-                "Update master admin password",
-                Colors.brown,
-                _showPasswordModal,
-              ),
-              if (_canCheckBiometrics) ...[
-                Column(
-                  children: [
-                    Material(
-                      color: Colors.transparent,
-                      child: SwitchListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 8,
-                        ),
-                        title: Text(
-                          "Biometric Login",
-                          style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
-                        ),
-                        subtitle: Text(
-                          "Use fingerprint or face to login",
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                        ),
-                        secondary: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.green.withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
+      backgroundColor: PUi.bg(isDark),
+      body: PBackdrop(
+        accent: primaryColor,
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                children: [
+                  // ─── TOP BAR ───
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 20, 0),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => Navigator.maybePop(context),
+                          style: IconButton.styleFrom(
+                            backgroundColor: PUi.surface(isDark),
+                            side: BorderSide(color: PUi.border(isDark)),
+                            minimumSize: const Size(44, 44),
                           ),
-                          child: const Icon(
-                            Icons.fingerprint,
-                            color: Colors.green,
+                          icon: Icon(Icons.arrow_back_rounded, color: textColor),
+                        ),
+                        const SizedBox(width: 12),
+                        Text("Settings", style: PUi.title(isDark, size: 22)),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 60),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Text(
+                              "Master Console Settings",
+                              style: PUi.title(isDark, size: 28),
+                            ),
                           ),
-                        ),
-                        activeThumbColor: primaryColor,
-                        value: _isBiometricEnabled,
-                        onChanged: _toggleBiometrics,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 88, right: 24),
-                      child: Divider(
-                        height: 1,
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 40),
+                          const SizedBox(height: 32),
 
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 55,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.redAccent.withValues(alpha: 0.1),
-                      foregroundColor: Colors.redAccent,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        side: BorderSide(
-                          color: Colors.redAccent.withValues(alpha: 0.3),
-                        ),
-                      ),
-                    ),
-                    onPressed: _handleLogout,
-                    icon: const Icon(Icons.logout),
-                    label: const Text(
-                      "TERMINATE SESSION",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Text(
+                              "APP CUSTOMIZATION",
+                              style: PUi.sectionLabel(isDark),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          _buildTile(
+                            isDark,
+                            textColor,
+                            Icons.brightness_6,
+                            "App Theme",
+                            "Light, Dark, or System",
+                            primaryColor,
+                            () async {
+                              final prefs = await SharedPreferences.getInstance();
+                              _showThemeSelectionPopup(prefs);
+                            },
+                          ),
+                          _buildTile(
+                            isDark,
+                            textColor,
+                            Icons.color_lens,
+                            "Brand Color",
+                            "Change primary accent color",
+                            primaryColor,
+                            () {
+                              showModalBottomSheet(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: Colors.transparent,
+                                builder: (ctx) =>
+                                    ColorPickerSheet(currentColor: primaryColor),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 28),
+
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Text(
+                              "SECURITY SETTINGS",
+                              style: PUi.sectionLabel(isDark),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          _buildTile(
+                            isDark,
+                            textColor,
+                            Icons.lock_reset,
+                            "Change Password",
+                            "Update master admin password",
+                            Colors.brown,
+                            _showPasswordModal,
+                          ),
+                          if (_canCheckBiometrics)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: PCard(
+                                radius: 24,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                child: SwitchListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  title: Text(
+                                    "Biometric Login",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15.5,
+                                      color: textColor,
+                                    ),
+                                  ),
+                                  subtitle: Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Text(
+                                      "Use fingerprint or face to login",
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: PUi.muted(isDark),
+                                      ),
+                                    ),
+                                  ),
+                                  secondary: const PIconBadge(
+                                    icon: Icons.fingerprint,
+                                    color: Colors.green,
+                                    size: 46,
+                                    iconSize: 22,
+                                  ),
+                                  activeThumbColor: primaryColor,
+                                  value: _isBiometricEnabled,
+                                  onChanged: _toggleBiometrics,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 28),
+
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.redAccent.withValues(
+                                  alpha: 0.1,
+                                ),
+                                foregroundColor: Colors.redAccent,
+                                elevation: 0,
+                                shape: StadiumBorder(
+                                  side: BorderSide(
+                                    color: Colors.redAccent.withValues(
+                                      alpha: 0.3,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              onPressed: _handleLogout,
+                              icon: const Icon(Icons.logout),
+                              label: const Text(
+                                "TERMINATE SESSION",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -503,43 +538,41 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
     Color color,
     VoidCallback onTap,
   ) {
-    return Column(
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 24,
-              vertical: 8,
-            ),
-            onTap: onTap,
-            leading: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PCard(
+        radius: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        onTap: onTap,
+        child: Row(
+          children: [
+            PIconBadge(icon: icon, color: color, size: 46, iconSize: 22),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
+                  ),
+                ],
               ),
-              child: Icon(icon, color: color),
             ),
-            title: Text(
-              title,
-              style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
-            ),
-            subtitle: Text(
-              subtitle,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-            ),
-            trailing: Icon(Icons.chevron_right, color: Colors.grey.shade500),
-          ),
+            const SizedBox(width: 8),
+            Icon(Icons.chevron_right_rounded, color: PUi.muted(isDark)),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.only(left: 88, right: 24),
-          child: Divider(
-            height: 1,
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

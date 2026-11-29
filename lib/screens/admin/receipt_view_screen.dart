@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:flutter/foundation.dart'; // 🚨 ADDED FOR kIsWeb
 import 'package:flutter/material.dart';
@@ -37,6 +38,8 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
 
   double _currentBalance = 0.0;
   double _previousBalance = 0.0;
+  ReceiptFinance?
+  _fin; // before / paid / after, split into previous terms and this term
   bool _isLoadingData = true;
 
   final _screenCtrl = ScreenshotController();
@@ -93,94 +96,18 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
           _logoUrl = school['logo_url'];
         });
 
-        // 2. Calculate the TRUE balance using Itemized Math (UUID)
-        if (studentId != null && targetSession.isNotEmpty) {
-          final studentData = await supabase
-              .from('students')
-              .select('class_level, class_id, category') // 🚨 FETCH class_id
-              .eq('id', studentId)
-              .single();
-
-          String sClass = (studentData['class_level'] ?? '').toString();
-          String sClassId = (studentData['class_id'] ?? '').toString();
-          String sCategory = (studentData['category'] ?? '').toString();
-
-          final rawFeeData = await supabase
-              .from('fee_structures')
-              .select(
-                'id, fee_name, amount, applicable_classes, applicable_class_ids, applicable_categories, academic_session',
-              )
-              .eq('school_id', schoolId);
-
-          final txData = await supabase
-              .from('transactions')
-              .select('category, amount, academic_session, fee_id')
-              .eq('student_id', studentId);
-
-          Map<String, double> studentPayments = {};
-          for (var tx in txData) {
-            String existingTxSession = (tx['academic_session'] ?? '')
-                .toString();
-            if (existingTxSession == targetSession ||
-                existingTxSession.isEmpty) {
-              String txFeeId = (tx['fee_id'] ?? '').toString();
-              String txCategory = (tx['category'] ?? '').toString();
-              double amt = (tx['amount'] ?? 0).toDouble();
-
-              // Hybrid Matcher
-              String paymentKey = txFeeId.isNotEmpty ? txFeeId : txCategory;
-              studentPayments[paymentKey] =
-                  (studentPayments[paymentKey] ?? 0.0) + amt;
-            }
-          }
-
-          double outstanding = 0.0;
-
-          for (var fee in rawFeeData) {
-            String feeSession = (fee['academic_session'] ?? '').toString();
-
-            if (feeSession == targetSession || feeSession.isEmpty) {
-              String feeId = fee['id'].toString();
-              String feeName = fee['fee_name'].toString();
-              double expectedAmt = (fee['amount'] ?? 0).toDouble();
-
-              bool classMatch = false;
-
-              // Match by UUID first
-              final List<dynamic>? classIdsList = fee['applicable_class_ids'];
-              if (classIdsList != null &&
-                  classIdsList.isNotEmpty &&
-                  sClassId.isNotEmpty) {
-                classMatch = classIdsList.contains(sClassId);
-              } else {
-                classMatch = _doesItApply(fee['applicable_classes'], sClass);
-              }
-
-              bool categoryMatch = _doesItApply(
-                fee['applicable_categories'],
-                sCategory,
-                isCategory: true,
-              );
-
-              if (classMatch && categoryMatch) {
-                // Native UUID Lookup
-                double paidAmt =
-                    (studentPayments[feeId] ?? 0.0) +
-                    (studentPayments[feeName] ?? 0.0);
-
-                double remaining = expectedAmt - paidAmt;
-                if (remaining > 0) {
-                  outstanding += remaining;
-                }
-              }
-            }
-          }
-
+        // 2. What the student owed before this payment, what was paid, and what
+        //    is left, split into previous terms and this term. One shared
+        //    calculation, the same one the student profile uses.
+        if (studentId != null) {
+          final fin = await StudentFinanceCalculator.forReceipt(
+            supabase,
+            Map<String, dynamic>.from(widget.transactionData),
+          );
           setState(() {
-            _currentBalance = outstanding;
-            _previousBalance =
-                _currentBalance +
-                (widget.transactionData['amount'] ?? 0.0).toDouble();
+            _fin = fin;
+            _currentBalance = fin.after.totalOwed;
+            _previousBalance = fin.before.totalOwed;
           });
         }
       }
@@ -365,13 +292,52 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
         1,
       );
       bluetooth.printCustom("--------------------------------", 1, 1);
-      bluetooth.printLeftRight("OLD BALANCE:", f.format(_previousBalance), 1);
-      bluetooth.printLeftRight(
-        "AMOUNT PAID:",
-        amountFormatted.replaceFirst('₦', 'NGN '),
-        1,
-      );
-      bluetooth.printLeftRight("NEW BALANCE:", f.format(_currentBalance), 1);
+      if (_fin != null) {
+        final fb = _fin!;
+        bluetooth.printLeftRight(
+          "OWED BEFORE:",
+          f.format(fb.before.totalOwed),
+          1,
+        );
+        if (fb.before.previousKnown) {
+          bluetooth.printLeftRight(
+            " Prev terms:",
+            f.format(fb.before.pastArrears),
+            1,
+          );
+        }
+        bluetooth.printLeftRight(
+          " This term:",
+          f.format(fb.before.thisTermOwed),
+          1,
+        );
+        bluetooth.printLeftRight(
+          "AMOUNT PAID:",
+          amountFormatted.replaceFirst('₦', 'NGN '),
+          1,
+        );
+        bluetooth.printLeftRight("REMAINING:", f.format(fb.after.totalOwed), 1);
+        if (fb.after.previousKnown) {
+          bluetooth.printLeftRight(
+            " Prev terms:",
+            f.format(fb.after.pastArrears),
+            1,
+          );
+        }
+        bluetooth.printLeftRight(
+          " This term:",
+          f.format(fb.after.thisTermOwed),
+          1,
+        );
+      } else {
+        bluetooth.printLeftRight("OLD BALANCE:", f.format(_previousBalance), 1);
+        bluetooth.printLeftRight(
+          "AMOUNT PAID:",
+          amountFormatted.replaceFirst('₦', 'NGN '),
+          1,
+        );
+        bluetooth.printLeftRight("NEW BALANCE:", f.format(_currentBalance), 1);
+      }
       bluetooth.printCustom("--------------------------------", 1, 1);
       bluetooth.printCustom("Thank you!", 1, 1);
       bluetooth.printCustom("Powered by TriDeta", 0, 1);
@@ -831,15 +797,19 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
                     style: TextStyle(color: Colors.black12),
                   ),
                 ),
-                _buildTicketRow("PREVIOUS BALANCE", oldBal),
-                _buildTicketRow(
-                  "TOTAL AMOUNT PAID",
-                  paid,
-                  isBold: true,
-                  color: Colors.green.shade700,
-                ),
-                const Divider(height: 30, color: Colors.black26),
-                _buildTicketRow("CURRENT OUTSTANDING", newBal, isBold: true),
+                if (_fin != null)
+                  ..._financeRows()
+                else ...[
+                  _buildTicketRow("PREVIOUS BALANCE", oldBal),
+                  _buildTicketRow(
+                    "TOTAL AMOUNT PAID",
+                    paid,
+                    isBold: true,
+                    color: Colors.green.shade700,
+                  ),
+                  const Divider(height: 30, color: Colors.black26),
+                  _buildTicketRow("CURRENT OUTSTANDING", newBal, isBold: true),
+                ],
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: Text(
@@ -871,6 +841,36 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
         ],
       ),
     );
+  }
+
+  /// Receipt rows: what was owed before, what was paid, what is left.
+  List<Widget> _financeRows() {
+    final fin = _fin!;
+    String m(double v) => NumberFormat.currency(symbol: '₦').format(v);
+    return [
+      _buildTicketRow("TERM", fin.termLabel),
+      const SizedBox(height: 6),
+      _buildTicketRow("OWED BEFORE THIS PAYMENT", "", isBold: true),
+      if (fin.before.previousKnown)
+        _buildTicketRow("  Previous terms", m(fin.before.pastArrears)),
+      _buildTicketRow("  This term", m(fin.before.thisTermOwed)),
+      _buildTicketRow("TOTAL OWED", m(fin.before.totalOwed), isBold: true),
+      const Divider(height: 30, color: Colors.black26),
+      _buildTicketRow(
+        "AMOUNT PAID",
+        m(fin.paid),
+        isBold: true,
+        color: Colors.green.shade700,
+      ),
+      const Divider(height: 30, color: Colors.black26),
+      _buildTicketRow("REMAINING", "", isBold: true),
+      if (fin.after.previousKnown)
+        _buildTicketRow("  Previous terms", m(fin.after.pastArrears)),
+      _buildTicketRow("  This term", m(fin.after.thisTermOwed)),
+      _buildTicketRow("TOTAL REMAINING", m(fin.after.totalOwed), isBold: true),
+      if (fin.after.credit > 0)
+        _buildTicketRow("WALLET CREDIT", m(fin.after.credit)),
+    ];
   }
 
   Widget _buildTicketRow(

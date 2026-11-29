@@ -1,6 +1,7 @@
 import 'dart:convert'; // 🚨 IMPORTED FOR SMART SHIELD JSON DECODING
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
@@ -101,7 +102,11 @@ class ParentAlertsMasterDetail extends StatefulWidget {
                         children: [
                           CircleAvatar(
                             radius: 21,
-                            backgroundColor: PUi.tint(schoolColor, isDark, 0.12),
+                            backgroundColor: PUi.tint(
+                              schoolColor,
+                              isDark,
+                              0.12,
+                            ),
                             backgroundImage: logoUrl != null
                                 ? NetworkImage(logoUrl)
                                 : null,
@@ -284,68 +289,15 @@ class _ParentAlertsMasterDetailState extends State<ParentAlertsMasterDetail> {
       // =======================================================================
       bool hasOutstandingDebt = false;
       try {
-        List<String> childIds = childrenData
-            .map((c) => c['id'].toString())
-            .toList();
-
-        final txsData = await _supabase
-            .from('transactions')
-            .select('student_id, amount, academic_session, academic_term')
-            .filter('student_id', 'in', childIds);
-
-        final feesData = await _supabase
-            .from('fee_structures')
-            .select(
-              'amount, applicable_classes, applicable_categories, academic_term, academic_session, school_id',
-            )
-            .filter('school_id', 'in', schoolIds);
-
+        // One shared calculation (the same one the student profile and the
+        // receipts use): past terms (negative wallet) + this term's fees
+        // still unpaid, after any credit.
         for (var child in childrenData) {
-          var school = child['schools'];
-          if (school == null) continue;
-
-          String currentSession = (school['current_session'] ?? '').toString();
-          String currentTerm = (school['current_term'] ?? '1st Term')
-              .toString();
-
-          String sClass = (child['class_level'] ?? child['current_class'] ?? '')
-              .toString();
-          String sCategory = (child['category'] ?? '').toString();
-          double walletBalance = (child['wallet_balance'] ?? 0).toDouble();
-
-          double expected = 0.0;
-          for (var fee in feesData) {
-            if (fee['school_id'].toString() == school['id'].toString() &&
-                fee['academic_session'].toString() == currentSession &&
-                (fee['academic_term'].toString() == currentTerm ||
-                    fee['academic_term'].toString() == 'All Terms')) {
-              if (_doesItApply(fee['applicable_classes'], sClass) &&
-                  _doesItApply(
-                    fee['applicable_categories'],
-                    sCategory,
-                    isCategory: true,
-                  )) {
-                expected += (fee['amount'] ?? 0).toDouble();
-              }
-            }
-          }
-
-          double paid = 0.0;
-          for (var tx in txsData) {
-            if (tx['student_id'].toString() == child['id'].toString()) {
-              String txSession = (tx['academic_session'] ?? '').toString();
-              String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
-              if ((txSession == currentSession || txSession.isEmpty) &&
-                  (txTerm == currentTerm ||
-                      txTerm == 'All Terms' ||
-                      currentTerm == 'All Terms')) {
-                paid += (tx['amount'] ?? 0).toDouble();
-              }
-            }
-          }
-
-          double balance = expected - paid - walletBalance;
-          if (balance > 0) {
+          final fin = await StudentFinanceCalculator.forStudent(
+            _supabase,
+            child['id'].toString(),
+          );
+          if (fin.totalOwed > 0) {
             hasOutstandingDebt = true;
             break;
           }

@@ -38,6 +38,9 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
   // Finances
   double _totalExpected = 0.0;
   double _totalPaid = 0.0;
+  double _balanceOwed = 0.0; // past terms + this term, after any credit
+  double _pastArrears = 0.0; // debt carried from earlier terms
+  double _thisTermOwed = 0.0;
   List<Map<String, dynamic>> _receipts = [];
 
   // PDF Engine
@@ -165,6 +168,9 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
         setState(() {
           _totalExpected = financialSummary['expected']!;
           _totalPaid = financialSummary['paid']!;
+          _balanceOwed = financialSummary['balance']!;
+          _pastArrears = financialSummary['arrears'] ?? 0.0;
+          _thisTermOwed = financialSummary['thisTermOwed'] ?? 0.0;
           _receipts = List<Map<String, dynamic>>.from(paymentsRes);
           _isFinanceActivated = feeCheck.isNotEmpty;
           _isLoading = false;
@@ -579,7 +585,8 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     String initial = fName.isNotEmpty ? fName[0] : '?';
     String passport = widget.childData['passport_url'] ?? '';
 
-    double balance = _totalExpected - _totalPaid;
+    // What is really owed: past terms (negative wallet) + this term, after credit.
+    double balance = _balanceOwed;
     if (balance < 0) balance = 0;
 
     // Pushed on phones (can go back) vs embedded in the desktop split view.
@@ -909,7 +916,13 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
 
     return ListView(
       padding: padding,
-      children: [stats, const SizedBox(height: 26), grades, const SizedBox(height: 26), dossier],
+      children: [
+        stats,
+        const SizedBox(height: 26),
+        grades,
+        const SizedBox(height: 26),
+        dossier,
+      ],
     );
   }
 
@@ -1191,6 +1204,17 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
               ),
             ),
           ),
+          if (_pastArrears > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              "Past terms ${formatCurrency.format(_pastArrears)} + this term ${formatCurrency.format(_thisTermOwed)}",
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: statusColor,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1374,10 +1398,7 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
           ),
           if (sub != null) ...[
             const SizedBox(height: 2),
-            Text(
-              sub,
-              style: TextStyle(fontSize: 12, color: PUi.muted(isDark)),
-            ),
+            Text(sub, style: TextStyle(fontSize: 12, color: PUi.muted(isDark))),
           ],
         ],
       ),

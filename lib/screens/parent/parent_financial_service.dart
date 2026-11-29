@@ -1,10 +1,17 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/utils/student_finance.dart';
 import 'dart:convert';
 
 class ParentFinancialService {
   final _supabase = Supabase.instance.client;
 
-  /// Fetches expected fees, total paid, and true outstanding balance factoring in wallet credit.
+  /// What the child owes, worked out by the one shared calculation (the same
+  /// one the student profile and the receipts use):
+  ///   * past terms  = a negative wallet (debt carried from earlier terms)
+  ///   * this term   = this term's fees minus payments made towards them,
+  ///                   after any wallet credit (overpayment)
+  /// "Past Arrears" payments change the wallet; they are never counted as a
+  /// payment towards this term's fees.
   Future<Map<String, double>> getFinancialSummary({
     required String schoolId,
     required String studentId,
@@ -12,89 +19,13 @@ class ParentFinancialService {
     required String sCategory,
     required String session,
   }) async {
-    // 1. Fetch Fees (DO NOT filter by session in DB to catch legacy empty strings)
-    final rawFeeData = await _supabase
-        .from('fee_structures')
-        .select()
-        .eq('school_id', schoolId);
-
-    // 2. Fetch Payments
-    final txData = await _supabase
-        .from('transactions')
-        .select()
-        .eq('student_id', studentId);
-
-    // 3. Fetch Wallet Balance
-    final studentData = await _supabase
-        .from('students')
-        .select('wallet_balance')
-        .eq('id', studentId)
-        .single();
-
-    double walletBalance = (studentData['wallet_balance'] ?? 0).toDouble();
-    double availableCredit = walletBalance > 0 ? walletBalance : 0.0;
-
-    // 🚨 Arrears form the baseline of the debt
-    double outstanding = walletBalance < 0 ? walletBalance.abs() : 0.0;
-    double totalPaid = 0.0;
-    double totalExpected = outstanding;
-
-    // Group payments by Category
-    Map<String, double> categoryPayments = {};
-
-    for (var tx in txData) {
-      String txSession = (tx['academic_session'] ?? '').toString();
-      if (txSession == session || txSession.isEmpty) {
-        String cat = (tx['category'] ?? '').toString();
-        double amt = (tx['amount'] ?? 0).toDouble();
-
-        categoryPayments[cat] = (categoryPayments[cat] ?? 0.0) + amt;
-        totalPaid += amt;
-      }
-    }
-
-    // Calculate Expected & True Outstanding with Credit Offset
-    for (var fee in rawFeeData) {
-      String feeSession = (fee['academic_session'] ?? '').toString();
-
-      if (feeSession == session || feeSession.isEmpty) {
-        bool classMatch = doesItApply(fee['applicable_classes'], sClass);
-        bool catMatch = doesItApply(
-          fee['applicable_categories'],
-          sCategory,
-          isCategory: true,
-        );
-
-        if (classMatch && catMatch) {
-          String feeName = fee['fee_name'].toString();
-          double expectedAmt = (fee['amount'] ?? 0).toDouble();
-          double paidAmt = categoryPayments[feeName] ?? 0.0;
-
-          totalExpected += expectedAmt;
-
-          double remaining = expectedAmt - paidAmt;
-          if (remaining > 0) {
-            // 🚨 ABSORB CREDIT ON PARENT UI
-            if (availableCredit >= remaining) {
-              availableCredit -= remaining;
-              remaining = 0;
-            } else if (availableCredit > 0) {
-              remaining -= availableCredit;
-              availableCredit = 0;
-            }
-
-            if (remaining > 0) {
-              outstanding += remaining;
-            }
-          }
-        }
-      }
-    }
-
+    final fin = await StudentFinanceCalculator.forStudent(_supabase, studentId);
     return {
-      'expected': totalExpected,
-      'paid': totalPaid,
-      'balance': outstanding,
+      'expected': fin.pastArrears + fin.thisTermFees,
+      'paid': fin.thisTermPaid,
+      'balance': fin.totalOwed,
+      'arrears': fin.pastArrears,
+      'thisTermOwed': fin.thisTermOwed,
     };
   }
 

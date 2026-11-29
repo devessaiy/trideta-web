@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 
 import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 import 'package:trideta_v2/screens/super_admin/owner_views/owner_settings_view.dart';
 import 'package:trideta_v2/screens/super_admin/owner_views/owner_notifications_view.dart';
 import 'package:trideta_v2/screens/super_admin/owner_views/school_master_details_screen.dart';
@@ -217,243 +218,256 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
     }
   }
 
+  // ===========================================================================
+  // 🖼️ UI ONLY — presentation below. Data loading, caching and the activity
+  // feed above are unchanged.
+  // ===========================================================================
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
     Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: _fetchDashboardData,
-        color: primaryColor,
-        child: _isLoading && _totalSchools == 0
-            ? Center(child: TridetaLoader(color: primaryColor))
-            : SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(top: 25, bottom: 120),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: _buildAdminHeader(context, textColor, primaryColor),
-                    ),
-                    const SizedBox(height: 24),
+    return Container(
+      color: PUi.bg(isDark),
+      child: PBackdrop(
+        accent: primaryColor,
+        child: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            onRefresh: _fetchDashboardData,
+            color: primaryColor,
+            child: _isLoading && _totalSchools == 0
+                ? Center(child: TridetaLoader(color: primaryColor))
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final bool wide = constraints.maxWidth >= 860;
 
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: _buildRevenueCard(primaryColor),
-                    ),
-                    const SizedBox(height: 20),
+                      // The pieces, built once and arranged below
+                      final header = _buildAdminHeader(
+                        context,
+                        isDark,
+                        primaryColor,
+                      );
+                      final revenue = _buildRevenueCard(primaryColor);
+                      final stats = _buildStatsGrid(isDark);
+                      final freeBanner = _freeGrantedCount > 0
+                          ? _buildFreeBanner(isDark)
+                          : null;
+                      final expiring = _expiringSoon.isNotEmpty
+                          ? _buildExpiringSection(isDark)
+                          : null;
+                      final payments = _recentPayments.isNotEmpty
+                          ? _buildPaymentsSection(isDark)
+                          : null;
+                      final activity = _buildActivitySection(isDark);
 
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: GridView(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          mainAxisExtent: 112,
-                        ),
-                        children: [
-                          _buildStatCard("Total Schools", _totalSchools.toString(),
-                              Icons.domain_rounded, Colors.blueGrey, cardColor, textColor),
-                          _buildStatCard("Active & Paid", _activeCount.toString(),
-                              Icons.verified_rounded, Colors.green, cardColor, textColor),
-                          _buildStatCard("Paused (Owing)", _pausedCount.toString(),
-                              Icons.pause_circle_filled_rounded, Colors.orange, cardColor, textColor),
-                          _buildStatCard("Terminated", _terminatedCount.toString(),
-                              Icons.block_rounded, Colors.red, cardColor, textColor),
-                        ],
-                      ),
-                    ),
-
-                    if (_freeGrantedCount > 0) ...[
-                      const SizedBox(height: 12),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.teal.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.card_giftcard_rounded, color: Colors.teal, size: 18),
-                              const SizedBox(width: 10),
-                              Text(
-                                "$_freeGrantedCount school${_freeGrantedCount == 1 ? '' : 's'} on Free/Granted access",
-                                style: const TextStyle(
-                                  color: Colors.teal,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
+                      final Widget body = wide
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 5,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      revenue,
+                                      const SizedBox(height: 20),
+                                      stats,
+                                      if (freeBanner != null) ...[
+                                        const SizedBox(height: 14),
+                                        freeBanner,
+                                      ],
+                                      if (expiring != null) ...[
+                                        const SizedBox(height: 32),
+                                        expiring,
+                                      ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                                const SizedBox(width: 32),
+                                Expanded(
+                                  flex: 6,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (payments != null) ...[
+                                        payments,
+                                        const SizedBox(height: 32),
+                                      ],
+                                      activity,
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                revenue,
+                                const SizedBox(height: 18),
+                                stats,
+                                if (freeBanner != null) ...[
+                                  const SizedBox(height: 14),
+                                  freeBanner,
+                                ],
+                                if (expiring != null) ...[
+                                  const SizedBox(height: 30),
+                                  expiring,
+                                ],
+                                if (payments != null) ...[
+                                  const SizedBox(height: 30),
+                                  payments,
+                                ],
+                                const SizedBox(height: 30),
+                                activity,
+                              ],
+                            );
 
-                    if (_expiringSoon.isNotEmpty) ...[
-                      const SizedBox(height: 30),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Text(
-                          "EXPIRING SOON",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: Colors.orange.shade700,
-                            fontSize: 12,
-                            letterSpacing: 1.2,
-                          ),
+                      return SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          wide ? 40 : 20,
+                          wide ? 32 : 20,
+                          wide ? 40 : 20,
+                          120,
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      ..._expiringSoon.map((s) => _buildExpiringTile(s, isDark, textColor)),
-                    ],
-
-                    if (_recentPayments.isNotEmpty) ...[
-                      const SizedBox(height: 30),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Text(
-                          "RECENT PAYMENTS",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: Colors.grey.shade500,
-                            fontSize: 12,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ..._recentPayments.map((p) => _buildPaymentTile(p, isDark, textColor)),
-                    ],
-
-                    const SizedBox(height: 30),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Text(
-                        "RECENT PLATFORM ACTIVITY",
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: Colors.grey.shade500,
-                          fontSize: 12,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 15),
-                    if (_activityFeed.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(40),
                         child: Center(
-                          child: Text("No recent activities found.", style: TextStyle(color: Colors.grey)),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1180),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                header,
+                                SizedBox(height: wide ? 32 : 24),
+                                body,
+                              ],
+                            ),
+                          ),
                         ),
-                      )
-                    else
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        padding: EdgeInsets.zero,
-                        itemCount: _activityFeed.length,
-                        itemBuilder: (context, index) {
-                          final activity = _activityFeed[index];
-                          return _buildActivityTile(
-                            isDark: isDark,
-                            icon: activity['icon'],
-                            color: activity['color'],
-                            title: activity['title'],
-                            subtitle: activity['subtitle'],
-                            date: activity['date'],
-                          );
-                        },
-                      ),
-                  ],
-                ),
-              ),
+                      );
+                    },
+                  ),
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildAdminHeader(BuildContext context, Color textColor, Color primaryColor) {
+  Widget _buildAdminHeader(
+    BuildContext context,
+    bool isDark,
+    Color primaryColor,
+  ) {
+    Widget roundButton({required Widget child, required VoidCallback onTap}) {
+      return GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: PUi.surface(isDark),
+            shape: BoxShape.circle,
+            border: Border.all(color: PUi.border(isDark)),
+          ),
+          child: child,
+        ),
+      );
+    }
+
     return Row(
       children: [
         Container(
-          height: 55,
-          width: 55,
+          height: 58,
+          width: 58,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: PUi.surface(isDark),
             shape: BoxShape.circle,
-            border: Border.all(color: primaryColor.withValues(alpha: 0.2), width: 2),
+            border: Border.all(
+              color: primaryColor.withValues(alpha: 0.35),
+              width: 2,
+            ),
           ),
           child: Icon(Icons.verified_user_rounded, color: primaryColor, size: 28),
         ),
-        const SizedBox(width: 15),
+        const SizedBox(width: 16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 "Welcome back",
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: PUi.muted(isDark),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
+              const SizedBox(height: 2),
               Text(
                 "Trideta Master Console",
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textColor, letterSpacing: -0.5),
+                style: PUi.title(isDark, size: 24),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
         ),
-        IconButton(
-          onPressed: () {
-            Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerNotificationsView()))
-                .then((_) => _fetchDashboardData());
+        const SizedBox(width: 12),
+        roundButton(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const OwnerNotificationsView()),
+            ).then((_) => _fetchDashboardData());
           },
-          icon: Stack(
+          child: Stack(
             clipBehavior: Clip.none,
+            alignment: Alignment.center,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: primaryColor.withValues(alpha: 0.1), shape: BoxShape.circle),
-                child: Icon(Icons.notifications_rounded, color: primaryColor),
-              ),
+              Icon(Icons.notifications_rounded, color: primaryColor),
               if (_unreadNotifications > 0)
                 Positioned(
-                  right: -2,
-                  top: -2,
+                  right: 6,
+                  top: 6,
                   child: Container(
                     padding: const EdgeInsets.all(4),
-                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                    decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: PUi.bg(isDark), width: 2),
+                    ),
                     child: Text(
-                      _unreadNotifications > 9 ? "9+" : _unreadNotifications.toString(),
+                      _unreadNotifications > 9
+                          ? "9+"
+                          : _unreadNotifications.toString(),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        height: 1,
+                      ),
                     ),
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        IconButton(
-          onPressed: () {
-            Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerSettingsView()));
+        const SizedBox(width: 10),
+        roundButton(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const OwnerSettingsView()),
+            );
           },
-          icon: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: primaryColor.withValues(alpha: 0.1), shape: BoxShape.circle),
-            child: Icon(Icons.settings_rounded, color: primaryColor),
-          ),
+          child: Icon(Icons.settings_rounded, color: primaryColor),
         ),
       ],
     );
@@ -465,22 +479,38 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [primaryColor.withValues(alpha: 0.9), primaryColor],
+          colors: [primaryColor.withValues(alpha: 0.88), primaryColor],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(30),
         boxShadow: [
-          BoxShadow(color: primaryColor.withValues(alpha: 0.3), blurRadius: 20, offset: const Offset(0, 10)),
+          BoxShadow(
+            color: primaryColor.withValues(alpha: 0.28),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
         ],
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2), width: 1.5),
       ),
       child: Stack(
         children: [
           Positioned(
-            right: -30,
-            top: -30,
-            child: CircleAvatar(radius: 70, backgroundColor: Colors.white.withValues(alpha: 0.1)),
+            top: 6,
+            right: 8,
+            width: 150,
+            child: IgnorePointer(
+              child: AspectRatio(
+                aspectRatio: 300 / 190,
+                child: CustomPaint(
+                  painter: PScenePainter(
+                    scene: PScene.globe,
+                    line: Colors.white.withValues(alpha: 0.38),
+                    tint: Colors.white.withValues(alpha: 0.08),
+                    paper: primaryColor,
+                  ),
+                ),
+              ),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(24),
@@ -489,26 +519,57 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.account_balance_wallet_rounded, color: Colors.white70, size: 16),
+                    Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: Colors.white70,
+                      size: 16,
+                    ),
                     SizedBox(width: 8),
                     Text(
                       "TOTAL REVENUE COLLECTED",
-                      style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.3,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  currencyFormat.format(_totalRevenue),
-                  style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -0.5),
+                const SizedBox(height: 14),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    currencyFormat.format(_totalRevenue),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildStatItem("Active", _activeCount.toString()),
-                    _buildStatItem("Free/Granted", _freeGrantedCount.toString()),
-                    _buildStatItem("Expiring Soon", _expiringSoon.length.toString()),
+                    Expanded(
+                      child: _buildStatItem("Active", _activeCount.toString()),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildStatItem(
+                        "Free/Granted",
+                        _freeGrantedCount.toString(),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildStatItem(
+                        "Expiring Soon",
+                        _expiringSoon.length.toString(),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -520,84 +581,358 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
   }
 
   Widget _buildStatItem(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(value, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
-        const SizedBox(height: 4),
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
-      ],
-    );
-  }
-
-  Widget _buildStatCard(String title, String count, IconData icon, Color color, Color cardColor, Color textColor) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))],
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(height: 10),
-          Text(count, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: textColor)),
-          Text(title, style: TextStyle(fontSize: 11, color: Colors.grey.shade500, fontWeight: FontWeight.w600)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildExpiringTile(Map<String, dynamic> school, bool isDark, Color textColor) {
-    final daysLeft = school['_daysLeft'] as int;
-    final label = daysLeft < 0
-        ? "Expired ${-daysLeft}d ago"
-        : daysLeft == 0
-            ? "Expires today"
-            : "$daysLeft day${daysLeft == 1 ? '' : 's'} left";
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-      child: Material(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        child: ListTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          leading: const Icon(Icons.timer_rounded, color: Colors.orange),
-          title: Text(school['name'] ?? 'Unknown School', style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
-          subtitle: Text((school['subscription_tier'] ?? '').toString().toUpperCase(),
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
-          trailing: Text(label, style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 12)),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => SchoolMasterDetailsScreen(school: school)),
-            ).then((_) => _fetchDashboardData());
-          },
+  Widget _buildStatsGrid(bool isDark) {
+    return GridView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
+        mainAxisExtent: 144,
+      ),
+      children: [
+        _buildStatCard(
+          "Total Schools",
+          _totalSchools.toString(),
+          Icons.domain_rounded,
+          Colors.blueGrey,
+          isDark,
         ),
+        _buildStatCard(
+          "Active & Paid",
+          _activeCount.toString(),
+          Icons.verified_rounded,
+          Colors.green,
+          isDark,
+        ),
+        _buildStatCard(
+          "Paused (Owing)",
+          _pausedCount.toString(),
+          Icons.pause_circle_filled_rounded,
+          Colors.orange,
+          isDark,
+        ),
+        _buildStatCard(
+          "Terminated",
+          _terminatedCount.toString(),
+          Icons.block_rounded,
+          Colors.red,
+          isDark,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatCard(
+    String title,
+    String count,
+    IconData icon,
+    Color color,
+    bool isDark,
+  ) {
+    return PCard(
+      radius: 26,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          PIconBadge(icon: icon, color: color, size: 40, iconSize: 20),
+          const SizedBox(height: 12),
+          Text(
+            count,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              color: PUi.ink(isDark),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: PUi.muted(isDark),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildPaymentTile(Map<String, dynamic> payment, bool isDark, Color textColor) {
-    DateTime date = DateTime.parse(payment['created_at']).toLocal();
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-      leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.1), shape: BoxShape.circle),
-        child: const Icon(Icons.arrow_downward_rounded, color: Colors.green, size: 18),
+  Widget _buildFreeBanner(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: PUi.tint(Colors.teal, isDark, 0.1),
+        borderRadius: BorderRadius.circular(22),
       ),
-      title: Text(currencyFormat.format(payment['amount_paid'] ?? 0),
-          style: TextStyle(fontWeight: FontWeight.w900, color: textColor)),
-      subtitle: Text("${payment['school_name']} • ${(payment['tier_paid_for'] ?? '').toString().toUpperCase()}",
-          style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
-      trailing: Text(DateFormat('MMM dd').format(date),
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade400)),
+      child: Row(
+        children: [
+          const Icon(Icons.card_giftcard_rounded, color: Colors.teal, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              "$_freeGrantedCount school${_freeGrantedCount == 1 ? '' : 's'} on Free/Granted access",
+              style: const TextStyle(
+                color: Colors.teal,
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String text, bool isDark, {Color? color}) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 14),
+      child: Text(
+        text,
+        style: PUi.sectionLabel(isDark).copyWith(color: color),
+      ),
+    );
+  }
+
+  Widget _buildExpiringSection(bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionTitle("EXPIRING SOON", isDark, color: Colors.orange.shade700),
+        for (final s in _expiringSoon)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _buildExpiringTile(s, isDark),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPaymentsSection(bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionTitle("RECENT PAYMENTS", isDark),
+        PCard(
+          radius: 26,
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (int i = 0; i < _recentPayments.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    color: PUi.border(isDark),
+                    indent: 20,
+                    endIndent: 20,
+                  ),
+                _buildPaymentTile(_recentPayments[i], isDark),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActivitySection(bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionTitle("RECENT PLATFORM ACTIVITY", isDark),
+        if (_activityFeed.isEmpty)
+          PCard(
+            radius: 26,
+            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+            child: Center(
+              child: Text(
+                "No recent activities found.",
+                style: TextStyle(color: PUi.muted(isDark)),
+              ),
+            ),
+          )
+        else
+          PCard(
+            radius: 26,
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (int i = 0; i < _activityFeed.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      color: PUi.border(isDark),
+                      indent: 20,
+                      endIndent: 20,
+                    ),
+                  _buildActivityTile(
+                    isDark: isDark,
+                    icon: _activityFeed[i]['icon'],
+                    color: _activityFeed[i]['color'],
+                    title: _activityFeed[i]['title'],
+                    subtitle: _activityFeed[i]['subtitle'],
+                    date: _activityFeed[i]['date'],
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildExpiringTile(Map<String, dynamic> school, bool isDark) {
+    final daysLeft = school['_daysLeft'] as int;
+    final label = daysLeft < 0
+        ? "Expired ${-daysLeft}d ago"
+        : daysLeft == 0
+        ? "Expires today"
+        : "$daysLeft day${daysLeft == 1 ? '' : 's'} left";
+
+    return PCard(
+      radius: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      borderColor: Colors.orange.withValues(alpha: 0.3),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SchoolMasterDetailsScreen(school: school),
+          ),
+        ).then((_) => _fetchDashboardData());
+      },
+      child: Row(
+        children: [
+          const PIconBadge(
+            icon: Icons.timer_rounded,
+            color: Colors.orange,
+            size: 46,
+            iconSize: 22,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  school['name'] ?? 'Unknown School',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: PUi.ink(isDark),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  (school['subscription_tier'] ?? '').toString().toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: PUi.muted(isDark),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          PPill(text: label, color: Colors.orange),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaymentTile(Map<String, dynamic> payment, bool isDark) {
+    DateTime date = DateTime.parse(payment['created_at']).toLocal();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Row(
+        children: [
+          const PIconBadge(
+            icon: Icons.arrow_downward_rounded,
+            color: Colors.green,
+            size: 44,
+            iconSize: 20,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  currencyFormat.format(payment['amount_paid'] ?? 0),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: PUi.ink(isDark),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  "${payment['school_name']} • ${(payment['tier_paid_for'] ?? '').toString().toUpperCase()}",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: PUi.muted(isDark)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            DateFormat('MMM dd').format(date),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: PUi.muted(isDark),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -609,45 +944,50 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
     required String subtitle,
     required DateTime date,
   }) {
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
     String timeAgo = _getTimeAgo(date);
 
-    return Column(
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: Row(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PIconBadge(icon: icon, color: color, size: 44, iconSize: 20),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
-                  child: Icon(icon, color: color, size: 20),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: PUi.ink(isDark),
+                  ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: textColor, letterSpacing: -0.5)),
-                      const SizedBox(height: 4),
-                      Text(subtitle, style: TextStyle(fontSize: 13, color: isDark ? Colors.white70 : Colors.grey.shade600, height: 1.3)),
-                      const SizedBox(height: 8),
-                      Text(timeAgo, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade400)),
-                    ],
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: PUi.muted(isDark),
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  timeAgo,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: PUi.muted(isDark).withValues(alpha: 0.8),
                   ),
                 ),
               ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 80, right: 24),
-          child: Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

@@ -3,6 +3,7 @@ import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:intl/intl.dart';
 import 'dart:io';
 import 'package:screenshot/screenshot.dart';
@@ -35,6 +36,8 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
   String? _logo;
   double _currBal = 0.0;
   double _prevBal = 0.0;
+  ReceiptFinance?
+  _fin; // before / paid / after, split into previous terms and this term
 
   @override
   void initState() {
@@ -62,26 +65,16 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
           _logo = s['logo_url'];
         });
 
-        if (stuId != null && targetSession.isNotEmpty) {
-          final studentData = await _supabase
-              .from('students')
-              .select('class_level, category')
-              .eq('id', stuId)
-              .single();
-          String sClass = (studentData['class_level'] ?? '').toString();
-          String sCategory = (studentData['category'] ?? '').toString();
-
-          // 🚨 Use the Centralized Service!
-          final financialSummary = await _financialService.getFinancialSummary(
-            schoolId: sId.toString(),
-            studentId: stuId.toString(),
-            sClass: sClass,
-            sCategory: sCategory,
-            session: targetSession,
+        // What was owed before this payment, what was paid, and what is left,
+        // split into previous terms and this term (one shared calculation).
+        if (stuId != null) {
+          final fin = await StudentFinanceCalculator.forReceipt(
+            _supabase,
+            Map<String, dynamic>.from(widget.tx),
           );
-
-          _currBal = financialSummary['balance']!;
-          _prevBal = _currBal + (widget.tx['amount'] ?? 0.0).toDouble();
+          _fin = fin;
+          _currBal = fin.after.totalOwed;
+          _prevBal = fin.before.totalOwed;
         }
       }
     } catch (e) {
@@ -298,31 +291,35 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
                                       style: TextStyle(color: Colors.black12),
                                     ),
                                   ),
-                                  _buildTicketRow(
-                                    "PREVIOUS BALANCE",
-                                    NumberFormat.currency(
-                                      symbol: '₦',
-                                    ).format(_prevBal),
-                                  ),
-                                  _buildTicketRow(
-                                    "TOTAL AMOUNT PAID",
-                                    NumberFormat.currency(
-                                      symbol: '₦',
-                                    ).format(widget.tx['amount']),
-                                    isBold: true,
-                                    color: Colors.green.shade700,
-                                  ),
-                                  const Divider(
-                                    height: 30,
-                                    color: Colors.black26,
-                                  ),
-                                  _buildTicketRow(
-                                    "CURRENT OUTSTANDING",
-                                    NumberFormat.currency(
-                                      symbol: '₦',
-                                    ).format(_currBal),
-                                    isBold: true,
-                                  ),
+                                  if (_fin != null)
+                                    ..._financeRows()
+                                  else ...[
+                                    _buildTicketRow(
+                                      "PREVIOUS BALANCE",
+                                      NumberFormat.currency(
+                                        symbol: '₦',
+                                      ).format(_prevBal),
+                                    ),
+                                    _buildTicketRow(
+                                      "TOTAL AMOUNT PAID",
+                                      NumberFormat.currency(
+                                        symbol: '₦',
+                                      ).format(widget.tx['amount']),
+                                      isBold: true,
+                                      color: Colors.green.shade700,
+                                    ),
+                                    const Divider(
+                                      height: 30,
+                                      color: Colors.black26,
+                                    ),
+                                    _buildTicketRow(
+                                      "CURRENT OUTSTANDING",
+                                      NumberFormat.currency(
+                                        symbol: '₦',
+                                      ).format(_currBal),
+                                      isBold: true,
+                                    ),
+                                  ],
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 20),
                                     child: Text(
@@ -432,6 +429,36 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
         ],
       ),
     );
+  }
+
+  /// Receipt rows: what was owed before, what was paid, what is left.
+  List<Widget> _financeRows() {
+    final fin = _fin!;
+    String m(double v) => NumberFormat.currency(symbol: '₦').format(v);
+    return [
+      _buildTicketRow("TERM", fin.termLabel),
+      const SizedBox(height: 6),
+      _buildTicketRow("OWED BEFORE THIS PAYMENT", "", isBold: true),
+      if (fin.before.previousKnown)
+        _buildTicketRow("  Previous terms", m(fin.before.pastArrears)),
+      _buildTicketRow("  This term", m(fin.before.thisTermOwed)),
+      _buildTicketRow("TOTAL OWED", m(fin.before.totalOwed), isBold: true),
+      const Divider(height: 30, color: Colors.black26),
+      _buildTicketRow(
+        "AMOUNT PAID",
+        m(fin.paid),
+        isBold: true,
+        color: Colors.green.shade700,
+      ),
+      const Divider(height: 30, color: Colors.black26),
+      _buildTicketRow("REMAINING", "", isBold: true),
+      if (fin.after.previousKnown)
+        _buildTicketRow("  Previous terms", m(fin.after.pastArrears)),
+      _buildTicketRow("  This term", m(fin.after.thisTermOwed)),
+      _buildTicketRow("TOTAL REMAINING", m(fin.after.totalOwed), isBold: true),
+      if (fin.after.credit > 0)
+        _buildTicketRow("WALLET CREDIT", m(fin.after.credit)),
+    ];
   }
 
   Widget _buildTicketRow(

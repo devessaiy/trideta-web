@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import 'id_card_designs.dart';
+
 class TridetaIdCard extends StatelessWidget {
   final Map<String, dynamic> student;
   final String schoolName;
@@ -18,7 +20,15 @@ class TridetaIdCard extends StatelessWidget {
     required this.schoolPhone,
     required this.schoolEmail,
     required this.brandColorHex,
+    this.design = IdCardDesigns.classic,
+    this.logoUrl,
+    this.session = '',
   });
+
+  /// One of [IdCardDesigns.all]; anything else shows the classic card.
+  final String design;
+  final String? logoUrl;
+  final String session;
 
   Color get brandColor {
     try {
@@ -39,16 +49,33 @@ class TridetaIdCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final data = IdCardData(
+      student: student,
+      schoolName: schoolName,
+      schoolAddress: schoolAddress,
+      schoolPhone: schoolPhone,
+      schoolEmail: schoolEmail,
+      logoUrl: logoUrl,
+      session: session,
+      brand: brandColor,
+    );
+    final (Widget front, Widget back) = switch (IdCardDesigns.normalize(
+      design,
+    )) {
+      IdCardDesigns.confetti => (ConfettiFront(data), ConfettiBack(data)),
+      IdCardDesigns.badge => (BadgeFront(data), BadgeBack(data)),
+      _ => (_buildFrontCard(), _buildBackCard()),
+    };
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.all(20),
-      // 🚨 CHANGED TO ROW FOR SIDE-BY-SIDE LAYOUT
+      // Front and back side by side.
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildFrontCard(),
+          front,
           const SizedBox(width: 20), // Gap between front and back
-          _buildBackCard(),
+          back,
         ],
       ),
     );
@@ -253,9 +280,9 @@ class TridetaIdCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  "Valid until 31 DEC 2026",
-                  style: TextStyle(
+                Text(
+                  session.isNotEmpty ? "Session $session" : "",
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: Colors.black87,
@@ -377,7 +404,7 @@ class TridetaIdCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  "YOUR SCHOOL NAME",
+                  "ISSUED BY",
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
                 ),
                 const SizedBox(height: 4),

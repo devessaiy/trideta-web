@@ -8,6 +8,9 @@ import 'components/student_controls_bar.dart';
 import 'components/sticky_controls_delegate.dart';
 
 import 'id_card_preview_screen.dart'; // 🚨 Ensure this points to your preview screen
+import 'components/id_card_designs.dart';
+import 'components/id_card_widget.dart';
+import 'package:trideta_v2/utils/db_messages.dart';
 
 class IdCardGeneratorScreen extends StatefulWidget {
   const IdCardGeneratorScreen({super.key});
@@ -30,6 +33,11 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
   String _schoolPhone = "";
   String _schoolEmail = "";
   String _brandColorHex = "#007ACC";
+  String? _logoUrl;
+  String _session = "";
+  String _design = IdCardDesigns.classic;
+  bool _hasDesignFeature = false;
+  bool _isAdmin = false;
 
   // 🚨 UNIFIED SEARCH & ROSTER STATE (Ported directly from Student Management)
   String _searchQuery = "";
@@ -59,18 +67,41 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
 
       final profile = await _supabase
           .from('profiles')
-          .select('school_id')
+          .select('school_id, role')
           .eq('id', user.id)
           .single();
       _schoolId = profile['school_id'];
+      _isAdmin = (profile['role'] ?? '').toString().toLowerCase() == 'admin';
 
       if (_schoolId != null) {
         // 1. Fetch ID Card Configuration
         final schoolData = await _supabase
             .from('schools')
-            .select('name, address, contact_phone, contact_email, brand_color')
+            .select(
+              'name, address, contact_phone, contact_email, brand_color, logo_url, current_session, id_card_design',
+            )
             .eq('id', _schoolId!)
             .single();
+        _logoUrl = schoolData['logo_url']?.toString();
+        _session = schoolData['current_session']?.toString() ?? "";
+        _design = IdCardDesigns.normalize(
+          schoolData['id_card_design']?.toString(),
+        );
+        try {
+          _hasDesignFeature =
+              await _supabase.rpc(
+                'school_has_feature',
+                params: {
+                  'p_school_id': _schoolId,
+                  'p_feature': 'id_card_designs',
+                },
+              ) ==
+              true;
+        } catch (_) {
+          _hasDesignFeature = false;
+        }
+        // A school that left Premium keeps printing the classic card.
+        if (!_hasDesignFeature) _design = IdCardDesigns.classic;
 
         _schoolName = schoolData['name'] ?? "Trideta School";
         _schoolAddress =
@@ -268,6 +299,182 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
           schoolPhone: _schoolPhone,
           schoolEmail: _schoolEmail,
           brandColorHex: _brandColorHex,
+          design: _design,
+          logoUrl: _logoUrl,
+          session: _session,
+        ),
+      ),
+    );
+  }
+
+  // ============================================================================
+  // CARD DESIGN PICKER (Premium designs are checked again by the database)
+  // ============================================================================
+  Future<void> _saveDesign(String design) async {
+    if (_schoolId == null || design == _design) return;
+    try {
+      await _supabase
+          .from('schools')
+          .update({'id_card_design': design})
+          .eq('id', _schoolId!)
+          .timeout(const Duration(seconds: 20));
+      if (mounted) {
+        setState(() => _design = design);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              "ID cards now use the ${IdCardDesigns.label(design)} design.",
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      showAuthErrorDialog(
+        isPremiumRequired(e)
+            ? '${friendlyDbMessage(e)} Contact Trideta to upgrade your plan.'
+            : e is PostgrestException
+            ? friendlyDbMessage(e)
+            : "The design could not be saved. Check your connection and try again.",
+      );
+    }
+  }
+
+  void _showDesignPicker() {
+    final sample = <String, dynamic>{
+      'first_name': 'Amina',
+      'last_name': 'Bello',
+      'admission_no': 'ADM/0001',
+      'class_level': _officialClassOrder.isNotEmpty
+          ? _officialClassOrder.first
+          : 'JSS 1',
+    };
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        final primary = Theme.of(ctx).primaryColor;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "ID Card Design",
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  !_isAdmin
+                      ? "Only the school admin can change the design."
+                      : _hasDesignFeature
+                      ? "Every design has the attendance QR code on the back."
+                      : "Confetti and Lanyard Badge are available on the Premium and Enterprise plans. Contact Trideta to upgrade.",
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 300,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final id in IdCardDesigns.all)
+                        _designOption(ctx, id, sample, primary),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _designOption(
+    BuildContext ctx,
+    String id,
+    Map<String, dynamic> sample,
+    Color primary,
+  ) {
+    final selected = id == _design;
+    final locked = IdCardDesigns.isPremium(id) && !_hasDesignFeature;
+    final enabled = _isAdmin && !locked;
+    return Padding(
+      padding: const EdgeInsets.only(right: 14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: enabled
+            ? () {
+                Navigator.pop(ctx);
+                _saveDesign(id);
+              }
+            : null,
+        child: Container(
+          width: 250,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? primary : Colors.grey.withValues(alpha: 0.3),
+              width: selected ? 2.5 : 1,
+            ),
+          ),
+          child: Column(
+            children: [
+              Expanded(
+                child: Opacity(
+                  opacity: locked ? 0.45 : 1,
+                  child: FittedBox(
+                    child: TridetaIdCard(
+                      student: sample,
+                      schoolName: _schoolName,
+                      schoolAddress: _schoolAddress,
+                      schoolPhone: _schoolPhone,
+                      schoolEmail: _schoolEmail,
+                      brandColorHex: _brandColorHex,
+                      design: id,
+                      logoUrl: _logoUrl,
+                      session: _session,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (locked)
+                    Icon(
+                      Icons.workspace_premium_rounded,
+                      size: 16,
+                      color: Colors.amber.shade700,
+                    ),
+                  if (selected)
+                    Icon(Icons.check_circle_rounded, size: 16, color: primary),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      IdCardDesigns.label(id) +
+                          (locked ? "  ·  Premium" : ""),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                IdCardDesigns.description(id),
+                maxLines: 2,
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -705,6 +912,14 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
         foregroundColor: textColor,
         elevation: 0,
         centerTitle: true,
+        actions: [
+          if (!_isLoading)
+            IconButton(
+              tooltip: "Card design: ${IdCardDesigns.label(_design)}",
+              icon: const Icon(Icons.palette_rounded),
+              onPressed: _showDesignPicker,
+            ),
+        ],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {

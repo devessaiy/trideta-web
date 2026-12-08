@@ -108,7 +108,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           .from('students')
           .select(
             // 🚨 FETCHED CURRENT TERM FOR THE DEBT ENGINE
-            '*, schools(id, name, logo_url, brand_color, current_session, current_term)',
+            '*, schools(id, name, logo_url, brand_color, current_session, current_term, ai_quiz_enabled)',
           )
           .eq('parent_email', _parentEmail);
       _myChildren = List<Map<String, dynamic>>.from(childrenData);

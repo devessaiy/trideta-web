@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
+import 'package:trideta_v2/screens/parent/quiz/child_quiz_screens.dart';
 
 class ParentHomeTab extends StatelessWidget {
   final String parentName;
@@ -68,6 +69,8 @@ class ParentHomeTab extends StatelessWidget {
                   bgColor,
                 );
                 final hero = _buildHeroCard(primaryColor, unreadCount);
+                final quizCard = ChildQuizCard(children: myChildren);
+                final hasQuiz = quizChildren(myChildren).isNotEmpty;
                 final latest = latestAlert == null
                     ? null
                     : _buildLatestAlert(
@@ -96,6 +99,10 @@ class ParentHomeTab extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     hero,
+                                    if (hasQuiz) ...[
+                                      const SizedBox(height: 20),
+                                      quizCard,
+                                    ],
                                     if (latest != null) ...[
                                       const SizedBox(height: 24),
                                       latest,
@@ -115,6 +122,10 @@ class ParentHomeTab extends StatelessWidget {
                           header,
                           const SizedBox(height: 24),
                           hero,
+                          if (hasQuiz) ...[
+                            const SizedBox(height: 16),
+                            quizCard,
+                          ],
                           if (latest != null) ...[
                             const SizedBox(height: 20),
                             latest,

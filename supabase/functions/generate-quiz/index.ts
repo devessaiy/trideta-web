@@ -9,7 +9,8 @@ import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta";
-const MAX_JOBS = 2;
+// One note per run: a 50-question set can take most of the time a run is allowed.
+const MAX_JOBS = 1;
 const MAX_ATTEMPTS = 3;
 const MAX_PDF_BYTES = 2 * 1024 * 1024 + 4096;
 
@@ -160,7 +161,12 @@ Deno.serve(async (req) => {
           .eq("id", job.lesson_note_id)
           .maybeSingle();
         const { data: school } = await supabase
-          .from("schools").select("ai_quiz_enabled").eq("id", job.school_id).maybeSingle();
+          .from("schools").select("ai_quiz_enabled, subscription_tier").eq("id", job.school_id).maybeSingle();
+        // Questions per note follow the school's tier (Free 10, Standard 25, Premium and Enterprise 50).
+        const { data: tierRow } = await supabase
+          .from("subscription_tiers").select("max_quiz_questions")
+          .eq("tier", school?.subscription_tier ?? "tier_1").maybeSingle();
+        const wanted = Math.min(Math.max(Number(tierRow?.max_quiz_questions) || 10, 5), 50);
 
         // The note is no longer approved, was removed, or the school switched the feature off.
         if (!note || note.status !== "approved" || note.deleted_at || !school?.ai_quiz_enabled) {
@@ -183,7 +189,7 @@ Deno.serve(async (req) => {
         }
 
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 70_000);
+        const timer = setTimeout(() => ctrl.abort(), 110_000);
         let g: Response;
         try {
           g = await fetch(`${GEMINI}/models/${MODEL}:generateContent`, {
@@ -197,7 +203,7 @@ Deno.serve(async (req) => {
                 parts: [
                   { inline_data: { mime_type: "application/pdf", data: encodeBase64(bytes) } },
                   {
-                    text: `Class: ${note.class_name}. Subject: ${note.subject_name}. Topic: ${note.topic}. Week ${note.week_no}.\nWrite 10 multiple choice questions from the attached lesson note.`,
+                    text: `Class: ${note.class_name}. Subject: ${note.subject_name}. Topic: ${note.topic}. Week ${note.week_no}.\nWrite ${wanted} multiple choice questions from the attached lesson note. If the note is too short for ${wanted} good questions, write as many good ones as it supports.`,
                   },
                 ],
               }],
@@ -238,7 +244,7 @@ Deno.serve(async (req) => {
           await failOrRetry("The answer was not valid JSON", 3);
           continue;
         }
-        const questions = validate(parsed);
+        const questions = validate(parsed).slice(0, wanted);
         if (questions.length < 5) {
           await failOrRetry(`Only ${questions.length} usable questions were produced`, 3);
           continue;

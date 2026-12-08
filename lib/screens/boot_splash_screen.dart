@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:trideta_v2/screens/guest/guest_home_screen.dart';
+import 'package:trideta_v2/screens/guest/web_gate.dart';
 import 'dart:math' as math;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -212,7 +214,9 @@ class _BootSplashScreenState extends State<BootSplashScreen>
     if (mounted) {
       Widget nextScreen = shouldShowOnboarding
           ? const OnboardingScreen()
-          : (kIsWeb ? const LoginScreen() : const LoginScreen());
+          : (WebGate.guestOnly && Supabase.instance.client.auth.currentSession == null
+              ? const GuestHomeScreen() // guest-only website: start on Find a school
+              : const LoginScreen());
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(

@@ -26,6 +26,7 @@ import 'package:trideta_v2/screens/auth/school_registration_screen.dart';
 import 'package:trideta_v2/screens/auth/password_recovery_screen.dart';
 import 'package:trideta_v2/screens/auth/pending_verification_screen.dart';
 import 'package:trideta_v2/screens/guest/guest_home_screen.dart';
+import 'package:trideta_v2/screens/guest/web_gate.dart';
 import 'package:trideta_v2/screens/staff_attendance/checkin_screen_kiosk.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -113,6 +114,14 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       if (snap == null || !mounted) return false;
 
       final role = (snap['role'] ?? '').toString();
+      // Website (when switched to guest-only): only Trideta's owner signs in here.
+      if (WebGate.guestOnly && snap['isOwner'] != true && role != 'owner') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const UseTheAppScreen()),
+        );
+        return true;
+      }
       if (role == 'admin' && snap['isConfigured'] != true) {
         return false; // unfinished school setup: use the normal checks
       }
@@ -479,6 +488,18 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
         return;
       }
 
+      // Website (when switched to guest-only): everyone but Trideta's owner
+      // is asked to use the app. Nothing is created or changed for them here.
+      if (WebGate.guestOnly) {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const UseTheAppScreen()),
+        );
+        return;
+      }
+
       Map<String, dynamic>? profile = await _supabase
           .from('profiles')
           .select(
@@ -543,7 +564,9 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
-                builder: (_) => const SchoolRegistrationScreen(),
+                builder: (_) => WebGate.guestOnly
+                    ? const UseTheAppScreen(forRegistration: true)
+                    : const SchoolRegistrationScreen(),
               ),
             );
           }
@@ -1302,7 +1325,9 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const SchoolRegistrationScreen(),
+                  builder: (_) => WebGate.guestOnly
+                    ? const UseTheAppScreen(forRegistration: true)
+                    : const SchoolRegistrationScreen(),
                 ),
               );
             },
@@ -1681,7 +1706,9 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const SchoolRegistrationScreen(),
+                  builder: (_) => WebGate.guestOnly
+                    ? const UseTheAppScreen(forRegistration: true)
+                    : const SchoolRegistrationScreen(),
                 ),
               );
             },

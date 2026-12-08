@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/auth/school_registration_screen.dart';
+import 'package:trideta_v2/screens/guest/web_gate.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
@@ -32,7 +34,7 @@ class _GuestHomeScreenState extends State<GuestHomeScreen> {
         title: Text(_tab == 0 ? 'Find a school' : 'School news'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+            onPressed: () => openLogin(context),
             child: const Text('Log in'),
           ),
           const SizedBox(width: 8),
@@ -51,6 +53,17 @@ class _GuestHomeScreenState extends State<GuestHomeScreen> {
         ],
       ),
     );
+  }
+}
+
+/// Back to the login screen. On the guest-only website the guest home is the
+/// first page, so the login screen is opened on top instead.
+void openLogin(BuildContext context) {
+  final nav = Navigator.of(context);
+  if (WebGate.guestOnly || !nav.canPop()) {
+    nav.push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+  } else {
+    nav.popUntil((r) => r.isFirst);
   }
 }
 
@@ -81,7 +94,10 @@ void showGuestJoinSheet(BuildContext context, {String? reason}) {
           const SizedBox(height: 20),
           FilledButton(
             style: PUi.filledPill(_accent),
-            onPressed: () => Navigator.of(ctx).popUntil((r) => r.isFirst),
+            onPressed: () {
+              Navigator.pop(ctx);
+              openLogin(context);
+            },
             child: const Text('Log in'),
           ),
           const SizedBox(height: 10),
@@ -89,7 +105,11 @@ void showGuestJoinSheet(BuildContext context, {String? reason}) {
             style: PUi.outlinedPill(_accent),
             onPressed: () {
               Navigator.pop(ctx);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const SchoolRegistrationScreen()));
+              Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => WebGate.guestOnly
+                      ? const UseTheAppScreen(forRegistration: true)
+                      : const SchoolRegistrationScreen(),
+                ),);
             },
             child: const Text('Register a school'),
           ),

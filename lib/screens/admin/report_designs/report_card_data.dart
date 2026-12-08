@@ -208,11 +208,20 @@ class ReportCardData {
         .single();
 
     // "Position x of N": N is the number of students ranked with this student
-    // that term (the same list the position came from).
+    // that term (the same list the position came from). Asked of the server,
+    // because a parent can't see the rest of the class.
     var classTotal = 0;
     final classId = result?['class_id'] ?? student['class_id'];
     try {
-      if (classId != null) {
+      final ranked = await supabase.rpc('class_ranked_count', params: {
+        'p_student_id': studentId,
+        'p_session': session,
+        'p_term': term,
+      });
+      if (ranked is num) classTotal = ranked.toInt();
+    } catch (_) {}
+    try {
+      if (classTotal == 0 && classId != null) {
         final ranked = await supabase
             .from('term_results')
             .select('id')

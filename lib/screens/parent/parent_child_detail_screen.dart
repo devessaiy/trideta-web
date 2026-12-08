@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 import 'package:trideta_v2/screens/parent/parent_financial_service.dart';
 import 'package:trideta_v2/screens/parent/receipt_detail_view.dart';
 import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
+import 'package:trideta_v2/screens/admin/report_card_pdf_generator.dart';
 
 class ParentChildDetailScreen extends StatefulWidget {
   final Map<String, dynamic> childData;
@@ -45,6 +46,12 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
 
   // PDF Engine
   bool _isGeneratingRecord = false;
+
+  // Results are hidden by the school's database while fees are owed.
+  bool _resultsLocked = false;
+  double _lockOwed = 0.0;
+  // Terms that have a report sheet (newest first).
+  List<Map<String, dynamic>> _reportTerms = [];
 
   @override
   void initState() {
@@ -141,6 +148,39 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       } else {
         _subjectGrades = [];
         _gradeAverage = "N/A";
+      }
+
+      // --- RESULTS LOCK (decided by the server) and report sheet terms ---
+      try {
+        final access = await _supabase.rpc(
+          'my_child_results_access',
+          params: {'p_student_id': studentId},
+        );
+        if (access is Map) {
+          _resultsLocked = access['unlocked'] != true;
+          _lockOwed = (access['total_owed'] as num?)?.toDouble() ?? 0.0;
+        }
+      } catch (_) {}
+      _reportTerms = [];
+      if (!_resultsLocked) {
+        final terms = await _supabase
+            .from('term_results')
+            .select('academic_session, term, class_level')
+            .eq('student_id', studentId);
+        int termNo(String t) => t.startsWith('1')
+            ? 1
+            : t.startsWith('2')
+                ? 2
+                : 3;
+        _reportTerms = List<Map<String, dynamic>>.from(terms)
+          ..sort((a, b) {
+            final s = (b['academic_session'] ?? '').toString().compareTo(
+                  (a['academic_session'] ?? '').toString(),
+                );
+            if (s != 0) return s;
+            return termNo((b['term'] ?? '').toString()) -
+                termNo((a['term'] ?? '').toString());
+          });
       }
 
       // --- FINANCES ---
@@ -932,7 +972,37 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       children: [
         Text("SUBJECT GRADES", style: PUi.sectionLabel(isDark)),
         const SizedBox(height: 12),
-        if (_subjectGrades.isEmpty)
+        if (_resultsLocked)
+          PCard(
+            radius: 26,
+            borderColor: Colors.red.withValues(alpha: 0.4),
+            borderWidth: 1.5,
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+            child: Row(
+              children: [
+                const PIconBadge(
+                  icon: Icons.lock_outline_rounded,
+                  color: Colors.red,
+                  size: 46,
+                  iconSize: 22,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    _lockOwed > 0
+                        ? "Results are hidden until the outstanding balance of ₦${_lockOwed.toStringAsFixed(0)} is paid. They appear here as soon as the school records the payment."
+                        : "Results are hidden until the outstanding balance is paid.",
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: PUi.ink(isDark),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (_subjectGrades.isEmpty)
           PCard(
             radius: 26,
             padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
@@ -1020,8 +1090,75 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     );
   }
 
+  /// One report sheet per term, in the design the school uses for the class.
+  Widget _buildReportSheetList(bool isDark, Color schoolColor) {
+    if (_resultsLocked || _reportTerms.isEmpty) return const SizedBox.shrink();
+    final name =
+        "${widget.childData['last_name'] ?? ''} ${widget.childData['first_name'] ?? ''}"
+            .trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PCard(
+        radius: 26,
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (int i = 0; i < _reportTerms.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  color: PUi.border(isDark),
+                  indent: 20,
+                  endIndent: 20,
+                ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 4,
+                ),
+                leading: Icon(Icons.description_rounded, color: schoolColor),
+                title: Text(
+                  "${_reportTerms[i]['term']} · ${_reportTerms[i]['academic_session']}",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: PUi.ink(isDark),
+                  ),
+                ),
+                subtitle: Text(
+                  "Report sheet · ${_reportTerms[i]['class_level'] ?? widget.childData['class_level'] ?? ''}",
+                  style: TextStyle(color: PUi.muted(isDark), fontSize: 12.5),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: schoolColor),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ReportCardPDFGenerator(
+                      studentId: widget.childData['id'].toString(),
+                      schoolId: widget.childData['school_id'].toString(),
+                      session: _reportTerms[i]['academic_session'].toString(),
+                      term: _reportTerms[i]['term'].toString(),
+                      className: (_reportTerms[i]['class_level'] ??
+                              widget.childData['class_level'] ??
+                              '')
+                          .toString(),
+                      studentName: name,
+                      admissionNo:
+                          widget.childData['admission_no']?.toString() ?? 'N/A',
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildDossierSection(bool isDark, Color schoolColor, double balance) {
-    bool isLocked = balance > 0;
+    // The server decides; the local balance is only the fallback.
+    bool isLocked = _resultsLocked || balance > 0;
+    if (_lockOwed > balance) balance = _lockOwed;
     final Color accent = isLocked ? Colors.red : schoolColor;
 
     return Column(
@@ -1029,6 +1166,7 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       children: [
         Text("REPORT SHEETS & RECORDS", style: PUi.sectionLabel(isDark)),
         const SizedBox(height: 12),
+        _buildReportSheetList(isDark, schoolColor),
         PCard(
           radius: 26,
           borderColor: accent.withValues(alpha: 0.4),

@@ -1,5 +1,6 @@
 import 'dart:convert'; // 🚨 Added to safely decode stringified JSON arrays
 import 'dart:typed_data';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -761,7 +762,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 child: ExpansionTile(
                   leading: CircleAvatar(
                     backgroundImage: student['passport_url'] != null
-                        ? NetworkImage(student['passport_url'])
+                        ? PhotoStore.image(student['passport_url'])
                         : null,
                     child: student['passport_url'] == null
                         ? const Icon(Icons.person)

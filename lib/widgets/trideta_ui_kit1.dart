@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:trideta_v2/services/photo_store.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -282,7 +283,7 @@ class PAvatar extends StatelessWidget {
       child: CircleAvatar(
         radius: radius,
         backgroundColor: backgroundColor ?? ringColor.withValues(alpha: 0.15),
-        backgroundImage: imageUrl.isNotEmpty ? NetworkImage(imageUrl) : null,
+        backgroundImage: imageUrl.isNotEmpty ? PhotoStore.image(imageUrl) : null,
         child: imageUrl.isEmpty
             ? Text(
                 initial,

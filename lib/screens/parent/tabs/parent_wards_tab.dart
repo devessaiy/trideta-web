@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/screens/parent/parent_child_detail_screen.dart';
@@ -304,8 +305,7 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
                 children: [
                   if (logoUrl != null)
                     ClipOval(
-                      child: Image.network(
-                        logoUrl,
+                      child: Image(image: PhotoStore.image(logoUrl),
                         height: 22,
                         width: 22,
                         fit: BoxFit.cover,

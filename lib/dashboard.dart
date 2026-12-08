@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/lock_gate.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
@@ -268,7 +269,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         color: PUi.tint(primaryColor, isDark, 0.12),
         image: _schoolLogoUrl != null
             ? DecorationImage(
-                image: NetworkImage(_schoolLogoUrl!),
+                image: PhotoStore.image(_schoolLogoUrl!),
                 fit: BoxFit.cover,
               )
             : null,
@@ -762,7 +763,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             image: _schoolLogoUrl != null
                 ? DecorationImage(
-                    image: NetworkImage(_schoolLogoUrl!),
+                    image: PhotoStore.image(_schoolLogoUrl!),
                     fit: BoxFit.cover,
                   )
                 : null,

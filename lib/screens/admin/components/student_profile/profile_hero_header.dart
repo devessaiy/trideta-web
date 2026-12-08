@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
@@ -57,8 +58,8 @@ class ProfileHeroHeader extends StatelessWidget {
                     radius: 62,
                     backgroundColor: PUi.tint(primaryColor, isDark, 0.12),
                     backgroundImage: (displayImagePath.isNotEmpty)
-                        ? (displayImagePath.startsWith('http')
-                              ? NetworkImage(displayImagePath)
+                        ? (PhotoStore.isUsable(displayImagePath)
+                              ? PhotoStore.image(displayImagePath)
                               : FileImage(File(displayImagePath))
                                     as ImageProvider)
                         : null,

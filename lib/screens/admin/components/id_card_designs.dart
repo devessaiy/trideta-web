@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 /// The ID card designs a school can pick (schools.id_card_design).
@@ -81,9 +82,8 @@ const Color _ink = Color(0xFF1A1A2E);
 const Color _sun = Color(0xFFFFD54F);
 
 Widget _photo(String? url, {double iconSize = 60}) =>
-    url != null && url.startsWith('http')
-    ? Image.network(
-        url,
+    url != null && PhotoStore.isUsable(url)
+    ? Image(image: PhotoStore.image(url),
         fit: BoxFit.cover,
         errorBuilder: (c, e, s) =>
             Icon(Icons.person, size: iconSize, color: Colors.grey),
@@ -93,9 +93,8 @@ Widget _photo(String? url, {double iconSize = 60}) =>
 Widget _logo(String? url, Color fallback, {double size = 28}) => SizedBox(
   width: size,
   height: size,
-  child: url != null && url.startsWith('http')
-      ? Image.network(
-          url,
+  child: url != null && PhotoStore.isUsable(url)
+      ? Image(image: PhotoStore.image(url),
           fit: BoxFit.contain,
           errorBuilder: (c, e, s) =>
               Icon(Icons.school, color: fallback, size: size),

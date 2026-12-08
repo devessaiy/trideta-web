@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:flutter/foundation.dart'; // 🚨 ADDED FOR kIsWeb
@@ -355,7 +356,7 @@ class _AdminReceiptDetailViewState extends State<AdminReceiptDetailView>
                             child: Column(
                               children: [
                                 if (_logo != null)
-                                  Image.network(_logo!, height: 60)
+                                  Image(image: PhotoStore.image(_logo!), height: 60)
                                 else
                                   Icon(
                                     Icons.account_balance_rounded,

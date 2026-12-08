@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -165,17 +166,12 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
         final path = '$schoolId/$fileName';
 
         // Storing inside staff_passports bucket
-        await _supabase.storage
-            .from('staff_passports')
-            .uploadBinary(
-              path,
-              _webImage!,
-              fileOptions: FileOptions(contentType: 'image/$fileExt'),
-            );
-
-        avatarUrl = _supabase.storage
-            .from('staff_passports')
-            .getPublicUrl(path);
+        avatarUrl = await PhotoStore.upload(
+          bytes: _webImage!,
+          kind: PhotoStore.kindStaff,
+          schoolId: schoolId.toString(),
+          legacyPath: path,
+        );
       }
 
       // 🚨 PERFECTLY ALIGNED EDGE FUNCTION TRIGGER 🚨

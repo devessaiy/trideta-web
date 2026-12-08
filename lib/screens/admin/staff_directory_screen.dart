@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -288,7 +289,7 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
                     shape: BoxShape.circle,
                     image: passportUrl != null
                         ? DecorationImage(
-                            image: NetworkImage(passportUrl),
+                            image: PhotoStore.image(passportUrl),
                             fit: BoxFit.cover,
                           )
                         : null,

@@ -1,4 +1,5 @@
 import 'package:trideta_v2/screens/staff_attendance/staff_checkin_card.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'dart:typed_data';
@@ -328,12 +329,12 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
       final user = _supabase.auth.currentUser;
       final fileName =
           'bursar_${user!.id}_${DateTime.now().millisecondsSinceEpoch}.$_newAvatarExtension';
-      await _supabase.storage
-          .from('staff_passports')
-          .uploadBinary(fileName, _newAvatarBytes!);
-      final newUrl = _supabase.storage
-          .from('staff_passports')
-          .getPublicUrl(fileName);
+      final newUrl = await PhotoStore.upload(
+        bytes: _newAvatarBytes!,
+        kind: PhotoStore.kindStaff,
+        schoolId: _schoolId.toString(),
+        legacyPath: fileName,
+      );
       await _supabase
           .from('profiles')
           .update({'passport_url': newUrl})
@@ -398,7 +399,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                       radius: 24,
                       backgroundColor: primaryColor.withValues(alpha: 0.1),
                       backgroundImage: _bursarAvatar != null
-                          ? NetworkImage(_bursarAvatar!)
+                          ? PhotoStore.image(_bursarAvatar!)
                           : null,
                       child: _bursarAvatar == null
                           ? Icon(Icons.person, color: primaryColor)
@@ -542,7 +543,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                     ),
                     image: _schoolLogoUrl != null
                         ? DecorationImage(
-                            image: NetworkImage(_schoolLogoUrl!),
+                            image: PhotoStore.image(_schoolLogoUrl!),
                             fit: BoxFit.cover,
                           )
                         : null,
@@ -803,7 +804,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
             leading: CircleAvatar(
               backgroundColor: primaryColor.withValues(alpha: 0.1),
               backgroundImage: s['passport_url'] != null
-                  ? NetworkImage(s['passport_url'])
+                  ? PhotoStore.image(s['passport_url'])
                   : null,
               child: s['passport_url'] == null
                   ? Text(
@@ -870,7 +871,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                   backgroundImage: _newAvatarBytes != null
                       ? MemoryImage(_newAvatarBytes!) as ImageProvider
                       : (_bursarAvatar != null
-                            ? NetworkImage(_bursarAvatar!)
+                            ? PhotoStore.image(_bursarAvatar!)
                             : null),
                   child: (_bursarAvatar == null && _newAvatarBytes == null)
                       ? const Icon(Icons.person, size: 50, color: Colors.grey)

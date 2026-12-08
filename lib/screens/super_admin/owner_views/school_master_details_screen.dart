@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -734,7 +735,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                 radius: 46,
                 backgroundColor: PUi.tint(primaryColor, isDark, 0.12),
                 backgroundImage: _school['logo_url'] != null
-                    ? NetworkImage(_school['logo_url'])
+                    ? PhotoStore.image(_school['logo_url'])
                     : null,
                 child: _school['logo_url'] == null
                     ? Icon(Icons.domain_rounded, size: 40, color: primaryColor)

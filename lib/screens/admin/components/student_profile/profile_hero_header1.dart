@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ProfileHeroHeader extends StatelessWidget {
@@ -56,8 +57,8 @@ class ProfileHeroHeader extends StatelessWidget {
                   radius: 65, // Massive WhatsApp-style avatar
                   backgroundColor: primaryColor.withValues(alpha: 0.1),
                   backgroundImage: (displayImagePath.isNotEmpty)
-                      ? (displayImagePath.startsWith('http')
-                            ? NetworkImage(displayImagePath)
+                      ? (PhotoStore.isUsable(displayImagePath)
+                            ? PhotoStore.image(displayImagePath)
                             : FileImage(File(displayImagePath))
                                   as ImageProvider)
                       : null,

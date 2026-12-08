@@ -1,5 +1,6 @@
 import 'dart:convert'; // 🚨 IMPORTED FOR SMART SHIELD JSON DECODING
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:intl/intl.dart';
@@ -108,7 +109,7 @@ class ParentAlertsMasterDetail extends StatefulWidget {
                               0.12,
                             ),
                             backgroundImage: logoUrl != null
-                                ? NetworkImage(logoUrl)
+                                ? PhotoStore.image(logoUrl)
                                 : null,
                             child: logoUrl == null
                                 ? Icon(

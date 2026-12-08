@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -133,8 +134,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
           alignment: Alignment.center,
           children: [
             InteractiveViewer(
-              child: Image.network(
-                imageUrl,
+              child: Image(image: PhotoStore.image(imageUrl),
                 fit: BoxFit.contain,
                 width: double.infinity,
                 height: double.infinity,
@@ -337,16 +337,13 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
         final fileName =
             '$_schoolId/staff_${widget.staffData['id']}_update_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
 
-        await _supabase.storage
-            .from('staff_passports') // Using staff bucket
-            .uploadBinary(
-              fileName,
-              _webImage!,
-              fileOptions: const FileOptions(upsert: true),
-            );
-        String newPassportUrl = _supabase.storage
-            .from('staff_passports')
-            .getPublicUrl(fileName);
+        String newPassportUrl = await PhotoStore.upload(
+          bytes: _webImage!,
+          kind: PhotoStore.kindStaff,
+          schoolId: _schoolId.toString(),
+          legacyPath: fileName,
+          legacyUpsert: true,
+        );
 
         await _supabase
             .from('profiles')
@@ -1078,7 +1075,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                   child: GestureDetector(
                     onTap: () {
                       if (_currentImagePath != null &&
-                          _currentImagePath!.startsWith('http')) {
+                          PhotoStore.isUsable(_currentImagePath!)) {
                         _showImagePreview(_currentImagePath!);
                       } else {
                         _pickImage().then((_) {
@@ -1100,12 +1097,12 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                         backgroundColor: roleBadgeColor.withValues(alpha: 0.1),
                         backgroundImage:
                             _currentImagePath != null &&
-                                _currentImagePath!.startsWith('http')
-                            ? NetworkImage(_currentImagePath!)
+                                PhotoStore.isUsable(_currentImagePath!)
+                            ? PhotoStore.image(_currentImagePath!)
                             : null,
                         child:
                             _currentImagePath == null ||
-                                !_currentImagePath!.startsWith('http')
+                                !PhotoStore.isUsable(_currentImagePath!)
                             ? Center(
                                 child: Text(
                                   fullName.isNotEmpty

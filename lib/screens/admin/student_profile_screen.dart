@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -406,8 +407,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
           alignment: Alignment.center,
           children: [
             InteractiveViewer(
-              child: Image.network(
-                imageUrl,
+              child: Image(image: PhotoStore.image(imageUrl),
                 fit: BoxFit.contain,
                 width: double.infinity,
                 height: double.infinity,
@@ -608,16 +608,13 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
         final fileExt = _pickedFile!.name.split('.').last;
         final fileName =
             '$_schoolId/${widget.id}_update_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
-        await _supabase.storage
-            .from('student_passports')
-            .uploadBinary(
-              fileName,
-              _webImage!,
-              fileOptions: const FileOptions(upsert: true),
-            );
-        String newPassportUrl = _supabase.storage
-            .from('student_passports')
-            .getPublicUrl(fileName);
+        String newPassportUrl = await PhotoStore.upload(
+          bytes: _webImage!,
+          kind: PhotoStore.kindStudent,
+          schoolId: _schoolId.toString(),
+          legacyPath: fileName,
+          legacyUpsert: true,
+        );
 
         await _supabase
             .from('students')
@@ -658,16 +655,13 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
         final fileExt = _pickedFile!.name.split('.').last;
         final fileName =
             '$_schoolId/${widget.id}_update_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
-        await _supabase.storage
-            .from('student_passports')
-            .uploadBinary(
-              fileName,
-              _webImage!,
-              fileOptions: const FileOptions(upsert: true),
-            );
-        newPassportUrl = _supabase.storage
-            .from('student_passports')
-            .getPublicUrl(fileName);
+        newPassportUrl = await PhotoStore.upload(
+          bytes: _webImage!,
+          kind: PhotoStore.kindStudent,
+          schoolId: _schoolId.toString(),
+          legacyPath: fileName,
+          legacyUpsert: true,
+        );
       }
       await _supabase
           .from('students')
@@ -723,14 +717,14 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
       pw.ImageProvider? logoProvider;
       if (schoolData['logo_url'] != null) {
         try {
-          logoProvider = await networkImage(schoolData['logo_url']);
+          logoProvider = await PhotoStore.pdfImage(schoolData['logo_url']);
         } catch (_) {}
       }
 
       pw.ImageProvider? studentPhotoProvider;
-      if (widget.imagePath != null && widget.imagePath!.startsWith('http')) {
+      if (widget.imagePath != null && PhotoStore.isUsable(widget.imagePath!)) {
         try {
-          studentPhotoProvider = await networkImage(widget.imagePath!);
+          studentPhotoProvider = await PhotoStore.pdfImage(widget.imagePath!);
         } catch (_) {}
       }
 
@@ -1371,10 +1365,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
                     // existing photo, otherwise pick + quick-save a new one).
                     void onHeroImageTap() {
                       if (_currentImagePath != null &&
-                          _currentImagePath!.startsWith('http')) {
+                          PhotoStore.isUsable(_currentImagePath!)) {
                         _showImagePreview(_currentImagePath!);
                       } else if (widget.imagePath != null &&
-                          widget.imagePath!.startsWith('http')) {
+                          PhotoStore.isUsable(widget.imagePath!)) {
                         _showImagePreview(widget.imagePath!);
                       } else {
                         _pickImage().then((_) {

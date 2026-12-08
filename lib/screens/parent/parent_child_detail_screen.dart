@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -277,15 +278,15 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       pw.ImageProvider? logoProvider;
       if (schoolData['logo_url'] != null) {
         try {
-          logoProvider = await networkImage(schoolData['logo_url']);
+          logoProvider = await PhotoStore.pdfImage(schoolData['logo_url']);
         } catch (_) {}
       }
 
       pw.ImageProvider? studentPhotoProvider;
       final imagePath = widget.childData['passport_url'];
-      if (imagePath != null && imagePath.startsWith('http')) {
+      if (imagePath != null && PhotoStore.isUsable(imagePath)) {
         try {
-          studentPhotoProvider = await networkImage(imagePath);
+          studentPhotoProvider = await PhotoStore.pdfImage(imagePath);
         } catch (_) {}
       }
 

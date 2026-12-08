@@ -1,5 +1,5 @@
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'report_designs.dart';
@@ -265,13 +265,13 @@ class ReportCardData {
     pw.ImageProvider? logo;
     if ((school['logo_url'] ?? '').toString().isNotEmpty) {
       try {
-        logo = await networkImage(school['logo_url']);
+        logo = await PhotoStore.pdfImage(school['logo_url']);
       } catch (_) {}
     }
     pw.ImageProvider? photo;
     if ((student['passport_url'] ?? '').toString().isNotEmpty) {
       try {
-        photo = await networkImage(student['passport_url']);
+        photo = await PhotoStore.pdfImage(student['passport_url']);
       } catch (_) {}
     }
 

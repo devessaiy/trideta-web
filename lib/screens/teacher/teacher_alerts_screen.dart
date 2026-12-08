@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -501,7 +502,7 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                           ? Colors.white10
                           : Colors.grey.shade100,
                       backgroundImage: alert['schools']?['logo_url'] != null
-                          ? NetworkImage(alert['schools']!['logo_url'])
+                          ? PhotoStore.image(alert['schools']!['logo_url'])
                           : null,
                       child: alert['schools']?['logo_url'] == null
                           ? Icon(Icons.school, size: 18, color: schoolColor)

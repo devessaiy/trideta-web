@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:flutter/foundation.dart'; // Lets us check kIsWeb
 import 'dart:ui' as ui; // Required to read the AI's output
@@ -659,12 +660,12 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
       final fileExt = _pickedFile!.name.split('.').last;
       final fileName = '$_schoolId/${finalID.replaceAll('/', '_')}.$fileExt';
 
-      await _supabase.storage
-          .from('student_passports')
-          .uploadBinary(fileName, _webImage!);
-      String passportUrl = _supabase.storage
-          .from('student_passports')
-          .getPublicUrl(fileName);
+      String passportUrl = await PhotoStore.upload(
+        bytes: _webImage!,
+        kind: PhotoStore.kindStudent,
+        schoolId: _schoolId.toString(),
+        legacyPath: fileName,
+      );
 
       await _supabase.from('students').insert({
         'school_id': _schoolId,

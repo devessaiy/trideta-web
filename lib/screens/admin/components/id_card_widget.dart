@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -234,9 +235,8 @@ class TridetaIdCard extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(23),
-                    child: passportUrl != null && passportUrl.startsWith('http')
-                        ? Image.network(
-                            passportUrl,
+                    child: passportUrl != null && PhotoStore.isUsable(passportUrl)
+                        ? Image(image: PhotoStore.image(passportUrl),
                             fit: BoxFit.cover,
                             errorBuilder: (c, e, s) => const Icon(
                               Icons.person,

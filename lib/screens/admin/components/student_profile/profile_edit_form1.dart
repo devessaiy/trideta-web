@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
@@ -84,8 +85,8 @@ class ProfileEditForm extends StatelessWidget {
                         backgroundImage: webImage != null
                             ? MemoryImage(webImage!)
                             : (displayImagePath.isNotEmpty)
-                            ? (displayImagePath.startsWith('http')
-                                  ? NetworkImage(displayImagePath)
+                            ? (PhotoStore.isUsable(displayImagePath)
+                                  ? PhotoStore.image(displayImagePath)
                                   : FileImage(File(displayImagePath))
                                         as ImageProvider)
                             : null,

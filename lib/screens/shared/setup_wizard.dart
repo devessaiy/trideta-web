@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb
 import 'package:material_ui/material_ui.dart';
@@ -123,14 +124,12 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
         final path = 'logos/$fileName';
 
         try {
-          await _supabase.storage
-              .from(bucketName)
-              .uploadBinary(
-                path,
-                _webImage!,
-                fileOptions: FileOptions(contentType: 'image/$fileExt'),
-              );
-          logoUrl = _supabase.storage.from(bucketName).getPublicUrl(path);
+          logoUrl = await PhotoStore.upload(
+            bytes: _webImage!,
+            kind: PhotoStore.kindLogo,
+            schoolId: _schoolId.toString(),
+            legacyPath: path,
+          );
         } catch (storageError) {
           if (storageError.toString().contains("bucket not found")) {
             throw "We couldn't find the cloud folder '$bucketName'. Please ensure it's created and public in your Supabase dashboard.";

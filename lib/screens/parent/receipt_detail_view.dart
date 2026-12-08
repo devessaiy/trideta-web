@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -216,7 +217,7 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
                               child: Column(
                                 children: [
                                   if (_logo != null)
-                                    Image.network(_logo!, height: 60)
+                                    Image(image: PhotoStore.image(_logo!), height: 60)
                                   else
                                     Icon(
                                       Icons.account_balance_rounded,

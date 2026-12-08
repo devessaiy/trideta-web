@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/screens/admin/student_admission_screen.dart';
 import 'package:trideta_v2/screens/admin/student_profile_screen.dart';
 import 'package:trideta_v2/screens/admin/id_card_generator_screen.dart';
@@ -706,7 +707,7 @@ class StudentListCard extends StatelessWidget {
               radius: 24,
               backgroundColor: primaryColor.withValues(alpha: 0.1),
               backgroundImage: photoUrl != null && photoUrl.isNotEmpty
-                  ? NetworkImage(photoUrl)
+                  ? PhotoStore.image(photoUrl)
                   : null,
               child: photoUrl == null || photoUrl.isEmpty
                   ? Icon(Icons.person_rounded, color: primaryColor)

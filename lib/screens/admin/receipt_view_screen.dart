@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:flutter/foundation.dart'; // 🚨 ADDED FOR kIsWeb
@@ -718,8 +719,7 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
             child: Column(
               children: [
                 if (_logoUrl != null)
-                  Image.network(
-                    _logoUrl!,
+                  Image(image: PhotoStore.image(_logoUrl!),
                     height: 60,
                     errorBuilder: (c, e, s) => Icon(
                       Icons.school_rounded,

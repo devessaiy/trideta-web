@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb and Uint8List
 import 'package:material_ui/material_ui.dart';
@@ -137,16 +138,12 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
         final path = 'logos/$fileName';
 
         try {
-          await _supabase.storage
-              .from('school_logos')
-              .uploadBinary(
-                path,
-                _webImage!,
-                fileOptions: FileOptions(contentType: 'image/$fileExt'),
-              );
-          finalLogoUrl = _supabase.storage
-              .from('school_logos')
-              .getPublicUrl(path);
+          finalLogoUrl = await PhotoStore.upload(
+            bytes: _webImage!,
+            kind: PhotoStore.kindLogo,
+            schoolId: _schoolId.toString(),
+            legacyPath: path,
+          );
         } catch (storageError) {
           if (storageError.toString().contains("bucket not found")) {
             throw "Storage bucket 'school_logos' is missing. Please contact TriDeta support.";
@@ -243,7 +240,7 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
                         backgroundImage: _webImage != null
                             ? MemoryImage(_webImage!)
                             : (_currentLogoUrl != null
-                                      ? NetworkImage(_currentLogoUrl!)
+                                      ? PhotoStore.image(_currentLogoUrl!)
                                       : null)
                                   as ImageProvider?,
                         child: (_webImage == null && _currentLogoUrl == null)

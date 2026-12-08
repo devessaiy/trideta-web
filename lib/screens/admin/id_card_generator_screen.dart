@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -819,7 +820,7 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
                                 ),
                                 backgroundImage:
                                     photoUrl != null && photoUrl.isNotEmpty
-                                    ? NetworkImage(photoUrl)
+                                    ? PhotoStore.image(photoUrl)
                                     : null,
                                 child: photoUrl == null || photoUrl.isEmpty
                                     ? Icon(

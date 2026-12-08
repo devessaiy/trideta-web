@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:trideta_v2/screens/admin/components/id_card_designs.dart';
@@ -141,10 +142,10 @@ class _StaffIdCardsScreenState extends State<StaffIdCardsScreen> {
                   return ListTile(
                     leading: CircleAvatar(
                       backgroundImage:
-                          photo != null && photo.startsWith('http')
-                          ? NetworkImage(photo)
+                          photo != null && PhotoStore.isUsable(photo)
+                          ? PhotoStore.image(photo)
                           : null,
-                      child: photo != null && photo.startsWith('http')
+                      child: photo != null && PhotoStore.isUsable(photo)
                           ? null
                           : const Icon(Icons.person),
                     ),

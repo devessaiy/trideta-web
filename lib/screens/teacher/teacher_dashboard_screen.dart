@@ -1,4 +1,5 @@
 import 'package:trideta_v2/screens/staff_attendance/staff_checkin_card.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/services/notification_service.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
@@ -247,12 +248,17 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       final fileName =
           'staff_${user!.id}_${DateTime.now().millisecondsSinceEpoch}.$_newAvatarExtension';
 
-      await Supabase.instance.client.storage
-          .from('staff_passports')
-          .uploadBinary(fileName, _newAvatarBytes!);
-      final newUrl = Supabase.instance.client.storage
-          .from('staff_passports')
-          .getPublicUrl(fileName);
+      final me = await Supabase.instance.client
+          .from('profiles')
+          .select('school_id')
+          .eq('id', user.id)
+          .single();
+      final newUrl = await PhotoStore.upload(
+        bytes: _newAvatarBytes!,
+        kind: PhotoStore.kindStaff,
+        schoolId: me['school_id'].toString(),
+        legacyPath: fileName,
+      );
 
       await Supabase.instance.client
           .from('profiles')
@@ -424,7 +430,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       radius: radius,
       backgroundColor: PUi.tint(primaryColor, isDark, 0.14),
       backgroundImage: _teacherAvatar != null
-          ? NetworkImage(_teacherAvatar!)
+          ? PhotoStore.image(_teacherAvatar!)
           : null,
       child: _teacherAvatar == null
           ? Text(
@@ -837,7 +843,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             ),
             image: _schoolLogoUrl != null
                 ? DecorationImage(
-                    image: NetworkImage(_schoolLogoUrl!),
+                    image: PhotoStore.image(_schoolLogoUrl!),
                     fit: BoxFit.cover,
                   )
                 : null,
@@ -1067,7 +1073,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                                   ? MemoryImage(_newAvatarBytes!)
                                         as ImageProvider
                                   : (_teacherAvatar != null
-                                        ? NetworkImage(_teacherAvatar!)
+                                        ? PhotoStore.image(_teacherAvatar!)
                                         : null),
                               child:
                                   (_teacherAvatar == null &&

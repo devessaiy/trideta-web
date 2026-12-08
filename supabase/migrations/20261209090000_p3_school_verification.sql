@@ -1,12 +1,19 @@
--- Phase 3: school onboarding with verification.
--- DRAFT: simulated 2026-12-08, all checks passed. NOT applied yet.
+-- Phase 3a: school onboarding with verification (machinery only).
+-- Simulated 2026-12-08 (all checks passed).
+--
+-- Applying this changes NOTHING for anyone yet: every existing school is
+-- 'approved', and new schools are still approved automatically, because
+-- new_school_verification_status() returns 'approved'. That keeps the app
+-- now in users' hands working (it has no "waiting for review" screen).
+-- Phase 3b (20261209090100_p3b_verification_on.sql) switches it on once the
+-- new app version is released.
 --
 -- What it does:
 -- * schools gets verification_status (pending_review | approved | rejected),
 --   rejection_reason, verified_by, verified_at, verification_photo_path and
 --   verification_submitted_at. Every existing school is set to 'approved'
 --   (the column is added with that default, so no row is rewritten and no
---   current school is affected). New schools then start as 'pending_review'.
+--   current school is affected). After 3b, new schools start as 'pending_review'.
 -- * school_can_write() also needs 'approved', so a school waiting for review
 --   cannot add students, fees, results, alerts, etc.
 -- * Only a Trideta super admin can change the verification columns, except
@@ -32,8 +39,13 @@ alter table public.schools
   add constraint schools_verification_status_check
   check (verification_status in ('pending_review', 'approved', 'rejected'));
 
--- From now on a new school waits for review.
-alter table public.schools alter column verification_status set default 'pending_review';
+-- The status a new school starts with. 'approved' until Phase 3b.
+create or replace function public.new_school_verification_status()
+ returns text
+ language sql
+ immutable
+ set search_path to 'public'
+as $function$ select 'approved'::text $function$;
 
 create index if not exists schools_pending_review_idx
   on public.schools (verification_submitted_at)
@@ -85,8 +97,8 @@ begin
     return new;
   end if;
   if tg_op = 'INSERT' then
-    -- A new school always starts unverified, whoever creates it.
-    new.verification_status := 'pending_review';
+    -- A new school starts with the same status, whoever creates it.
+    new.verification_status := public.new_school_verification_status();
     new.rejection_reason := null;
     new.verified_by := null;
     new.verified_at := null;

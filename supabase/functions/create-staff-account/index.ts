@@ -67,6 +67,13 @@ Deno.serve(async (req) => {
     if (!allowedRoles.includes(wantedRole)) {
       return reply({ error: "That role cannot be created here." }, 403);
     }
+    // A school waiting for Trideta's verification cannot add staff yet.
+    if (!caller.isOwner) {
+      const { data: verified } = await caller.admin.rpc("school_is_verified", { p_school_id: school_id });
+      if (verified !== true) {
+        return reply({ error: "Your school is waiting for Trideta to verify it. You can add staff once it is approved." }, 403);
+      }
+    }
 
     const supabaseAdmin = caller.admin;
 

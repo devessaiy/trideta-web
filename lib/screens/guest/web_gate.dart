@@ -32,7 +32,7 @@ class UseTheAppScreen extends StatefulWidget {
 }
 
 class _UseTheAppScreenState extends State<UseTheAppScreen> {
-  static const _accent = Color(0xFF1E3A8A);
+  static const _navy = Color(0xFF1E3A8A);
   String? _storeUrl;
   bool _busy = false;
 
@@ -66,10 +66,11 @@ class _UseTheAppScreenState extends State<UseTheAppScreen> {
   @override
   Widget build(BuildContext context) {
     final d = Theme.of(context).brightness == Brightness.dark;
+    final accent = d ? const Color(0xFF8FB4FF) : _navy;
     return Scaffold(
       backgroundColor: PUi.bg(d),
       body: PBackdrop(
-        accent: _accent,
+        accent: accent,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -78,7 +79,7 @@ class _UseTheAppScreenState extends State<UseTheAppScreen> {
                 shrinkWrap: true,
                 padding: const EdgeInsets.all(24),
                 children: [
-                  const PIconBadge(icon: Icons.phone_android_rounded, color: _accent, size: 72, iconSize: 36),
+                  PIconBadge(icon: Icons.phone_android_rounded, color: accent, size: 72, iconSize: 36),
                   const SizedBox(height: 20),
                   Text(widget.forRegistration ? 'Register in the Trideta app' : 'Please use the Trideta app',
                       textAlign: TextAlign.center, style: PUi.title(d, size: 24)),
@@ -97,7 +98,7 @@ class _UseTheAppScreenState extends State<UseTheAppScreen> {
                   const SizedBox(height: 24),
                   if (_storeUrl != null) ...[
                     FilledButton.icon(
-                      style: PUi.filledPill(_accent),
+                      style: PUi.filledPill(_navy),
                       onPressed: () => AppUpdateGate.openStore(_storeUrl),
                       icon: const Icon(Icons.download_rounded),
                       label: const Text('Get the app'),
@@ -105,7 +106,7 @@ class _UseTheAppScreenState extends State<UseTheAppScreen> {
                     const SizedBox(height: 10),
                   ],
                   OutlinedButton(
-                    style: PUi.outlinedPill(_accent),
+                    style: PUi.outlinedPill(accent),
                     onPressed: _busy ? null : () => _signOutThen(const GuestHomeScreen()),
                     child: const Text('Browse schools'),
                   ),

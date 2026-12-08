@@ -13,6 +13,7 @@ import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/admin/school_profile_screen.dart';
+import 'package:trideta_v2/screens/admin/public_profile_screen.dart';
 import 'package:trideta_v2/screens/admin/school_configuration_screen.dart';
 import 'package:trideta_v2/screens/admin/end_of_year_processing_screen.dart';
 import 'package:trideta_v2/screens/admin/end_of_term_proceedings_screen.dart';
@@ -654,6 +655,19 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
                   context,
                   MaterialPageRoute(
                     builder: (_) => const SchoolProfileScreen(),
+                  ),
+                ),
+              ),
+              _buildSettingsItem(
+                title: "Public Profile & News",
+                subtitle: "Let guests find your school and read your posts",
+                icon: Icons.public,
+                color: Colors.blue,
+                isDark: isDark,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const PublicProfileScreen(),
                   ),
                 ),
               ),

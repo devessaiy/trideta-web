@@ -26,6 +26,7 @@ class PhotoStore {
   static const kindStudent = 'student_passports';
   static const kindStaff = 'staff_passports';
   static const kindLogo = 'school_logos';
+  static const kindPublic = 'public_media';
 
   static bool isR2(String? v) => v != null && v.startsWith('r2:photos/');
   static bool isUsable(String? v) =>
@@ -42,6 +43,14 @@ class PhotoStore {
   /// Same as [provider] for a value already known to be there.
   static ImageProvider image(String value) =>
       isR2(value) ? R2Image(value) : NetworkImage(value);
+
+  /// For guest screens and public posts: photos a listed school shows publicly.
+  static ImageProvider? publicImage(String? value) {
+    if (value == null || value.isEmpty) return null;
+    if (isR2(value)) return R2Image(value, public: true);
+    if (value.startsWith('http')) return NetworkImage(value);
+    return null;
+  }
 
   /// A photo for PDF documents (report sheets, ID cards). Null if it can't load.
   static Future<pw.ImageProvider?> pdfImage(String? value) async {
@@ -61,23 +70,26 @@ class PhotoStore {
   static final Map<String, Uint8List> _memory = {};
   static final Map<String, Future<Uint8List?>> _inFlight = {};
   static final Map<String, Completer<String?>> _pendingLinks = {};
+  static final Map<String, Completer<String?>> _pendingPublic = {};
   static Timer? _batchTimer;
+  static Timer? _publicTimer;
 
   /// The photo's bytes: from memory, then the phone, then R2.
-  static Future<Uint8List?> bytesOf(String key) {
+  /// [public] asks as a guest: only photos a listed school shows publicly.
+  static Future<Uint8List?> bytesOf(String key, {bool public = false}) {
     final hit = _memory[key];
     if (hit != null) return Future.value(hit);
-    return _inFlight[key] ??= _load(key).whenComplete(() => _inFlight.remove(key));
+    return _inFlight[key] ??= _load(key, public).whenComplete(() => _inFlight.remove(key));
   }
 
-  static Future<Uint8List?> _load(String key) async {
+  static Future<Uint8List?> _load(String key, bool public) async {
     final file = await _cacheFile(key);
     if (file != null && await file.exists()) {
       final b = await file.readAsBytes();
       _remember(key, b);
       return b;
     }
-    final link = await _linkFor(key);
+    final link = await _linkFor(key, public);
     if (link == null) return null;
     final res = await http.get(Uri.parse(link)).timeout(const Duration(seconds: 30));
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
@@ -110,16 +122,26 @@ class PhotoStore {
   }
 
   /// Keys asked for within 40 ms go to the server in one call.
-  static Future<String?> _linkFor(String key) {
+  static Future<String?> _linkFor(String key, bool public) {
+    if (public) {
+      final c = _pendingPublic.putIfAbsent(key, () => Completer<String?>());
+      _publicTimer ??= Timer(const Duration(milliseconds: 40), () => _flush(true));
+      return c.future;
+    }
     final c = _pendingLinks.putIfAbsent(key, () => Completer<String?>());
-    _batchTimer ??= Timer(const Duration(milliseconds: 40), _flush);
+    _batchTimer ??= Timer(const Duration(milliseconds: 40), () => _flush(false));
     return c.future;
   }
 
-  static Future<void> _flush() async {
-    _batchTimer = null;
-    final batch = Map.of(_pendingLinks);
-    _pendingLinks.clear();
+  static Future<void> _flush(bool public) async {
+    final pending = public ? _pendingPublic : _pendingLinks;
+    if (public) {
+      _publicTimer = null;
+    } else {
+      _batchTimer = null;
+    }
+    final batch = Map.of(pending);
+    pending.clear();
     final keys = batch.keys.toList();
     for (var i = 0; i < keys.length; i += 100) {
       final part = keys.sublist(i, i + 100 > keys.length ? keys.length : i + 100);
@@ -127,8 +149,10 @@ class PhotoStore {
       try {
         final res = await http
             .post(
-              Uri.parse(_endpoint('view')),
-              headers: _headers(contentType: 'application/json'),
+              Uri.parse(_endpoint(public ? 'public_view' : 'view')),
+              headers: public
+                  ? _guestHeaders()
+                  : _headers(contentType: 'application/json'),
               body: jsonEncode({'keys': part}),
             )
             .timeout(const Duration(seconds: 20));
@@ -214,6 +238,32 @@ class PhotoStore {
     return client.storage.from(kind).getPublicUrl(legacyPath);
   }
 
+  /// A picture for the school's public page or a post (R2 only: there is no
+  /// old bucket for these). Admins only; returns the R2 key.
+  static Future<String> uploadPublic({required Uint8List bytes, required String schoolId}) async {
+    final data = compress(bytes, maxSide: 1200);
+    final http.Response res;
+    try {
+      res = await http
+          .post(
+            Uri.parse('${_endpoint('upload')}&kind=$kindPublic&school_id=$schoolId'),
+            headers: _headers(contentType: 'image/jpeg'),
+            body: data,
+          )
+          .timeout(const Duration(seconds: 60));
+    } catch (_) {
+      throw PhotoStoreException('Could not reach the server. Check your connection.');
+    }
+    if (res.statusCode == 200) {
+      final key = (jsonDecode(res.body) as Map)['key']?.toString();
+      if (isR2(key)) {
+        _remember(key!, data);
+        return key;
+      }
+    }
+    throw PhotoStoreException(_message(res));
+  }
+
   static String _message(http.Response res) {
     try {
       final d = jsonDecode(res.body);
@@ -237,6 +287,16 @@ class PhotoStore {
   static String _endpoint(String action) =>
       '${Uri.parse(_client.rest.url).replace(path: '/functions/v1/photo-storage')}?action=$action';
 
+  /// Guests have no session: the public key is enough for public_view.
+  static Map<String, String> _guestHeaders() {
+    final key = _client.rest.headers['apikey']!;
+    return {
+      'Authorization': 'Bearer $key',
+      'apikey': key,
+      'Content-Type': 'application/json',
+    };
+  }
+
   static Map<String, String> _headers({String? contentType}) {
     final token = _client.auth.currentSession?.accessToken;
     if (token == null) throw PhotoStoreException('Please sign in again.');
@@ -259,7 +319,8 @@ class PhotoStoreException implements Exception {
 @immutable
 class R2Image extends ImageProvider<R2Image> {
   final String key;
-  const R2Image(this.key);
+  final bool public;
+  const R2Image(this.key, {this.public = false});
 
   @override
   Future<R2Image> obtainKey(ImageConfiguration configuration) =>
@@ -275,7 +336,7 @@ class R2Image extends ImageProvider<R2Image> {
   }
 
   Future<ui.Codec> _codec(ImageDecoderCallback decode) async {
-    final bytes = await PhotoStore.bytesOf(key);
+    final bytes = await PhotoStore.bytesOf(key, public: public);
     if (bytes == null) {
       throw StateError('Photo not available: $key');
     }
@@ -283,8 +344,8 @@ class R2Image extends ImageProvider<R2Image> {
   }
 
   @override
-  bool operator ==(Object other) => other is R2Image && other.key == key;
+  bool operator ==(Object other) => other is R2Image && other.key == key && other.public == public;
 
   @override
-  int get hashCode => key.hashCode;
+  int get hashCode => Object.hash(key, public);
 }

@@ -12,14 +12,14 @@
 import { AwsClient } from "npm:aws4fetch@1.0.20";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const KINDS = ["student_passports", "staff_passports", "school_logos"] as const;
+const KINDS = ["student_passports", "staff_passports", "school_logos", "public_media"] as const;
 type Kind = typeof KINDS[number];
 const MAX_BYTES = 512 * 1024;
 const VIEW_SECONDS = 3600;
 const MAX_KEYS = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // r2:photos/<kind>/<school_id>/<uuid>.<jpg|png>
-const KEY = /^r2:photos\/(student_passports|staff_passports|school_logos)\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.(jpg|png)$/i;
+const KEY = /^r2:photos\/(student_passports|staff_passports|school_logos|public_media)\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.(jpg|png)$/i;
 const STAFF_ROLES = ["admin", "principal", "teacher", "bursar", "finance"];
 
 const cors = {
@@ -131,6 +131,58 @@ Deno.serve(async (req) => {
       return json({ copied, failed, batch: (todo ?? []).length });
     }
 
+    // ------------------------------------------------------- public_view
+    // For guests (no sign-in needed): a photo is shown only if a LISTED,
+    // verified school uses it on its public profile or in a public post.
+    if (action === "public_view" && req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      const keys: string[] = Array.isArray(body?.keys)
+        ? [...new Set((body.keys as unknown[]).map(String))].slice(0, MAX_KEYS)
+        : [];
+      const parsed = keys
+        .map((k) => ({ k, m: KEY.exec(k) }))
+        .filter((x) => x.m)
+        .map((x) => ({ key: x.k, school: x.m![2].toLowerCase() }));
+      const schools = [...new Set(parsed.map((p) => p.school))];
+      const shown = new Set<string>();
+      if (schools.length > 0) {
+        const { data: dirs } = await db
+          .from("school_directory")
+          .select("school_id, logo_url, photos")
+          .in("school_id", schools)
+          .eq("listed", true);
+        const publicSchools = new Set<string>();
+        for (const d of dirs ?? []) {
+          const { data: ok } = await db.rpc("school_is_public", { p_school_id: d.school_id });
+          if (ok !== true) continue;
+          publicSchools.add(String(d.school_id).toLowerCase());
+          if (d.logo_url) shown.add(d.logo_url);
+          for (const p of (d.photos ?? []) as string[]) shown.add(p);
+        }
+        if (publicSchools.size > 0) {
+          const { data: posts } = await db
+            .from("posts")
+            .select("media")
+            .in("school_id", [...publicSchools])
+            .eq("visibility", "public")
+            .eq("author_type", "school")
+            .is("deleted_at", null)
+            .overlaps("media", parsed.map((p) => p.key));
+          for (const p of posts ?? []) for (const m of (p.media ?? []) as string[]) shown.add(m);
+        }
+      }
+      const urls: Record<string, string> = {};
+      for (const p of parsed) {
+        if (!shown.has(p.key)) continue;
+        const signed = await aws.sign(
+          `${endpoint}/${p.key.substring(3)}?X-Amz-Expires=${VIEW_SECONDS}`,
+          { method: "GET", aws: { signQuery: true } },
+        );
+        urls[p.key] = signed.url;
+      }
+      return json({ urls, expires_in: VIEW_SECONDS });
+    }
+
     // Who is calling?
     const userClient = createClient(supaUrl, anon, {
       global: { headers: { Authorization: authHeader } },
@@ -155,10 +207,11 @@ Deno.serve(async (req) => {
       // New photos go to R2 only once Trideta switches it on (secret
       // PHOTO_R2_UPLOADS=on), after every phone runs an app that can show them.
       // Until then the app stores photos the old way, with the old rules.
-      if (Deno.env.get("PHOTO_R2_UPLOADS") !== "on") {
+      const kind = (url.searchParams.get("kind") ?? "") as Kind;
+      // public_media (directory photos, post pictures) is new, so it can use R2 now.
+      if (kind !== "public_media" && Deno.env.get("PHOTO_R2_UPLOADS") !== "on") {
         return json({ error: "R2_UPLOADS_OFF" }, 409);
       }
-      const kind = (url.searchParams.get("kind") ?? "") as Kind;
       const schoolId = url.searchParams.get("school_id") ?? "";
       if (!KINDS.includes(kind)) return json({ error: "Unknown photo type" }, 400);
       if (!UUID.test(schoolId)) return json({ error: "Invalid school" }, 400);
@@ -167,7 +220,7 @@ Deno.serve(async (req) => {
       const isAdmin = role === "admin" && sameSchool;
       let allowed = isOwner;
       if (!allowed) {
-        if (kind === "student_passports" || kind === "school_logos") allowed = isAdmin;
+        if (kind === "student_passports" || kind === "school_logos" || kind === "public_media") allowed = isAdmin;
         else allowed = isStaff && sameSchool; // admins add staff; staff change their own photo
       }
       if (!allowed) return json({ error: "Not allowed" }, 403);

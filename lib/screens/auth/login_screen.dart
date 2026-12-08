@@ -25,6 +25,7 @@ import 'package:trideta_v2/main.dart';
 import 'package:trideta_v2/screens/auth/school_registration_screen.dart';
 import 'package:trideta_v2/screens/auth/password_recovery_screen.dart';
 import 'package:trideta_v2/screens/auth/pending_verification_screen.dart';
+import 'package:trideta_v2/screens/guest/guest_home_screen.dart';
 import 'package:trideta_v2/screens/staff_attendance/checkin_screen_kiosk.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -1108,44 +1109,9 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   // 👋 WELCOME VIEW ("Manage your school with ease")
   // ---------------------------------------------------------------------------
   void _continueAsGuest() {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        title: Row(
-          children: [
-            Icon(Icons.info_outline, color: primaryColor),
-            const SizedBox(width: 10),
-            Text(
-              "Coming Soon",
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : Colors.black,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          "Guest access is currently in progress. Please log in or register with your email to continue for now.",
-          style: TextStyle(color: isDark ? Colors.white70 : Colors.black87),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              "Got it",
-              style: TextStyle(
-                color: primaryColor,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const GuestHomeScreen()),
     );
   }
 
@@ -1369,7 +1335,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
         ),
         const SizedBox(height: 6),
 
-        // 🚨 GUEST → "Coming Soon" dialog
+        // 🚨 GUEST → guest mode (find schools, read news)
         TextButton.icon(
           onPressed: _continueAsGuest,
           style: TextButton.styleFrom(

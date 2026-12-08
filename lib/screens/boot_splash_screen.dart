@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:math' as math;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -138,7 +138,7 @@ class _BootSplashScreenState extends State<BootSplashScreen>
     // Use the colour saved on this phone first: no waiting on the internet.
     final int? cachedColorInt = prefs.getInt('app_primary_color');
     final bool useCachedColor = session != null && cachedColorInt != null;
-    if (useCachedColor && cachedColorInt != null) {
+    if (useCachedColor) {
       finalColor = Color(cachedColorInt);
     }
 

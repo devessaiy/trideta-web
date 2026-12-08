@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
 
 /// Shows "3 changes waiting to sync" while saves are waiting for internet,

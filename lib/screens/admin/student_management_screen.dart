@@ -1,5 +1,5 @@
 import 'package:trideta_v2/widgets/trideta_loader.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // 🚨 IMPORT: Properly pulls in all separated UI components!

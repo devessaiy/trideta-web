@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/screens/admin/student_admission_screen.dart';
 import 'package:trideta_v2/screens/admin/student_profile_screen.dart';
 import 'package:trideta_v2/screens/admin/id_card_generator_screen.dart';

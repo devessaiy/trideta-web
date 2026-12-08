@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/screens/auth/password_recovery_screen.dart';
 

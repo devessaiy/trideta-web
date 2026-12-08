@@ -6,7 +6,7 @@ import 'dart:ui' as ui; // Required to read the AI's output
 import 'dart:async';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'; // IMPORT FOR CROPPING
 import 'package:supabase_flutter/supabase_flutter.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Import your existing Parent screens
 import 'package:trideta_v2/screens/parent/parent_dashboard_screen.dart';

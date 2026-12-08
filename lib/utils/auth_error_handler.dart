@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 mixin AuthErrorHandler<T extends StatefulWidget> on State<T> {
   Future<bool> hasInternetConnection() async {

@@ -50,6 +50,8 @@ dependencies:
   cryptography: ^2.7.0
   google_sign_in: ^7.2.0
 
+  material_ui: any
+  shared_preferences: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

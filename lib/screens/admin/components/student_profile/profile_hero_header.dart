@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
 class ProfileHeroHeader extends StatelessWidget {

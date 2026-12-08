@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // 🚨 UPDATED: Using bulletproof absolute imports
 import 'package:trideta_v2/screens/auth/login_screen.dart';

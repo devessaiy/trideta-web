@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
 class ProfileEditForm extends StatelessWidget {

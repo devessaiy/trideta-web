@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What the school's holiday settings say about running End of Term or
 /// End of Year. The database enforces the same rule; this is for showing a

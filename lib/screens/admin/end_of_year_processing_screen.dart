@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:trideta_v2/services/holiday_gate.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:trideta_v2/utils/auth_error_handler.dart';

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -833,7 +833,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
           duration: const Duration(milliseconds: 250),
           layoutBuilder: (current, previous) => Stack(
             fit: StackFit.expand,
-            children: [...previous, if (current != null) current],
+            children: [...previous, ?current],
           ),
           child: KeyedSubtree(
             key: ValueKey<bool>(_showWelcome),

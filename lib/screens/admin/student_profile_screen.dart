@@ -944,33 +944,61 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
   Future<void> _deleteStudent(bool deleteAuth) async {
     try {
       await _supabase.from('students').delete().eq('id', widget.id);
+      bool loginKept = false;
       if (deleteAuth && _dbParentEmail != null) {
         try {
           await _supabase.functions.invoke(
             'manage-user-auth',
             body: {'action': 'delete', 'email': _dbParentEmail},
           );
-        } catch (_) {}
+        } catch (_) {
+          // Refused (e.g. the parent has a child in another school) or offline.
+          loginKept = true;
+        }
       }
       if (mounted) {
         Navigator.pop(context);
         showSuccessDialog(
           "Student Removed",
-          "${widget.name} has been successfully deleted from the system.",
+          "${widget.name} has been deleted. Their payment receipts and "
+          "results are kept for your school's records."
+          "${loginKept ? " The parent's login was not removed, because it is still needed for another child or the connection failed." : ""}",
           onOkay: () => Navigator.pop(context),
         );
       }
     } catch (e) {
       showAuthErrorDialog(
-        "Record removal failed. This student may have active fee records attached.",
+        "This student could not be deleted. Please check your connection "
+        "and try again. If it keeps failing, contact Trideta IT Support.",
       );
     }
   }
 
+  // True only when this student's parent has no other child in the school.
+  // A sibling means the login is still needed, so it must not be removed.
+  // If the check fails, we treat it as "has a sibling" (the safe side).
+  Future<bool> _parentHasNoOtherChild() async {
+    final email = _dbParentEmail?.trim() ?? '';
+    if (email.isEmpty) return false;
+    try {
+      final others = await _supabase
+          .from('students')
+          .select('id')
+          .ilike('parent_email', email)
+          .neq('id', widget.id)
+          .limit(1);
+      return (others as List).isEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // 🚨 UI FIX: Security check added to require typing "CONFIRM"
-  void _confirmDeletion(bool isDark) {
+  Future<void> _confirmDeletion(bool isDark) async {
     bool shouldDeleteAuth = false;
     String confirmText = "";
+    final bool canRemoveParentLogin = await _parentHasNoOtherChild();
+    if (!mounted) return;
 
     showDialog(
       context: context,
@@ -997,19 +1025,23 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                "Are you sure you want to remove ${widget.name}? This action is permanent.",
+                "Are you sure you want to delete ${widget.name}? They will be "
+                "removed from all lists. Their payment receipts and results "
+                "are kept for your school's records.",
               ),
-              const SizedBox(height: 15),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  "Also remove parent login credentials?",
-                  style: TextStyle(fontSize: 13),
+              if (canRemoveParentLogin) ...[
+                const SizedBox(height: 15),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    "Also remove parent login credentials?",
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  value: shouldDeleteAuth,
+                  onChanged: (v) => setS(() => shouldDeleteAuth = v!),
+                  activeColor: Colors.red,
                 ),
-                value: shouldDeleteAuth,
-                onChanged: (v) => setS(() => shouldDeleteAuth = v!),
-                activeColor: Colors.red,
-              ),
+              ],
               const SizedBox(height: 15),
               TextField(
                 onChanged: (val) => setS(() => confirmText = val),

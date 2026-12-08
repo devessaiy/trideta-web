@@ -1,0 +1,22 @@
+{
+  // Run and Debug (F5) configurations for Trideta.
+  // Chrome needs no Android downloads. A fixed port keeps the login
+  // session between runs (the browser stores it per address).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Trideta (Chrome)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "args": ["--web-port", "5050"]
+    },
+    {
+      "name": "Trideta (Android phone)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart"
+    }
+  ]
+}

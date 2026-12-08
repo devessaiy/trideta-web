@@ -1,7 +1,8 @@
 // Deletes a login (auth account).
 // SECURITY: the caller must be signed in. A person may delete their own account. An admin may delete
-// staff of their OWN school, and parents who have no children in any other school (including accounts
-// left over after a student or school was removed). Nobody else can delete anything.
+// staff of their OWN school, and parents who have no children in any other school and no remaining
+// (not deleted) child in their own school (including accounts left over after a student or school was
+// removed). Nobody else can delete anything.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -78,6 +79,16 @@ Deno.serve(async (req) => {
           p_school: caller.schoolId,
         });
         allowed = !!summary && summary.elsewhere === false;
+        if (allowed) {
+          // ...and no other child (not deleted) in this school either: a
+          // sibling still needs this login.
+          const { data: kids, error: kidsError } = await admin
+            .from("students").select("id")
+            .ilike("parent_email", target)
+            .is("deleted_at", null)
+            .limit(1);
+          if (kidsError || (kids && kids.length > 0)) allowed = false;
+        }
       }
       if (!allowed) return reply({ error: "You are not allowed to delete this account." }, 403);
     }

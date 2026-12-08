@@ -406,7 +406,9 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
           ],
         ),
         content: Text(
-          "This Subject contains past scores, to delete it contact Trideta IT Suport.",
+          "Some classes or subjects weren't deleted because they still have "
+          "students or past scores, which must be kept. Move the students to "
+          "another class first. For help, contact Trideta IT Support.",
           style: TextStyle(
             fontSize: 14,
             color: isDark ? Colors.white70 : Colors.black87,

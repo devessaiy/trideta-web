@@ -159,7 +159,7 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
         if (mounted) {
           showSuccessDialog(
             "Registration Successful!",
-            "Your school has been registered and is active on the Free Tier. Please log in to complete setup.",
+            "Your school has been registered. Log in and take a live photo at the school so Trideta can verify it.",
           );
           Future.delayed(const Duration(seconds: 2), () {
             if (mounted) {
@@ -374,7 +374,7 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
         if (mounted) {
           showSuccessDialog(
             "Registration Successful!",
-            "Your school has been registered and is active on the Free Tier. Taking you to complete setup.",
+            "Your school has been registered. Next, take a live photo at the school so Trideta can verify it.",
           );
           Future.delayed(const Duration(seconds: 2), () {
             if (mounted) {

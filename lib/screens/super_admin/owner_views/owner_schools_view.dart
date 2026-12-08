@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 import 'package:trideta_v2/screens/super_admin/owner_views/school_master_details_screen.dart';
+import 'package:trideta_v2/screens/super_admin/owner_views/school_verification_review_screen.dart';
 
 class OwnerSchoolsManagementView extends StatefulWidget {
   const OwnerSchoolsManagementView({super.key});
@@ -55,6 +56,11 @@ class _OwnerSchoolsManagementViewState extends State<OwnerSchoolsManagementView>
       if (mounted) setState(() { _hasError = true; _isLoading = false; });
     }
   }
+
+  /// Schools that sent (or still owe) their verification photo.
+  int get _waitingCount => _allSchools
+      .where((s) => s['verification_status'] != null && s['verification_status'] != 'approved')
+      .length;
 
   List<Map<String, dynamic>> get _filteredSchools {
     List<Map<String, dynamic>> list = List.from(_allSchools);
@@ -136,6 +142,35 @@ class _OwnerSchoolsManagementViewState extends State<OwnerSchoolsManagementView>
                           ],
                         ),
                       ),
+
+                      // ─── SCHOOLS WAITING FOR VERIFICATION ───
+                      if (_waitingCount > 0)
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(side, 0, side, 14),
+                          child: Material(
+                            color: Colors.orange.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(18),
+                            child: ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              leading: const Icon(Icons.verified_user_outlined, color: Colors.orange),
+                              title: Text(
+                                "$_waitingCount school${_waitingCount == 1 ? '' : 's'} waiting for verification",
+                                style: const TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                              subtitle: const Text("Review the live photo, then approve or reject."),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const SchoolVerificationReviewScreen()),
+                                );
+                                _fetchSchools();
+                              },
+                            ),
+                          ),
+                        ),
 
                       // ─── SEARCH ───
                       Padding(

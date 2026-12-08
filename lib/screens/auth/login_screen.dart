@@ -24,6 +24,7 @@ import 'package:trideta_v2/main.dart';
 // 🚨 IMPORTED REGISTRATION & RECOVERY SCREENS
 import 'package:trideta_v2/screens/auth/school_registration_screen.dart';
 import 'package:trideta_v2/screens/auth/password_recovery_screen.dart';
+import 'package:trideta_v2/screens/auth/pending_verification_screen.dart';
 import 'package:trideta_v2/screens/staff_attendance/checkin_screen_kiosk.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -480,7 +481,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       Map<String, dynamic>? profile = await _supabase
           .from('profiles')
           .select(
-            'role, is_suspended, schools(brand_color, subscription_status)',
+            'role, school_id, is_suspended, schools(brand_color, subscription_status)',
           )
           .eq('id', user.id)
           .maybeSingle();
@@ -523,7 +524,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
           profile = await _supabase
               .from('profiles')
               .select(
-                'role, is_suspended, schools(brand_color, subscription_status)',
+                'role, school_id, is_suspended, schools(brand_color, subscription_status)',
               )
               .eq('id', user.id)
               .maybeSingle();
@@ -598,6 +599,27 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       final String role = (profile['role'] ?? 'parent')
           .toString()
           .toLowerCase();
+
+      // A new school waits for Trideta to verify it before it can be used.
+      // (The database blocks its writes too; this only shows the right screen.)
+      if (role != 'parent' && profile['school_id'] != null) {
+        final status = await PendingVerificationScreen.statusOf(
+          profile['school_id'].toString(),
+        );
+        if (status != 'approved') {
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PendingVerificationScreen(
+                schoolId: profile!['school_id'].toString(),
+                isSchoolAdmin: role == 'admin' || role == 'principal',
+              ),
+            ),
+          );
+          return;
+        }
+      }
 
       // 🚨 INJECTED LOGGER LOGIC
       if (profile['school_id'] != null) {

@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'package:trideta_v2/services/notification_service.dart';
+import 'package:trideta_v2/services/app_update_gate.dart';
 import 'package:trideta_v2/firebase_options.dart';
 import 'package:trideta_v2/main.dart'; // Imports notifiers
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
@@ -31,6 +32,10 @@ class _BootSplashScreenState extends State<BootSplashScreen>
   late AnimationController _pulseController;
   late Animation<double> _scaleAnimation;
   bool _logoPrecached = false;
+
+  // Starts the moment Supabase is ready and runs alongside the rest of boot,
+  // so it adds no waiting in the normal case. Never throws.
+  Future<AppUpdateInfo> _updateCheck = Future.value(AppUpdateInfo.none);
 
   @override
   void initState() {
@@ -99,7 +104,10 @@ class _BootSplashScreenState extends State<BootSplashScreen>
         url: 'https://tkuupmyrodazfrrembsc.supabase.co',
         anonKey:
             'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRrdXVwbXlyb2RhemZycmVtYnNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA2MzE2MTAsImV4cCI6MjA4NjIwNzYxMH0.D46NbF3tu7Eaq2HreH4auh0flNNggubZZdKs9xgZQ4k',
-      ),
+      ).then((_) {
+        // 2b. UPDATE CHECK (read in _navigateNext).
+        _updateCheck = AppUpdateGate.check();
+      }),
     ]);
 
     // 3. SMART NOTIFICATIONS
@@ -188,6 +196,14 @@ class _BootSplashScreenState extends State<BootSplashScreen>
   }
 
   void _navigateNext() async {
+    // Below the minimum version: nothing else opens until it is updated.
+    final update = await _updateCheck;
+    if (!mounted) return;
+    if (update.requirement == UpdateRequirement.required) {
+      AppUpdateGate.block(update);
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final hasSeenOnboarding = prefs.getBool('has_seen_onboarding') ?? false;
 
@@ -207,6 +223,8 @@ class _BootSplashScreenState extends State<BootSplashScreen>
               FadeTransition(opacity: animation, child: child),
         ),
       );
+      // Newer build available but not required: a skippable prompt.
+      AppUpdateGate.apply(update);
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 // 🚨 UPDATED: Using bulletproof absolute imports
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/boot_splash_screen.dart'; // 🚨 Imports your new loader!
+import 'package:trideta_v2/services/app_update_gate.dart';
 
 // 🚨 FIREBASE IMPORTS
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -56,6 +57,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
+
+    // Catch people who leave the app open for days across a forced update.
+    if (state == AppLifecycleState.resumed) {
+      AppUpdateGate.recheckOnResume();
+    }
 
     if (state == AppLifecycleState.detached && !isInteractingWithSystem) {
       debugPrint("--- APP CLOSED: LOCKING SCREEN ---");

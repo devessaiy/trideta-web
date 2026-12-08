@@ -52,6 +52,7 @@ dependencies:
 
   material_ui: any
   shared_preferences: any
+  package_info_plus: ^9.0.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

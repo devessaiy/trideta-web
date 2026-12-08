@@ -8,6 +8,7 @@ import 'package:trideta_v2/utils/subscription_guard.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:trideta_v2/widgets/sync_status_banner.dart';
 import 'package:trideta_v2/services/app_activity_logger.dart'; // 🚨 INJECTED LOGGER
+import 'package:trideta_v2/utils/db_messages.dart';
 
 // --- MODELS --- //
 class StudentScore {
@@ -34,6 +35,33 @@ class StudentScore {
 
   double get total => caAttendance + caAssignment + caMidterm + examScore;
 
+  /// The value of one score column (see ScorePart.key).
+  double valueOf(String key) {
+    switch (key) {
+      case 'ca_attendance':
+        return caAttendance;
+      case 'ca_assignment':
+        return caAssignment;
+      case 'ca_midterm':
+        return caMidterm;
+      default:
+        return examScore;
+    }
+  }
+
+  void setValue(String key, double v) {
+    switch (key) {
+      case 'ca_attendance':
+        caAttendance = v;
+      case 'ca_assignment':
+        caAssignment = v;
+      case 'ca_midterm':
+        caMidterm = v;
+      default:
+        examScore = v;
+    }
+  }
+
   String get grade {
     if (total >= 75) return 'A';
     if (total >= 65) return 'B';
@@ -50,6 +78,44 @@ class StudentScore {
     if (total >= 40) return 'Pass';
     if (total >= 35) return 'Poor';
     return 'Fail';
+  }
+}
+
+/// One part of a subject's score (e.g. "1st CA", max 20), mapped onto one of
+/// the four score columns. Comes from the school's result method.
+class ScorePart {
+  final String key; // ca_attendance, ca_assignment, ca_midterm or exam_score
+  final String label;
+  final double max;
+
+  const ScorePart(this.key, this.label, this.max);
+
+  static const List<ScorePart> standard = [
+    ScorePart('ca_attendance', 'Attendance', 5),
+    ScorePart('ca_assignment', 'Assignment', 10),
+    ScorePart('ca_midterm', 'Mid-Term', 25),
+    ScorePart('exam_score', 'Exam', 60),
+  ];
+
+  static List<ScorePart> fromJson(dynamic parts) {
+    if (parts is! List || parts.isEmpty) return standard;
+    final out = <ScorePart>[];
+    for (final p in parts) {
+      if (p is! Map) continue;
+      final key = (p['key'] ?? '').toString();
+      final max = (p['max'] is num) ? (p['max'] as num).toDouble() : 0.0;
+      if (key.isEmpty || max <= 0) continue;
+      out.add(ScorePart(key, (p['label'] ?? key).toString(), max));
+    }
+    return out.isEmpty ? standard : out;
+  }
+
+  /// Short label for the input box, e.g. "1st CA (20)".
+  String get inputLabel {
+    final m = max == max.roundToDouble()
+        ? max.toStringAsFixed(0)
+        : max.toStringAsFixed(1);
+    return "$label ($m)";
   }
 }
 
@@ -94,6 +160,14 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
   final Map<String, List<FocusNode>> _focusNodes = {};
   final Map<String, List<TextEditingController>> _controllers = {};
 
+  /// The parts a subject's score is made of, from the school's result
+  /// method (standard: Attendance 5, Assignment 10, Mid-Term 25, Exam 60).
+  List<ScorePart> _parts = ScorePart.standard;
+
+  /// True when this class's results for the chosen term are published
+  /// (and so locked: nobody can change them).
+  bool _isLocked = false;
+
   @override
   void initState() {
     super.initState();
@@ -135,10 +209,10 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
       final profile = await readThrough(
         '350688ab|profiles|${user.id}',
         () async => await _supabase
-          .from('profiles')
-          .select('school_id, role')
-          .eq('id', user.id)
-          .single(),
+            .from('profiles')
+            .select('school_id, role')
+            .eq('id', user.id)
+            .single(),
         fresh: const Duration(minutes: 10),
       );
       _schoolId = profile['school_id'];
@@ -147,16 +221,31 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
       final school = await readThrough(
         'b6eeb681|schools|${_schoolId!}',
         () async => await _supabase
-          .from('schools')
-          .select('current_session, current_term')
-          .eq('id', _schoolId!)
-          .single(),
+            .from('schools')
+            .select('current_session, current_term')
+            .eq('id', _schoolId!)
+            .single(),
       );
 
       int currentYr = DateTime.now().year;
       _globalSession =
           school['current_session'] ?? "$currentYr/${currentYr + 1}";
       _globalTerm = school['current_term'] ?? _terms[0];
+
+      // The school's result method (which parts, and their maximum marks).
+      try {
+        final parts = await readThrough(
+          'resultparts|${_schoolId!}',
+          () async => await _supabase.rpc(
+            'school_result_parts',
+            params: {'p_school_id': _schoolId},
+          ),
+          fresh: const Duration(minutes: 10),
+        );
+        _parts = ScorePart.fromJson(parts);
+      } catch (_) {
+        _parts = ScorePart.standard;
+      }
 
       if (!_sessions.contains(_globalSession)) {
         _sessions.add(_globalSession!);
@@ -167,10 +256,10 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
       final allClasses = await readThrough(
         'a623c3c2|classes|${_schoolId!}',
         () async => await _supabase
-          .from('classes')
-          .select('id, name')
-          .eq('school_id', _schoolId!)
-          .order('list_order', ascending: true),
+            .from('classes')
+            .select('id, name')
+            .eq('school_id', _schoolId!)
+            .order('list_order', ascending: true),
         fresh: const Duration(minutes: 2),
       );
 
@@ -178,13 +267,13 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
         fetchedClasses = List<Map<String, dynamic>>.from(allClasses);
       } else {
         final assignments = await readThrough(
-        'dab6aead|staff_assignments|${user.id}',
-        () async => await _supabase
-            .from('staff_assignments')
-            .select('class_assigned')
-            .eq('staff_id', user.id),
-        fresh: const Duration(minutes: 2),
-      );
+          'dab6aead|staff_assignments|${user.id}',
+          () async => await _supabase
+              .from('staff_assignments')
+              .select('class_assigned')
+              .eq('staff_id', user.id),
+          fresh: const Duration(minutes: 2),
+        );
 
         final Set<String> assignedClasses = {};
         for (var a in assignments) {
@@ -234,11 +323,11 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
       final allSubjects = await readThrough(
         '6389e4f8|class_subjects|${_schoolId!}|$classId',
         () async => await _supabase
-          .from('class_subjects')
-          .select('id, subject_name')
-          .eq('school_id', _schoolId!)
-          .eq('class_id', classId)
-          .order('subject_name'),
+            .from('class_subjects')
+            .select('id, subject_name')
+            .eq('school_id', _schoolId!)
+            .eq('class_id', classId)
+            .order('subject_name'),
         fresh: const Duration(minutes: 2),
       );
 
@@ -246,13 +335,13 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
         subjects = List<Map<String, dynamic>>.from(allSubjects);
       } else {
         final assignments = await readThrough(
-        '170af377|staff_assignments|${_userId!}',
-        () async => await _supabase
-            .from('staff_assignments')
-            .select('class_assigned, subject_assigned')
-            .eq('staff_id', _userId!),
-        fresh: const Duration(minutes: 2),
-      );
+          '170af377|staff_assignments|${_userId!}',
+          () async => await _supabase
+              .from('staff_assignments')
+              .select('class_assigned, subject_assigned')
+              .eq('staff_id', _userId!),
+          fresh: const Duration(minutes: 2),
+        );
 
         final Set<String> assignedSubjects = {};
         bool isFormMasterForThisClass = false;
@@ -355,6 +444,22 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
     final cacheKey =
         'scores:$_schoolId:$_selectedClassId:$_selectedSubjectName:$_selectedSession:$_selectedTerm';
 
+    // Published results are locked: show them read-only.
+    try {
+      final pub = await _supabase
+          .from('result_publications')
+          .select('class_id')
+          .eq('school_id', _schoolId!)
+          .eq('class_id', _selectedClassId!)
+          .eq('academic_session', _selectedSession!)
+          .eq('term', _selectedTerm!)
+          .limit(1);
+      _isLocked = pub.isNotEmpty;
+    } catch (_) {
+      // Offline: keep the last known state; the database refuses changes to
+      // published results anyway.
+    }
+
     try {
       final studentsData = await retryRead(
         () async => await _supabase
@@ -428,10 +533,7 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
 
       // Keep a copy of this list on the phone (as the server has it), then
       // show any unsent entries on top.
-      await LocalCache.put(
-        cacheKey,
-        combinedList.map(_scoreToJson).toList(),
-      );
+      await LocalCache.put(cacheKey, combinedList.map(_scoreToJson).toList());
       await _applyQueuedScores(combinedList);
 
       if (mounted) {
@@ -476,6 +578,26 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
         _selectedSubjectId == null ||
         _students.isEmpty) {
       return;
+    }
+
+    if (_isLocked) {
+      showAuthErrorDialog(
+        "The results for $_selectedClassName ($_selectedTerm, $_selectedSession) have been published, so the scores can no longer be changed. Contact Trideta IT Support if a published score is wrong.",
+      );
+      return;
+    }
+
+    // Each part must be within the school's maximum (the database checks too).
+    for (final s in _students) {
+      for (final p in _parts) {
+        final v = s.valueOf(p.key);
+        if (v < 0 || v > p.max) {
+          showAuthErrorDialog(
+            "${s.name}: ${p.label} must be between 0 and ${p.inputLabel.split('(').last.replaceAll(')', '')}.",
+          );
+          return;
+        }
+      }
     }
 
     final subGuard = SubscriptionGuard();
@@ -566,7 +688,16 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
       }
     } catch (e) {
       if (mounted) {
-        showAuthErrorDialog("Failed to save scores. Error: $e");
+        if (isResultsLocked(e)) {
+          setState(() => _isLocked = true);
+          showAuthErrorDialog(
+            "The results for $_selectedClassName ($_selectedTerm, $_selectedSession) have been published, so the scores can no longer be changed. Contact Trideta IT Support if a published score is wrong.",
+          );
+        } else {
+          showAuthErrorDialog(
+            "The scores were not saved: ${friendlyDbMessage(e)}",
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -800,15 +931,19 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          onPressed: _isSaving ? null : _saveAllScores,
+                          onPressed: (_isSaving || _isLocked)
+                              ? null
+                              : _saveAllScores,
                           child: _isSaving
                               ? const SizedBox(
                                   height: 20,
                                   width: 20,
                                   child: TridetaLoader(color: Colors.white),
                                 )
-                              : const Text(
-                                  "SAVE SCORES",
+                              : Text(
+                                  _isLocked
+                                      ? "PUBLISHED & LOCKED"
+                                      : "SAVE SCORES",
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
@@ -1002,11 +1137,6 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
     final ctrls = _controllers[s.id]!;
     final nodes = _focusNodes[s.id]!;
 
-    final ctrlAtt = ctrls[0];
-    final ctrlAss = ctrls[1];
-    final ctrlMid = ctrls[2];
-    final ctrlExm = ctrls[3];
-
     return Container(
       color: isDark ? const Color(0xFF121212) : Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -1068,60 +1198,26 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
           ),
           const SizedBox(height: 15),
 
+          // One box per part of the school's result method.
           Row(
             children: [
-              Expanded(
-                child: _buildScoreInput(
-                  label: "Att (5)",
-                  ctrl: ctrlAtt,
-                  focusNode: nodes[0],
-                  maxVal: 5,
-                  isDark: isDark,
-                  onChanged: (val) {
-                    setState(() => s.caAttendance = val);
-                  },
+              for (int i = 0; i < _parts.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  flex: _parts[i].key == 'exam_score' ? 2 : 1,
+                  child: _buildScoreInput(
+                    label: _parts[i].inputLabel,
+                    ctrl: ctrls[_columnIndex(_parts[i].key)],
+                    focusNode: nodes[_columnIndex(_parts[i].key)],
+                    maxVal: _parts[i].max,
+                    isDark: isDark,
+                    enabled: !_isLocked,
+                    onChanged: (val) {
+                      setState(() => s.setValue(_parts[i].key, val));
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildScoreInput(
-                  label: "Ass (10)",
-                  ctrl: ctrlAss,
-                  focusNode: nodes[1],
-                  maxVal: 10,
-                  isDark: isDark,
-                  onChanged: (val) {
-                    setState(() => s.caAssignment = val);
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildScoreInput(
-                  label: "Mid (25)",
-                  ctrl: ctrlMid,
-                  focusNode: nodes[2],
-                  maxVal: 25,
-                  isDark: isDark,
-                  onChanged: (val) {
-                    setState(() => s.caMidterm = val);
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: _buildScoreInput(
-                  label: "Exam (60)",
-                  ctrl: ctrlExm,
-                  focusNode: nodes[3],
-                  maxVal: 60,
-                  isDark: isDark,
-                  onChanged: (val) {
-                    setState(() => s.examScore = val);
-                  },
-                ),
-              ),
+              ],
             ],
           ),
         ],
@@ -1136,6 +1232,7 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
     required double maxVal,
     required bool isDark,
     required Function(double) onChanged,
+    bool enabled = true,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1154,6 +1251,7 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
           child: TextField(
             controller: ctrl,
             focusNode: focusNode,
+            enabled: enabled,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textAlign: TextAlign.center,
             style: const TextStyle(fontWeight: FontWeight.bold),
@@ -1183,6 +1281,20 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
         ),
       ],
     );
+  }
+
+  /// Position of a score column in each student's list of input boxes.
+  int _columnIndex(String key) {
+    switch (key) {
+      case 'ca_attendance':
+        return 0;
+      case 'ca_assignment':
+        return 1;
+      case 'ca_midterm':
+        return 2;
+      default:
+        return 3;
+    }
   }
 
   Color _getGradeColor(String grade) {

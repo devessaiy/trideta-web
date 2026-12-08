@@ -146,6 +146,7 @@ class StudentFinanceCalculator {
 
     // The fees that apply to this student for this session and term.
     final List<Map<String, dynamic>> applicable = [];
+    final Set<String> termFeeIds = {};
     for (final raw in (rawFees as List)) {
       final fee = Map<String, dynamic>.from(raw as Map);
       final feeSession = (fee['academic_session'] ?? '').toString();
@@ -157,6 +158,7 @@ class StudentFinanceCalculator {
           (feeTerm == 'All Terms' && term == '1st Term'))) {
         continue;
       }
+      termFeeIds.add(fee['id'].toString());
       bool classMatch;
       final ids = fee['applicable_class_ids'];
       if (ids is List && ids.isNotEmpty && sClassId.isNotEmpty) {
@@ -196,12 +198,12 @@ class StudentFinanceCalculator {
         : walletAfter;
 
     final after = _build(
-      _feeTotals(applicable, upTo, session, term),
+      _feeTotals(applicable, termFeeIds, upTo, session, term),
       walletAfter,
       isCurrent,
     );
     final before = _build(
-      _feeTotals(applicable, strictlyBefore, session, term),
+      _feeTotals(applicable, termFeeIds, strictlyBefore, session, term),
       walletBefore,
       isCurrent,
     );
@@ -233,10 +235,13 @@ class StudentFinanceCalculator {
 
   static _FeeTotals _feeTotals(
     List<Map<String, dynamic>> applicable,
+    Set<String> termFeeIds,
     List<Map<String, dynamic>> payments,
     String session,
     String term,
   ) {
+    // Same rule as the database (student_term_fees).
+    final applicableIds = applicable.map((f) => f['id'].toString()).toSet();
     double expected = 0, paid = 0, owed = 0;
     for (final fee in applicable) {
       final feeId = fee['id'].toString();
@@ -246,9 +251,17 @@ class StudentFinanceCalculator {
       for (final pay in payments) {
         final payFee = (pay['fee_id'] ?? '').toString();
         if (payFee.isNotEmpty) {
-          // Linked to a fee: counts for that fee only, whatever term it was
-          // stamped with.
-          if (payFee == feeId) p += _num(pay['amount']);
+          // Linked to a fee: counts for that fee, whatever term it was
+          // stamped with. Linked to another fee of this term that no longer
+          // applies to the student (paid before a class change): by name.
+          if (payFee == feeId) {
+            p += _num(pay['amount']);
+          } else if (!applicableIds.contains(payFee) &&
+              termFeeIds.contains(payFee) &&
+              (pay['category'] ?? '').toString().trim().toLowerCase() ==
+                  feeName) {
+            p += _num(pay['amount']);
+          }
         } else if (!_isArrears(pay)) {
           // Not linked (older records): match on session, term and name.
           final paySession = (pay['academic_session'] ?? '').toString();

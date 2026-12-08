@@ -1,6 +1,6 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
-import 'dart:convert';
+import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -20,8 +20,6 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
   bool _isLoading = true;
   List<Map<String, dynamic>> _debtors = [];
 
-  List<String> _officialClasses = [];
-
   bool _isFeesActivated = false;
   String _activeSessionLabel = "CURRENT TERM";
 
@@ -33,31 +31,6 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
 
   // ===========================================================================
   // 🚨 LOGIC ENGINE: UPGRADED & BULLETPROOFED (CURRENT TERM ONLY)
-  // ===========================================================================
-  /// Loads all of a school's payments, 1,000 rows at a time.
-  Future<List<Map<String, dynamic>>> _fetchAllTransactions(
-    String schoolId,
-  ) async {
-    const int pageSize = 1000;
-    final List<Map<String, dynamic>> all = [];
-    int from = 0;
-    while (true) {
-      final page = await _supabase
-          .from('transactions')
-          .select(
-            'student_id, category, amount, academic_session, academic_term, fee_id',
-          )
-          .eq('school_id', schoolId)
-          .order('created_at', ascending: true)
-          .order('id', ascending: true)
-          .range(from, from + pageSize - 1);
-      all.addAll(List<Map<String, dynamic>>.from(page));
-      if (page.length < pageSize) break;
-      from += pageSize;
-    }
-    return all;
-  }
-
   Future<void> _fetchDebtors() async {
     setState(() => _isLoading = true);
     try {
@@ -89,15 +62,6 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
         return;
       }
 
-      // 1.5 FETCH OFFICIAL CLASSES FROM RELATIONAL TABLE
-      final classesData = await _supabase
-          .from('classes')
-          .select('name')
-          .eq('school_id', schoolId)
-          .order('list_order', ascending: true);
-
-      _officialClasses = classesData.map((c) => c['name'].toString()).toList();
-
       // 2. Get Fee Structure (STRICTLY FILTERED BY ACTIVE TIMELINE)
       final rawFeeData = await _supabase
           .from('fee_structures')
@@ -120,126 +84,38 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
         }
       }
 
-      // 3. Get Transactions (STRICTLY FILTERED BY ACTIVE TIMELINE)
-      // Fetch every payment, page by page. One request returns at most 1,000 rows,
-      // so a busy school's older payments could silently go missing otherwise.
-      final List<Map<String, dynamic>> txData = await _fetchAllTransactions(
-        schoolId,
+      // 3. What each student owes, worked out by the database with the same
+      // rule End of Term uses (past arrears + this term, after any credit).
+      final balances = await TermBalances.forSchool(
+        _supabase,
+        schoolId: schoolId.toString(),
+        session: currentSession,
+        term: currentTerm,
       );
 
-      Map<String, Map<String, double>> studentCategoryPayments = {};
-      for (var tx in txData) {
-        String txSession = (tx['academic_session'] ?? '').toString();
-        String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
-
-        // A payment linked to a fee always counts for that fee, whatever term it was
-        // stamped with. Unlinked payments only count in the current session/term.
-        final bool hasFee = (tx['fee_id'] ?? '').toString().isNotEmpty;
-        if (hasFee ||
-            ((txSession == currentSession || txSession.isEmpty) &&
-                (txTerm == currentTerm || txTerm == 'All Terms'))) {
-          String sId = tx['student_id'].toString();
-          String txFeeId = (tx['fee_id'] ?? '').toString();
-          String txCategory = (tx['category'] ?? '').toString();
-          double amt = (tx['amount'] ?? 0).toDouble();
-
-          String paymentKey = txFeeId.isNotEmpty ? txFeeId : txCategory;
-
-          studentCategoryPayments.putIfAbsent(sId, () => {});
-          studentCategoryPayments[sId]![paymentKey] =
-              (studentCategoryPayments[sId]![paymentKey] ?? 0) + amt;
-        }
-      }
-
-      // 4. Get All Active Students & Calculate True Debt
+      // 4. Names and phone numbers of active students
       final studentsData = await _supabase
           .from('students')
-          .select(
-            'id, first_name, last_name, class_level, class_id, category, parent_phone, wallet_balance',
-          )
+          .select('id, first_name, last_name, class_level, parent_phone')
           .eq('school_id', schoolId)
           .eq('is_active', true);
 
       List<Map<String, dynamic>> tempDebtors = [];
 
       for (var student in studentsData) {
-        String sId = student['id'].toString();
-        String cClass = (student['class_level'] ?? '').toString();
-        String sClassId = (student['class_id'] ?? '').toString();
-        String cCategory = (student['category'] ?? '').toString();
-        double walletBalance = (student['wallet_balance'] ?? 0).toDouble();
-
-        double activeStudentDebt = 0.0;
-
-        for (var fee in feeData) {
-          String feeId = fee['id'].toString();
-          String feeName = fee['fee_name'].toString();
-          double expectedAmt = (fee['amount'] ?? 0).toDouble();
-
-          bool classMatch = false;
-
-          final dynamic rawClassIds = fee['applicable_class_ids'];
-          List<dynamic> classIdsList = [];
-
-          if (rawClassIds is String && rawClassIds.startsWith('[')) {
-            try {
-              classIdsList = jsonDecode(rawClassIds);
-            } catch (e) {}
-          } else if (rawClassIds is List) {
-            classIdsList = rawClassIds;
-          }
-
-          if (classIdsList.isNotEmpty && sClassId.isNotEmpty) {
-            classMatch = classIdsList.contains(sClassId);
-          } else {
-            classMatch = _doesItApply(
-              fee['applicable_classes'],
-              cClass,
-              officialList: _officialClasses,
-            );
-          }
-
-          bool categoryMatch = _doesItApply(
-            fee['applicable_categories'],
-            cCategory,
-            isCategory: true,
-          );
-
-          if (classMatch && categoryMatch) {
-            double paidAmt =
-                (studentCategoryPayments[sId]?[feeId] ?? 0.0) +
-                (studentCategoryPayments[sId]?[feeName] ?? 0.0);
-
-            double remaining = expectedAmt - paidAmt;
-            if (remaining > 0) {
-              activeStudentDebt += remaining;
-            }
-          }
-        }
-
-        // WALLET RULE: a negative wallet is a debt carried over from earlier
-        // terms (past arrears); a positive wallet is credit (overpayment) that
-        // reduces what the student owes this term.
-        final double pastArrears = walletBalance < 0 ? -walletBalance : 0.0;
-        final double availableCredit = walletBalance > 0 ? walletBalance : 0.0;
-        final double currentOwed = (activeStudentDebt - availableCredit) > 0
-            ? activeStudentDebt - availableCredit
-            : 0.0;
-        final double finalTrueDebt = currentOwed + pastArrears;
-
-        if (finalTrueDebt > 0) {
-          tempDebtors.add({
-            'id': sId,
-            'name':
-                '${student['first_name'] ?? ''} ${student['last_name'] ?? ''}'
-                    .trim(),
-            'class': cClass,
-            'phone': student['parent_phone'] ?? 'No Phone Provided',
-            'debt': finalTrueDebt,
-            'arrears': pastArrears,
-            'current': currentOwed,
-          });
-        }
+        final String sId = student['id'].toString();
+        final b = balances[sId];
+        if (b == null || b.totalOwed <= 0) continue;
+        tempDebtors.add({
+          'id': sId,
+          'name': '${student['first_name'] ?? ''} ${student['last_name'] ?? ''}'
+              .trim(),
+          'class': (student['class_level'] ?? '').toString(),
+          'phone': student['parent_phone'] ?? 'No Phone Provided',
+          'debt': b.totalOwed,
+          'arrears': b.pastArrears,
+          'current': b.termOwed,
+        });
       }
 
       tempDebtors.sort((a, b) => b['debt'].compareTo(a['debt']));
@@ -261,83 +137,6 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
         );
       }
     }
-  }
-
-  String _standardizeClass(String val) {
-    String v = val.replaceAll(' ', '').toLowerCase();
-    v = v
-        .replaceAll('one', '1')
-        .replaceAll('two', '2')
-        .replaceAll('three', '3');
-    v = v
-        .replaceAll('four', '4')
-        .replaceAll('five', '5')
-        .replaceAll('six', '6');
-    v = v
-        .replaceAll('seven', '7')
-        .replaceAll('eight', '8')
-        .replaceAll('nine', '9');
-    return v;
-  }
-
-  bool _doesItApply(
-    dynamic columnData,
-    String studentData, {
-    bool isCategory = false,
-    List<String>? officialList,
-  }) {
-    String cleanStudentData = isCategory
-        ? studentData.replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(studentData);
-
-    if (isCategory &&
-        (cleanStudentData.isEmpty || cleanStudentData == 'notfound')) {
-      cleanStudentData = 'regular';
-    }
-    if (cleanStudentData.isEmpty || cleanStudentData == 'notfound') {
-      return false;
-    }
-    if (columnData == null) return true;
-
-    if (columnData is List) {
-      if (columnData.isEmpty) return true;
-      for (var item in columnData) {
-        String cleanItem = isCategory
-            ? item.toString().replaceAll(' ', '').toLowerCase()
-            : _standardizeClass(item.toString());
-        if (cleanItem == 'all' || cleanItem == cleanStudentData) return true;
-      }
-      return false;
-    }
-
-    if (columnData is String && columnData.startsWith('[')) {
-      try {
-        List<dynamic> parsedList = jsonDecode(columnData);
-        if (parsedList.isEmpty) return true;
-        for (var item in parsedList) {
-          String cleanItem = isCategory
-              ? item.toString().replaceAll(' ', '').toLowerCase()
-              : _standardizeClass(item.toString());
-          if (cleanItem == 'all' || cleanItem == cleanStudentData) return true;
-        }
-        return false;
-      } catch (e) {
-        // Fallback
-      }
-    }
-
-    String colStr = isCategory
-        ? columnData.toString().replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(columnData.toString());
-
-    if (colStr.isEmpty ||
-        colStr == 'all' ||
-        colStr == '[]' ||
-        colStr == '["all"]') {
-      return true;
-    }
-
-    return colStr.contains(cleanStudentData);
   }
 
   Future<void> _makePhoneCall(String phoneNumber) async {

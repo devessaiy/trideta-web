@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/services/app_activity_logger.dart'; // 🚨 INJECTED LOGGER
 import 'package:trideta_v2/utils/resilient_request.dart';
+import 'package:trideta_v2/utils/db_messages.dart';
 
 class MasterBroadsheetScreen extends StatefulWidget {
   const MasterBroadsheetScreen({super.key});
@@ -20,6 +21,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
 
   bool _isLoading = true;
   bool _isComputing = false;
+  bool _isPublished = false;
 
   // School holiday control (admin only)
   bool _onHoliday = false;
@@ -72,10 +74,10 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       final profile = await readThrough(
         '350688ab|profiles|${user.id}',
         () async => await _supabase
-          .from('profiles')
-          .select('school_id, role')
-          .eq('id', user.id)
-          .single(),
+            .from('profiles')
+            .select('school_id, role')
+            .eq('id', user.id)
+            .single(),
         fresh: const Duration(minutes: 10),
       );
 
@@ -85,10 +87,10 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       final school = await readThrough(
         'b6eeb681|schools|${_schoolId!}',
         () async => await _supabase
-          .from('schools')
-          .select('current_session, current_term')
-          .eq('id', _schoolId!)
-          .single(),
+            .from('schools')
+            .select('current_session, current_term')
+            .eq('id', _schoolId!)
+            .single(),
       );
 
       int currentYr = DateTime.now().year;
@@ -105,14 +107,14 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
 
       if (_userRole == 'admin' || _userRole == 'principal') {
         final classesData = await readThrough(
-        '6a9467c4|classes|${_schoolId!}',
-        () async => await _supabase
-            .from('classes')
-            .select('id, name, list_order')
-            .eq('school_id', _schoolId!)
-            .order('list_order', ascending: true),
-        fresh: const Duration(minutes: 2),
-      );
+          '6a9467c4|classes|${_schoolId!}',
+          () async => await _supabase
+              .from('classes')
+              .select('id, name, list_order')
+              .eq('school_id', _schoolId!)
+              .order('list_order', ascending: true),
+          fresh: const Duration(minutes: 2),
+        );
         for (var c in classesData) {
           String cName = c['name'].toString();
           _classNameToIdMap[cName] = c['id'].toString();
@@ -120,26 +122,26 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
         }
       } else {
         final assignments = await readThrough(
-        'f97a3639|staff_assignments|${user.id}',
-        () async => await _supabase
-            .from('staff_assignments')
-            .select('class_id')
-            .eq('staff_id', user.id),
-        fresh: const Duration(minutes: 2),
-      );
+          'f97a3639|staff_assignments|${user.id}',
+          () async => await _supabase
+              .from('staff_assignments')
+              .select('class_id')
+              .eq('staff_id', user.id),
+          fresh: const Duration(minutes: 2),
+        );
         final Set<String> uniqueIds = {};
         for (var a in assignments) {
           if (a['class_id'] != null) uniqueIds.add(a['class_id'].toString());
         }
         if (uniqueIds.isNotEmpty) {
           final freshClasses = await readThrough(
-        '4977419b|classes|${uniqueIds.toList()}',
-        () async => await _supabase
-              .from('classes')
-              .select('id, name')
-              .inFilter('id', uniqueIds.toList()),
-        fresh: const Duration(minutes: 2),
-      );
+            '4977419b|classes|${uniqueIds.toList()}',
+            () async => await _supabase
+                .from('classes')
+                .select('id, name')
+                .inFilter('id', uniqueIds.toList()),
+            fresh: const Duration(minutes: 2),
+          );
           for (var c in freshClasses) {
             String cName = c['name'].toString();
             _classNameToIdMap[cName] = c['id'].toString();
@@ -184,11 +186,11 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       final studentsData = await readThrough(
         '8411e4aa|students|${_schoolId!}|${_classNameToIdMap[_selectedClass]!}',
         () async => await _supabase
-          .from('students')
-          .select('id, first_name, last_name, admission_no')
-          .eq('school_id', _schoolId!)
-          .eq('class_id', _classNameToIdMap[_selectedClass]!)
-          .order('first_name', ascending: true),
+            .from('students')
+            .select('id, first_name, last_name, admission_no')
+            .eq('school_id', _schoolId!)
+            .eq('class_id', _classNameToIdMap[_selectedClass]!)
+            .order('first_name', ascending: true),
       );
 
       if (studentsData.isEmpty) {
@@ -199,12 +201,12 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       final scoresData = await readThrough(
         'a6aa6aff|exam_scores|${_schoolId!}|${_selectedSession!}|${_selectedTerm!}|${_classNameToIdMap[_selectedClass]!}',
         () async => await _supabase
-          .from('exam_scores')
-          .select('student_id, subject_name, total_score')
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _selectedSession!)
-          .eq('term', _selectedTerm!)
-          .eq('class_id', _classNameToIdMap[_selectedClass]!),
+            .from('exam_scores')
+            .select('student_id, subject_name, total_score')
+            .eq('school_id', _schoolId!)
+            .eq('academic_session', _selectedSession!)
+            .eq('term', _selectedTerm!)
+            .eq('class_id', _classNameToIdMap[_selectedClass]!),
       );
 
       Set<String> uniqueSubjects = {};
@@ -219,15 +221,32 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       final termResultsData = await readThrough(
         '98e8374d|term_results|${_schoolId!}|${_selectedSession!}|${_selectedTerm!}|${_classNameToIdMap[_selectedClass]!}',
         () async => await _supabase
-          .from('term_results')
-          .select(
-            'student_id, total_score, average_score, position, position_suffix',
-          )
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _selectedSession!)
-          .eq('term', _selectedTerm!)
-          .eq('class_id', _classNameToIdMap[_selectedClass]!),
+            .from('term_results')
+            .select(
+              'student_id, total_score, average_score, position, position_suffix',
+            )
+            .eq('school_id', _schoolId!)
+            .eq('academic_session', _selectedSession!)
+            .eq('term', _selectedTerm!)
+            .eq('class_id', _classNameToIdMap[_selectedClass]!),
       );
+
+      // Has this class been published (and so locked) for this term?
+      bool published = false;
+      try {
+        final pub = await _supabase
+            .from('result_publications')
+            .select('class_id')
+            .eq('school_id', _schoolId!)
+            .eq('class_id', _classNameToIdMap[_selectedClass]!)
+            .eq('academic_session', _selectedSession!)
+            .eq('term', _selectedTerm!)
+            .limit(1);
+        published = pub.isNotEmpty;
+      } catch (_) {
+        // Offline: the database still refuses changes to published results.
+      }
+      _isPublished = published;
 
       Map<String, dynamic> existingResults = {
         for (var item in termResultsData) item['student_id'].toString(): item,
@@ -296,8 +315,17 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
   Future<void> _computeAndSaveMasterBroadsheet() async {
     if (_selectedClass == null || _students.isEmpty) return;
 
-    if (_userRole != 'admin' && _userRole != 'principal') {
-      showAuthErrorDialog("Only administrators can Compute & Publish results.");
+    // Only the school admin can publish (the database checks this too).
+    if (_userRole != 'admin') {
+      showAuthErrorDialog(
+        "Only the school admin can Compute & Publish results.",
+      );
+      return;
+    }
+    if (_isPublished) {
+      showAuthErrorDialog(
+        "These results are already published and locked. Contact Trideta IT Support if a published score is wrong.",
+      );
       return;
     }
 
@@ -307,60 +335,20 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
     setState(() => _isComputing = true);
 
     try {
-      List<String> rankedStudentIds = _broadsheetData.keys.toList();
-      rankedStudentIds.sort((a, b) {
-        double totalA = _broadsheetData[a]!['Total'];
-        double totalB = _broadsheetData[b]!['Total'];
-        return totalB.compareTo(totalA);
-      });
-
-      int currentRank = 1;
-      int nextRank = 1;
-      double previousScore = -1.0;
-
-      for (int i = 0; i < rankedStudentIds.length; i++) {
-        String sId = rankedStudentIds[i];
-        double score = _broadsheetData[sId]!['Total'];
-
-        if (score != previousScore) {
-          currentRank = nextRank;
-        }
-
-        _broadsheetData[sId]!['Position'] = currentRank.toString();
-        _broadsheetData[sId]!['PositionSuffix'] = _getOrdinalSuffix(
-          currentRank,
-        );
-
-        previousScore = score;
-        nextRank++;
-      }
-
-      // ONE request for every student: all results are published together or
-      // not at all, and repeating it is harmless (one row per student, session
-      // and term). Principal remarks already saved are left untouched.
-      final String stamp = DateTime.now().toIso8601String();
-      final List<Map<String, dynamic>> rows = [
-        for (final sId in rankedStudentIds)
-          {
-            'school_id': _schoolId,
-            'student_id': sId,
-            'academic_session': _selectedSession,
-            'term': _selectedTerm,
-            'class_id': _classNameToIdMap[_selectedClass],
-            'class_level': _selectedClass,
-            'total_score': _broadsheetData[sId]!['Total'],
-            'average_score': _broadsheetData[sId]!['Average'],
-            'position': int.parse(_broadsheetData[sId]!['Position']),
-            'position_suffix': _getOrdinalSuffix(
-              int.parse(_broadsheetData[sId]!['Position']),
-            ),
-            'updated_at': stamp,
+      // The database works out totals, averages and positions from the saved
+      // scores (never a copy on this phone), ranks by average, saves them and
+      // locks the class for this term, all in one step. Repeating it is
+      // harmless.
+      final result = await retryIdempotent(
+        () async => await _supabase.rpc(
+          'publish_class_results',
+          params: {
+            'p_school_id': _schoolId,
+            'p_class_id': _classNameToIdMap[_selectedClass],
+            'p_session': _selectedSession,
+            'p_term': _selectedTerm,
           },
-      ];
-      await retryIdempotent(
-        () async => await _supabase
-            .from('term_results')
-            .upsert(rows, onConflict: 'student_id, academic_session, term'),
+        ),
         timeout: const Duration(seconds: 30),
       );
 
@@ -373,10 +361,16 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
         );
       }
 
+      final bool already =
+          result is Map && result['status'] == 'already_published';
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Broadsheet Computed & Published Successfully!"),
+          SnackBar(
+            content: Text(
+              already
+                  ? "These results were already published."
+                  : "Results published. Scores for this class and term are now locked.",
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -385,7 +379,11 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       }
     } catch (e) {
       if (mounted) {
-        showAuthErrorDialog("Failed during computation: $e");
+        showAuthErrorDialog(
+          isTransientError(e)
+              ? "Results were not published, because the connection dropped. Nothing was changed. Please try again."
+              : "Results could not be published: ${friendlyDbMessage(e)}",
+        );
       }
     } finally {
       if (mounted) setState(() => _isComputing = false);
@@ -517,13 +515,10 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
   Future<void> _changeResumptionDate() async {
     final date = await _pickResumptionDate(current: _resumesOn);
     if (date == null || !mounted) return;
-    await _saveHoliday(
-      {
-        'holiday_resumes_on': HolidayGate.isoDate(date),
-        'holiday_last_reminder_on': null,
-      },
-      "Resumption date changed to ${HolidayGate.formatDate(date)}.",
-    );
+    await _saveHoliday({
+      'holiday_resumes_on': HolidayGate.isoDate(date),
+      'holiday_last_reminder_on': null,
+    }, "Resumption date changed to ${HolidayGate.formatDate(date)}.");
   }
 
   Future<void> _saveHoliday(
@@ -661,29 +656,13 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
     );
   }
 
-  String _getOrdinalSuffix(int number) {
-    if (number >= 11 && number <= 13) {
-      return 'th';
-    }
-    switch (number % 10) {
-      case 1:
-        return 'st';
-      case 2:
-        return 'nd';
-      case 3:
-        return 'rd';
-      default:
-        return 'th';
-    }
-  }
-
   Future<bool> _showConfirmDialog() async {
     bool? res = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text("Compute & Publish?"),
         content: const Text(
-          "This will lock in the total scores, calculate class positions, and officially publish the results to parent portals and report cards. Continue?",
+          "This works out each student's total, average and class position (ranked by average) from the saved scores and publishes the results to report cards and parents.\n\nAfter publishing, nobody can change this class's scores or affective-domain ratings for this term. Make sure every subject is complete. Continue?",
         ),
         actions: [
           TextButton(
@@ -712,7 +691,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
     Color primaryColor = Theme.of(context).primaryColor;
     Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
 
-    bool isAdmin = _userRole == 'admin' || _userRole == 'principal';
+    bool isAdmin = _userRole == 'admin';
 
     Widget mainContent = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -871,7 +850,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          onPressed: _isComputing
+                          onPressed: (_isComputing || _isPublished)
                               ? null
                               : _computeAndSaveMasterBroadsheet,
                           icon: _isComputing
@@ -885,7 +864,11 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
                                   color: Colors.white,
                                 ),
                           label: Text(
-                            _isComputing ? "COMPUTING..." : "COMPUTE & PUBLISH",
+                            _isComputing
+                                ? "COMPUTING..."
+                                : (_isPublished
+                                      ? "PUBLISHED & LOCKED"
+                                      : "COMPUTE & PUBLISH"),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,

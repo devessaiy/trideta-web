@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -146,58 +146,19 @@ class _AlertsScreenState extends State<AlertsScreen>
   Future<void> _checkFinancialHealth() async {
     if (_schoolId == null || _currentSession.isEmpty) return;
     try {
-      final rawFeeData = await _supabase
-          .from('fee_structures')
-          .select(
-            'amount, applicable_classes, applicable_categories, academic_term',
-          )
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _currentSession);
-
-      List<Map<String, dynamic>> feeData = [];
-      for (var f in rawFeeData) {
-        String t = (f['academic_term'] ?? 'All Terms').toString();
-        if (t == _currentTerm || t == 'All Terms') {
-          feeData.add(f);
-        }
-      }
-
-      final studentsData = await _supabase
-          .from('students')
-          .select('*')
-          .eq('school_id', _schoolId!);
+      // This term's fees and what has been paid on them, worked out by the
+      // database with the same rule as End of Term.
+      final balances = await TermBalances.forSchool(
+        _supabase,
+        schoolId: _schoolId!,
+        session: _currentSession,
+        term: _currentTerm,
+      );
       double totalExpected = 0.0;
-
-      for (var student in studentsData) {
-        String sClass = (student['class_level'] ?? '').toString();
-        String sCategory = (student['category'] ?? '').toString();
-        for (var fee in feeData) {
-          if (_doesItApply(fee['applicable_classes'], sClass) &&
-              _doesItApply(
-                fee['applicable_categories'],
-                sCategory,
-                isCategory: true,
-              )) {
-            totalExpected += (fee['amount'] ?? 0).toDouble();
-          }
-        }
-      }
-
-      final transactions = await _supabase
-          .from('transactions')
-          .select('*')
-          .eq('school_id', _schoolId!);
       double totalCollected = 0.0;
-
-      for (var tx in transactions) {
-        String txSession = (tx['academic_session'] ?? '').toString();
-        String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
-        if ((txSession == _currentSession || txSession.isEmpty) &&
-            (txTerm == _currentTerm ||
-                txTerm == 'All Terms' ||
-                _currentTerm == 'All Terms')) {
-          totalCollected += (tx['amount'] ?? 0).toDouble();
-        }
+      for (final b in balances.values) {
+        totalExpected += b.feesDue;
+        totalCollected += b.feesPaid;
       }
 
       if (mounted) {
@@ -213,55 +174,6 @@ class _AlertsScreenState extends State<AlertsScreen>
     } catch (e) {
       debugPrint("Health Check Error: $e");
     }
-  }
-
-  bool _doesItApply(
-    dynamic columnData,
-    String studentData, {
-    bool isCategory = false,
-  }) {
-    String cleanStudentData = isCategory
-        ? studentData.replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(studentData);
-    if (isCategory && cleanStudentData.isEmpty) cleanStudentData = 'regular';
-    if (cleanStudentData.isEmpty) return false;
-    if (columnData == null) return true;
-
-    if (columnData is String && columnData.startsWith('[')) {
-      try {
-        List<dynamic> parsedList = jsonDecode(columnData);
-        if (parsedList.isEmpty) return true;
-        for (var item in parsedList) {
-          String cleanItem = isCategory
-              ? item.toString().replaceAll(' ', '').toLowerCase()
-              : _standardizeClass(item.toString());
-          if (cleanItem == 'all' || cleanItem == cleanStudentData) return true;
-        }
-        return false;
-      } catch (e) {
-        // Fallback
-      }
-    }
-
-    String colStr = isCategory
-        ? columnData.toString().replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(columnData.toString());
-    return colStr.isEmpty ||
-        colStr == 'all' ||
-        colStr == '[]' ||
-        colStr.contains(cleanStudentData);
-  }
-
-  String _standardizeClass(String val) {
-    return val
-        .replaceAll(' ', '')
-        .toLowerCase()
-        .replaceAll('one', '1')
-        .replaceAll('two', '2')
-        .replaceAll('three', '3')
-        .replaceAll('four', '4')
-        .replaceAll('five', '5')
-        .replaceAll('six', '6');
   }
 
   String _getAlertKey(Map<String, dynamic> a) =>
@@ -364,7 +276,7 @@ class _AlertsScreenState extends State<AlertsScreen>
           ],
         ),
         content: Text(
-          "The system will automatically calculate the wallet balance of every student. Only parents with an outstanding balance for $_currentTerm, $_currentSession will receive this alert.",
+          "The system will automatically calculate the wallet balance of every student. Only parents with an outstanding balance for $_currentTerm, $_currentSession will receive this alert, in the app and as a phone notification.",
           style: TextStyle(
             color: isDark ? Colors.white70 : Colors.black87,
             height: 1.5,
@@ -374,10 +286,9 @@ class _AlertsScreenState extends State<AlertsScreen>
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              _executeDebtorAlert(sendSms: false);
             },
             child: const Text(
-              "Dashboard Only",
+              "Cancel",
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
@@ -393,11 +304,11 @@ class _AlertsScreenState extends State<AlertsScreen>
             ),
             onPressed: () {
               Navigator.pop(ctx);
-              _executeDebtorAlert(sendSms: true);
+              _executeDebtorAlert();
             },
-            icon: const Icon(Icons.sms_rounded, size: 18),
+            icon: const Icon(Icons.notifications_active_rounded, size: 18),
             label: const Text(
-              "Dashboard + SMS",
+              "Send Reminder",
               style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
             ),
           ),
@@ -406,79 +317,26 @@ class _AlertsScreenState extends State<AlertsScreen>
     );
   }
 
-  Future<void> _executeDebtorAlert({required bool sendSms}) async {
+  Future<void> _executeDebtorAlert() async {
     final subGuard = SubscriptionGuard();
     bool canProceed = await subGuard.canPerformAction(context);
     if (!canProceed) return;
 
     setState(() => _isSendingDebtorAlert = true);
     try {
-      final rawFeeData = await _supabase
-          .from('fee_structures')
-          .select(
-            'amount, applicable_classes, applicable_categories, academic_term',
-          )
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _currentSession);
-
-      List<Map<String, dynamic>> feeData = [];
-      for (var f in rawFeeData) {
-        String t = (f['academic_term'] ?? 'All Terms').toString();
-        if (t == _currentTerm || t == 'All Terms') {
-          feeData.add(f);
-        }
-      }
-
-      final studentsData = await _supabase
-          .from('students')
-          .select('id, class_level, category, wallet_balance')
-          .eq('school_id', _schoolId!);
-
-      final transactions = await _supabase
-          .from('transactions')
-          .select('student_id, amount, academic_session, academic_term')
-          .eq('school_id', _schoolId!);
-
-      List<String> debtorIds = [];
-
-      for (var student in studentsData) {
-        String sId = student['id'].toString();
-        String sClass = (student['class_level'] ?? '').toString();
-        String sCategory = (student['category'] ?? '').toString();
-
-        double walletBalance = (student['wallet_balance'] ?? 0).toDouble();
-
-        double expected = 0.0;
-        for (var fee in feeData) {
-          if (_doesItApply(fee['applicable_classes'], sClass) &&
-              _doesItApply(
-                fee['applicable_categories'],
-                sCategory,
-                isCategory: true,
-              )) {
-            expected += (fee['amount'] ?? 0).toDouble();
-          }
-        }
-
-        double paid = 0.0;
-        for (var tx in transactions) {
-          if (tx['student_id'].toString() == sId) {
-            String txSession = (tx['academic_session'] ?? '').toString();
-            String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
-            if ((txSession == _currentSession || txSession.isEmpty) &&
-                (txTerm == _currentTerm ||
-                    txTerm == 'All Terms' ||
-                    _currentTerm == 'All Terms')) {
-              paid += (tx['amount'] ?? 0).toDouble();
-            }
-          }
-        }
-
-        double balance = expected - paid - walletBalance;
-        if (balance > 0) {
-          debtorIds.add(sId);
-        }
-      }
+      // Who owes, worked out by the database (past arrears + this term,
+      // after any credit). The database also sends the push only to these
+      // students' parents.
+      final balances = await TermBalances.forSchool(
+        _supabase,
+        schoolId: _schoolId!,
+        session: _currentSession,
+        term: _currentTerm,
+      );
+      final List<String> debtorIds = balances.values
+          .where((b) => b.totalOwed > 0)
+          .map((b) => b.studentId)
+          .toList();
 
       if (debtorIds.isEmpty) {
         if (mounted) {
@@ -508,12 +366,10 @@ class _AlertsScreenState extends State<AlertsScreen>
         );
       }
 
-      if (sendSms) await Future.delayed(const Duration(seconds: 2));
-
       if (mounted) {
         showSuccessDialog(
           "Alerts Dispatched",
-          "Fee Reminders have been successfully published. \n\n(Note: The Parent App handles the hiding of this alert based on individual student financial statuses).",
+          "The fee reminder was sent only to the parents of the ${debtorIds.length} ${debtorIds.length == 1 ? 'student' : 'students'} who owe. Parents who have paid in full don't receive it.",
         );
         _handleRefresh();
       }
@@ -980,7 +836,10 @@ class _AlertsScreenState extends State<AlertsScreen>
       decoration: BoxDecoration(
         color: PUi.surface(isDark),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: textColor.withValues(alpha: 0.35), width: 1.5),
+        border: Border.all(
+          color: textColor.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
         boxShadow: PUi.softShadow(isDark),
       ),
       child: Column(
@@ -1169,12 +1028,7 @@ class _AlertsScreenState extends State<AlertsScreen>
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        PIconBadge(
-          icon: i,
-          color: PUi.muted(d),
-          size: 88,
-          iconSize: 40,
-        ),
+        PIconBadge(icon: i, color: PUi.muted(d), size: 88, iconSize: 40),
         const SizedBox(height: 20),
         Text(
           t,

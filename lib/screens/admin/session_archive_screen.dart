@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:file_saver/file_saver.dart';
 
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 
 class SessionArchiveScreen extends StatefulWidget {
@@ -94,77 +95,21 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
     }
   }
 
-  String _standardizeClass(String val) {
-    String v = val.replaceAll(' ', '').toLowerCase();
-    v = v
-        .replaceAll('one', '1')
-        .replaceAll('two', '2')
-        .replaceAll('three', '3');
-    v = v
-        .replaceAll('four', '4')
-        .replaceAll('five', '5')
-        .replaceAll('six', '6');
-    v = v
-        .replaceAll('seven', '7')
-        .replaceAll('eight', '8')
-        .replaceAll('nine', '9');
-    return v;
+  /// One CSV cell: quoted, inner quotes doubled, and a leading = + - @ made
+  /// harmless so a spreadsheet never runs a name as a formula.
+  String _csv(Object? v) {
+    String s = (v ?? '').toString();
+    if (s.isNotEmpty && '=+-@'.contains(s[0])) s = "'$s";
+    return '"${s.replaceAll('"', '""')}"';
   }
 
-  bool _doesItApply(
-    dynamic columnData,
-    String studentData, {
-    bool isCategory = false,
-  }) {
-    String cleanStudentData = isCategory
-        ? studentData.replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(studentData);
-    if (isCategory &&
-        (cleanStudentData.isEmpty || cleanStudentData == 'notfound')) {
-      cleanStudentData = 'regular';
-    }
-    if (cleanStudentData.isEmpty || cleanStudentData == 'notfound') {
-      return false;
-    }
-    if (columnData == null) return true;
-
-    String colStr = isCategory
-        ? columnData.toString().replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(columnData.toString());
-    if (colStr.isEmpty ||
-        colStr == 'all' ||
-        colStr == '[]' ||
-        colStr == '["all"]') {
-      return true;
-    }
-
-    if (columnData is List) {
-      if (columnData.isEmpty) return true;
-      for (var item in columnData) {
-        String cleanItem = isCategory
-            ? item.toString().replaceAll(' ', '').toLowerCase()
-            : _standardizeClass(item.toString());
-        if (cleanItem == 'all' || cleanItem == cleanStudentData) return true;
-      }
-      return false;
-    }
-
-    try {
-      List<dynamic> targetList = jsonDecode(columnData.toString());
-      for (var item in targetList) {
-        String cleanItem = isCategory
-            ? item.toString().replaceAll(' ', '').toLowerCase()
-            : _standardizeClass(item.toString());
-        if (cleanItem == 'all' || cleanItem == cleanStudentData) return true;
-      }
-      return false;
-    } catch (e) {
-      return colStr.contains(cleanStudentData);
-    }
-  }
+  String _money(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
   // ===========================================================================
-  // 🚨 SMART FINANCIAL CSV GENERATOR (CALCULATION LOGIC STRICTLY UNTOUCHED)
+  // FINANCIAL CSV: the figures come from the database's balance rule
+  // (student_term_balances), the same one End of Term, the debtors list and
+  // the student profile use, so this report agrees with them.
   // ===========================================================================
   Future<void> _generateClassArchive() async {
     if (_selectedArchiveClassId == null) return;
@@ -176,13 +121,13 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
       );
       final selectedClassName = selectedClass['name'];
 
-      // 1. Fetch Students
+      // 1. Students now in this class (not withdrawn or deleted).
       final studentsData = await _supabase
           .from('students')
-          .select(
-            'id, first_name, middle_name, last_name, category, wallet_balance',
-          )
-          .eq('class_id', _selectedArchiveClassId!);
+          .select('id, first_name, middle_name, last_name')
+          .eq('class_id', _selectedArchiveClassId!)
+          .isFilter('deleted_at', null)
+          .isFilter('exited_at', null);
 
       if (studentsData.isEmpty) {
         showAuthErrorDialog("No students found in $selectedClassName.");
@@ -191,119 +136,74 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
       }
       final studentIds = studentsData.map((s) => s['id']).toList();
 
-      // 2. Fetch Fee Structures
-      final allFeesRes = await _supabase
-          .from('fee_structures')
-          .select()
-          .eq('school_id', _schoolId!);
-      final allFees = List<Map<String, dynamic>>.from(allFeesRes);
+      final school = await _supabase
+          .from('schools')
+          .select('current_session, current_term')
+          .eq('id', _schoolId!)
+          .single();
+      final bool isCurrentTerm =
+          school['current_session'] == _selectedArchiveSession &&
+          school['current_term'] == _selectedArchiveTerm;
 
-      final classFees = allFees.where((fee) {
-        if (fee['academic_session'] != _selectedArchiveSession) return false;
-        if (fee['academic_term'] != _selectedArchiveTerm &&
-            fee['academic_term'] != 'All Terms') {
-          return false;
-        }
+      // 2. Each student's fees and payments for the chosen term.
+      final balances = await TermBalances.forSchool(
+        _supabase,
+        schoolId: _schoolId!,
+        session: _selectedArchiveSession,
+        term: _selectedArchiveTerm,
+      );
 
-        bool classMatch = false;
-        final List<dynamic>? classIdsList = fee['applicable_class_ids'];
-        if (classIdsList != null && classIdsList.isNotEmpty) {
-          classMatch = classIdsList.contains(_selectedArchiveClassId);
-        } else {
-          classMatch = _doesItApply(
-            fee['applicable_classes'],
-            selectedClassName,
-          );
-        }
-        return classMatch;
-      }).toList();
+      // 3. The term's payments for these students, page by page.
+      final List<Map<String, dynamic>> txData = [];
+      const int pageSize = 1000;
+      for (int from = 0; ; from += pageSize) {
+        final page = await _supabase
+            .from('transactions')
+            .select(
+              'student_id, student_name, created_at, receipt_no, category, payment_method, amount, fee_id',
+            )
+            .eq('academic_session', _selectedArchiveSession)
+            .eq('academic_term', _selectedArchiveTerm)
+            .inFilter('student_id', studentIds)
+            .order('created_at', ascending: false)
+            .range(from, from + pageSize - 1);
+        txData.addAll(List<Map<String, dynamic>>.from(page));
+        if (page.length < pageSize) break;
+      }
 
-      // 3. Fetch Transactions
-      final txData = await _supabase
-          .from('transactions')
-          .select(
-            'student_id, student_name, created_at, receipt_no, category, payment_method, amount, fee_id',
-          )
-          .eq('academic_session', _selectedArchiveSession)
-          .eq('academic_term', _selectedArchiveTerm)
-          .inFilter('student_id', studentIds)
-          .order('created_at', ascending: false);
-
-      // --- CALCULATE TRUE FINANCIAL STATUS ---
       double totalClassExpected = 0.0;
       double totalClassPaid = 0.0;
-      double totalClassOutstanding = 0.0;
+      double totalClassUnpaid = 0.0;
+      double totalClassOwedNow = 0.0;
 
       List<Map<String, dynamic>> studentFinancials = [];
 
       for (var student in studentsData) {
-        String sId = student['id'].toString();
-        String sCategory = (student['category'] ?? '').toString();
-        double walletBalance = (student['wallet_balance'] ?? 0).toDouble();
+        final b = balances[student['id'].toString()];
+        final double expected = b?.feesDue ?? 0.0;
+        final double paid = b?.feesPaid ?? 0.0;
+        final double unpaid = b?.termUnpaid ?? 0.0;
+        final double wallet = b?.walletBalance ?? 0.0;
+        final double owedNow = b?.totalOwed ?? 0.0;
 
-        double availableCredit = walletBalance > 0 ? walletBalance : 0.0;
-        double pastArrears = walletBalance < 0 ? walletBalance.abs() : 0.0;
+        totalClassExpected += expected;
+        totalClassPaid += paid;
+        totalClassUnpaid += unpaid;
+        totalClassOwedNow += owedNow;
 
-        double studentExpected = pastArrears;
-        double studentPaid = 0.0;
-        double studentOutstanding = pastArrears;
-
-        for (var fee in classFees) {
-          if (_doesItApply(
-            fee['applicable_categories'],
-            sCategory,
-            isCategory: true,
-          )) {
-            String feeId = fee['id'].toString();
-            String feeName = fee['fee_name'].toString();
-            double expectedAmt = (fee['amount'] ?? 0).toDouble();
-
-            studentExpected += expectedAmt;
-
-            double paidAmt = 0.0;
-            for (var tx in txData) {
-              if (tx['student_id'] == sId) {
-                if (tx['fee_id'] == feeId || tx['category'] == feeName) {
-                  paidAmt += (tx['amount'] ?? 0).toDouble();
-                }
-              }
-            }
-
-            studentPaid += paidAmt;
-
-            double remaining = expectedAmt - paidAmt;
-            if (remaining > 0) {
-              if (availableCredit >= remaining) {
-                availableCredit -= remaining;
-                remaining = 0;
-              } else if (availableCredit > 0) {
-                remaining -= availableCredit;
-                availableCredit = 0;
-              }
-              studentOutstanding += remaining;
-            }
-          }
-        }
-
-        totalClassExpected += studentExpected;
-        totalClassPaid += studentPaid;
-        totalClassOutstanding += studentOutstanding;
-
-        String fName = student['first_name']?.toString() ?? '';
-        String mName = student['middle_name']?.toString() ?? '';
-        String lName = student['last_name']?.toString() ?? '';
         String cleanName = [
-          fName,
-          mName,
-          lName,
+          student['first_name']?.toString() ?? '',
+          student['middle_name']?.toString() ?? '',
+          student['last_name']?.toString() ?? '',
         ].where((s) => s.trim().isNotEmpty).join(' ');
 
         studentFinancials.add({
-          'name': '"$cleanName"',
-          'wallet': walletBalance,
-          'expected': studentExpected,
-          'paid': studentPaid,
-          'outstanding': studentOutstanding,
+          'name': cleanName,
+          'expected': expected,
+          'paid': paid,
+          'unpaid': unpaid,
+          'wallet': wallet,
+          'owedNow': owedNow,
         });
       }
 
@@ -311,22 +211,32 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
       StringBuffer csvContent = StringBuffer();
 
       csvContent.writeln("=== CLASS FINANCIAL SUMMARY ===");
-      csvContent.writeln("Class:, $selectedClassName");
-      csvContent.writeln("Session:, $_selectedArchiveSession");
-      csvContent.writeln("Term:, $_selectedArchiveTerm");
+      csvContent.writeln("Class:,${_csv(selectedClassName)}");
+      csvContent.writeln("Session:,$_selectedArchiveSession");
+      csvContent.writeln("Term:,$_selectedArchiveTerm");
+      csvContent.writeln("Students:,Students now in this class");
       csvContent.writeln("");
-      csvContent.writeln("Total Expected Revenue:, NGN $totalClassExpected");
-      csvContent.writeln("Total Collected:, NGN $totalClassPaid");
-      csvContent.writeln("Total Outstanding Debt:, NGN $totalClassOutstanding");
+      csvContent.writeln(
+        "Term Fees Expected:,NGN ${_money(totalClassExpected)}",
+      );
+      csvContent.writeln("Term Fees Collected:,NGN ${_money(totalClassPaid)}");
+      csvContent.writeln(
+        "Term Fees Unpaid:,NGN ${_money(totalClassUnpaid)}",
+      );
+      if (isCurrentTerm) {
+        csvContent.writeln(
+          "Total Owed Now (incl. past arrears; after credit):,NGN ${_money(totalClassOwedNow)}",
+        );
+      }
 
       csvContent.writeln("\n\n=== STUDENT FINANCIAL STATUS ROSTER ===");
       csvContent.writeln(
-        "Student Name,Wallet Balance (Past),Term Fees Expected,Term Fees Paid,CURRENT OUTSTANDING DEBT",
+        "Student Name,Term Fees Expected,Term Fees Paid,Term Fees Unpaid,Wallet Today (+credit / -debt)${isCurrentTerm ? ',TOTAL OWED NOW' : ''}",
       );
 
       for (var s in studentFinancials) {
         csvContent.writeln(
-          "${s['name']},${s['wallet']},${s['expected']},${s['paid']},${s['outstanding']}",
+          "${_csv(s['name'])},${_money(s['expected'])},${_money(s['paid'])},${_money(s['unpaid'])},${_money(s['wallet'])}${isCurrentTerm ? ',${_money(s['owedNow'])}' : ''}",
         );
       }
 
@@ -338,14 +248,8 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
       for (var tx in txData) {
         DateTime date = DateTime.parse(tx['created_at']).toLocal();
         String formattedDate = DateFormat('yyyy-MM-dd HH:mm').format(date);
-        String sName = '"${tx['student_name']}"';
-        String category = '"${tx['category']}"';
-        String method = '"${tx['payment_method']}"';
-        String amount = tx['amount'].toString();
-        String receipt = tx['receipt_no'].toString();
-
         csvContent.writeln(
-          "$formattedDate,$receipt,$sName,$category,$method,$amount",
+          "$formattedDate,${_csv(tx['receipt_no'])},${_csv(tx['student_name'])},${_csv(tx['category'])},${_csv(tx['payment_method'])},${tx['amount']}",
         );
       }
 

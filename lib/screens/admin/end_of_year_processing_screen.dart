@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:trideta_v2/services/holiday_gate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -212,17 +212,14 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
             'id, first_name, last_name, category, class_id, wallet_balance',
           )
           .eq('school_id', _schoolId!);
-      final txData = await _supabase
-          .from('transactions')
-          .select('student_id, fee_id, category, amount, academic_term')
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _currentSession);
-      final allFeesRes = await _supabase
-          .from('fee_structures')
-          .select()
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _currentSession);
-      final allFees = List<Map<String, dynamic>>.from(allFeesRes);
+      // 3rd Term fees still unpaid per student, from the database (End of
+      // Year itself uses the same figures; the app no longer sends amounts).
+      final thirdTerm = await TermBalances.forSchool(
+        _supabase,
+        schoolId: _schoolId!,
+        session: _currentSession,
+        term: '3rd Term',
+      );
 
       List<Map<String, dynamic>> summaries = [];
 
@@ -260,47 +257,15 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
             .where((s) => s['class_id'] == currentClassId)
             .toList();
 
-        // 🚨 PREVENTING DOUBLE-COUNTING: Since Term 1 and 2 lock debts natively, End Of Year ONLY evaluates 3rd Term fees!
-        var classFees = allFees.where((f) {
-          String fTerm = (f['academic_term'] ?? 'All Terms').toString();
-          return (_doesItApply(f['applicable_class_ids'], currentClassId) ||
-                  _doesItApply(f['applicable_classes'], currentClassName)) &&
-              fTerm == '3rd Term';
-        }).toList();
-
         int classPromoted = 0;
         int classRetained = 0;
         int classGraduating = 0;
 
         for (var student in classStudents) {
-          // --- DEBT CHECK WITH WALLET INCLUDED ---
-          double totalUnpaid = 0.0;
-          String sCategory = (student['category'] ?? '').toString();
-
-          for (var fee in classFees) {
-            if (_doesItApply(
-              fee['applicable_categories'],
-              sCategory,
-              isCategory: true,
-            )) {
-              String feeName = (fee['fee_name'] ?? '').toString();
-              double expected = (fee['amount'] ?? 0).toDouble();
-              double paid = 0.0;
-              for (var tx in txData) {
-                String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
-                if (txTerm == '3rd Term' || txTerm == 'All Terms') {
-                  if (tx['student_id'] == student['id'] &&
-                      (tx['fee_id'] == fee['id'] ||
-                          tx['category'].toString().toLowerCase().trim() ==
-                              feeName.toLowerCase().trim())) {
-                    paid += (tx['amount'] ?? 0).toDouble();
-                  }
-                }
-              }
-              double remaining = expected - paid;
-              if (remaining > 0) totalUnpaid += remaining;
-            }
-          }
+          // --- 3RD TERM FEES STILL UNPAID (worked out by the database, the
+          // same amount End of Year will move to past arrears) ---
+          double totalUnpaid =
+              thirdTerm[student['id'].toString()]?.termUnpaid ?? 0.0;
 
           if (totalUnpaid > 0) {
             // 🚨 FLAWLESS MATH: We pass 'unpaid_amount' directly to the RPC.
@@ -537,70 +502,6 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
         );
       }
     }
-  }
-
-  // Matching Utils
-  String _standardizeClass(String val) {
-    String v = val.replaceAll(' ', '').toLowerCase();
-    v = v
-        .replaceAll('one', '1')
-        .replaceAll('two', '2')
-        .replaceAll('three', '3');
-    v = v
-        .replaceAll('four', '4')
-        .replaceAll('five', '5')
-        .replaceAll('six', '6');
-    v = v
-        .replaceAll('seven', '7')
-        .replaceAll('eight', '8')
-        .replaceAll('nine', '9');
-    return v;
-  }
-
-  bool _doesItApply(
-    dynamic columnData,
-    String studentData, {
-    bool isCategory = false,
-  }) {
-    String cleanStudentData = isCategory
-        ? studentData.replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(studentData);
-    if (isCategory &&
-        (cleanStudentData.isEmpty || cleanStudentData == 'notfound')) {
-      cleanStudentData = 'regular';
-    }
-    if (cleanStudentData.isEmpty || cleanStudentData == 'notfound') {
-      return false;
-    }
-    if (columnData == null) return true;
-
-    if (columnData is String && columnData.startsWith('[')) {
-      try {
-        List<dynamic> parsedList = jsonDecode(columnData);
-        if (parsedList.isEmpty) return true;
-        for (var item in parsedList) {
-          String cleanItem = isCategory
-              ? item.toString().replaceAll(' ', '').toLowerCase()
-              : _standardizeClass(item.toString());
-          if (cleanItem == 'all' || cleanItem == cleanStudentData) return true;
-        }
-        return false;
-      } catch (e) {
-        // Fallback
-      }
-    }
-
-    String colStr = isCategory
-        ? columnData.toString().replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(columnData.toString());
-    if (colStr.isEmpty ||
-        colStr == 'all' ||
-        colStr == '[]' ||
-        colStr == '["all"]') {
-      return true;
-    }
-
-    return colStr.contains(cleanStudentData);
   }
 
   // ===========================================================================

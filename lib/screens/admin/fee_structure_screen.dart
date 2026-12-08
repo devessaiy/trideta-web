@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/db_messages.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
@@ -232,7 +233,7 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               subtitle: const Text(
-                "Delete the fee and erase all linked payment records. No money is refunded.",
+                "Remove the fee. Its payments are kept in the school records but no longer counted. No money is refunded.",
                 style: TextStyle(fontSize: 12),
               ),
               onTap: () => Navigator.pop(ctx, 1),
@@ -257,7 +258,7 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
 
     try {
       // One all-or-nothing database step: credits the wallets (refund only)
-      // and removes the payments and the fee together. If the connection
+      // and removes the fee (its payments are kept, marked voided). If the connection
       // drops and this is retried, the second call finds the fee already
       // gone and changes nothing, so nobody is credited twice.
       final result = await retryIdempotent(
@@ -276,14 +277,16 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
               ? "This fee was already removed. Nothing was changed and nobody was credited twice."
               : action == 2
               ? "'$feeName' has been deleted and payments were safely credited to the students' wallets."
-              : "'$feeName' has been force-deleted without refunds.",
+              : "'$feeName' has been removed without refunds. Its payment records are kept for the school's records.",
         );
         _fetchFees(); // Refresh after delete
       }
     } catch (e) {
       if (mounted) {
         showAuthErrorDialog(
-          "An error occurred while deleting the fee. Please try again.",
+          e is PostgrestException
+              ? friendlyDbMessage(e)
+              : "An error occurred while deleting the fee. Please try again.",
         );
       }
     } finally {

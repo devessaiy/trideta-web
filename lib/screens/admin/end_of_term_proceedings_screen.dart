@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:trideta_v2/services/holiday_gate.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
@@ -49,8 +48,8 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
       final school = await _supabase
           .from('schools')
           .select(
-              'current_session, current_term, is_on_holiday, holiday_resumes_on, holiday_gate_enabled',
-            )
+            'current_session, current_term, is_on_holiday, holiday_resumes_on, holiday_gate_enabled',
+          )
           .eq('id', _schoolId!)
           .single();
 
@@ -74,69 +73,6 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
         showAuthErrorDialog("Failed to load school calendar data.");
       }
     }
-  }
-
-  // 🚨 FINANCIAL UTILS
-  String _standardizeClass(String val) {
-    String v = val.replaceAll(' ', '').toLowerCase();
-    v = v
-        .replaceAll('one', '1')
-        .replaceAll('two', '2')
-        .replaceAll('three', '3');
-    v = v
-        .replaceAll('four', '4')
-        .replaceAll('five', '5')
-        .replaceAll('six', '6');
-    v = v
-        .replaceAll('seven', '7')
-        .replaceAll('eight', '8')
-        .replaceAll('nine', '9');
-    return v;
-  }
-
-  bool _doesItApply(
-    dynamic columnData,
-    String studentData, {
-    bool isCategory = false,
-  }) {
-    String cleanStudentData = isCategory
-        ? studentData.replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(studentData);
-    if (isCategory &&
-        (cleanStudentData.isEmpty || cleanStudentData == 'notfound')) {
-      cleanStudentData = 'regular';
-    }
-    if (cleanStudentData.isEmpty || cleanStudentData == 'notfound') {
-      return false;
-    }
-    if (columnData == null) return true;
-
-    if (columnData is String && columnData.startsWith('[')) {
-      try {
-        List<dynamic> parsedList = jsonDecode(columnData);
-        if (parsedList.isEmpty) return true;
-        for (var item in parsedList) {
-          String cleanItem = isCategory
-              ? item.toString().replaceAll(' ', '').toLowerCase()
-              : _standardizeClass(item.toString());
-          if (cleanItem == 'all' || cleanItem == cleanStudentData) return true;
-        }
-        return false;
-      } catch (e) {
-        // Fallback
-      }
-    }
-
-    String colStr = isCategory
-        ? columnData.toString().replaceAll(' ', '').toLowerCase()
-        : _standardizeClass(columnData.toString());
-    if (colStr.isEmpty ||
-        colStr == 'all' ||
-        colStr == '[]' ||
-        colStr == '["all"]') {
-      return true;
-    }
-    return colStr.contains(cleanStudentData);
   }
 
   // 🚨 ADVANCEMENT ENGINE
@@ -213,89 +149,10 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
       // 🚨 FINANCIAL ROLLOVER ENGINE
       // Converts any unpaid fees for the closing term into perpetual wallet debt.
       // =======================================================================
-      // Fresh figures from the server (never a saved copy: this is money).
-      final studentsData = await retryRead(
-        () async => await _supabase
-            .from('students')
-            .select('id, class_level, class_id, category, wallet_balance')
-            .eq('school_id', _schoolId!),
-        timeout: const Duration(seconds: 30),
-      );
-      final feesData = await retryRead(
-        () async => await _supabase
-            .from('fee_structures')
-            .select()
-            .eq('school_id', _schoolId!)
-            .eq('academic_session', _currentSession),
-        timeout: const Duration(seconds: 30),
-      );
-      final txData = await retryRead(
-        () async => await _supabase
-            .from('transactions')
-            .select('student_id, fee_id, category, amount, academic_term')
-            .eq('school_id', _schoolId!)
-            .eq('academic_session', _currentSession),
-        timeout: const Duration(seconds: 30),
-      );
-
-      var currentTermFees = feesData.where((f) {
-        String fTerm = (f['academic_term'] ?? 'All Terms').toString();
-        // Prevent double locking "All Terms" fees. Only lock them at the end of 1st Term.
-        if (fTerm == 'All Terms') return _currentTerm == '1st Term';
-        return fTerm == _currentTerm;
-      }).toList();
-
-      // What each student owes for the closing term.
+      // The database works out what each student still owes on this term's
+      // fees (the same rule as the student profile and the debtors list) and
+      // moves it to their wallet. The app no longer sends amounts.
       final List<Map<String, dynamic>> debits = [];
-
-      for (var student in studentsData) {
-        double totalUnpaid = 0.0;
-
-        for (var fee in currentTermFees) {
-          bool classMatch = false;
-          final List<dynamic>? classIdsList = fee['applicable_class_ids'];
-          if (classIdsList != null &&
-              classIdsList.isNotEmpty &&
-              student['class_id'] != null) {
-            classMatch = classIdsList.contains(student['class_id'].toString());
-          } else {
-            classMatch = _doesItApply(
-              fee['applicable_classes'],
-              student['class_level'].toString(),
-            );
-          }
-
-          if (classMatch &&
-              _doesItApply(
-                fee['applicable_categories'],
-                student['category'].toString(),
-                isCategory: true,
-              )) {
-            double expected = (fee['amount'] ?? 0).toDouble();
-            double paid = 0.0;
-            for (var tx in txData) {
-              String txTerm = (tx['academic_term'] ?? 'All Terms').toString();
-              if (txTerm == _currentTerm || txTerm == 'All Terms') {
-                if (tx['student_id'].toString() == student['id'].toString() &&
-                    (tx['fee_id'].toString() == fee['id'].toString() ||
-                        tx['category'].toString().toLowerCase().trim() ==
-                            fee['fee_name'].toString().toLowerCase().trim())) {
-                  paid += (tx['amount'] ?? 0).toDouble();
-                }
-              }
-            }
-            double rem = expected - paid;
-            if (rem > 0) totalUnpaid += rem;
-          }
-        }
-
-        if (totalUnpaid > 0) {
-          debits.add({
-            'student_id': student['id'],
-            'amount': (totalUnpaid * 100).round() / 100,
-          });
-        }
-      }
 
       // =======================================================================
       // 🚨 ONE ALL-OR-NOTHING STEP
@@ -318,6 +175,15 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
       );
       final bool alreadyAdvanced =
           result is Map && result['status'] == 'already_advanced';
+      final int carriedStudents = result is Map
+          ? ((result['students_updated'] ?? 0) as num).toInt()
+          : 0;
+      final double carriedTotal = result is Map
+          ? ((result['total_carried'] ?? 0) as num).toDouble()
+          : 0.0;
+      final String carriedText = carriedStudents == 0
+          ? "No student had unpaid fees for this term."
+          : "Unpaid fees of ₦${carriedTotal.toStringAsFixed(2)} for $carriedStudents ${carriedStudents == 1 ? 'student were' : 'students were'} moved to past arrears.";
 
       if (mounted) {
         setState(() => _isAdvancing = false);
@@ -325,7 +191,7 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
           "Term Advanced Successfully",
           alreadyAdvanced
               ? "The school had already moved to the next term, so nothing was changed and nobody was charged twice."
-              : "The school is now operating in the $_nextTerm of $_currentSession. Attendance, Grades, and Broadsheets have been reset for the new term. Financial wallets have successfully carried over.",
+              : "The school is now operating in the $_nextTerm of $_currentSession. Attendance, Grades, and Broadsheets have been reset for the new term. $carriedText",
           onOkay: () => Navigator.pop(context),
         );
       }

@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/db_messages.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +33,10 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
 
   final Map<String, String> _classNameToIdMap = {};
 
+  /// True when this class's results for the term are published (locked):
+  /// ratings can no longer change; the principal's remark still can.
+  bool _isLocked = false;
+
   List<Map<String, dynamic>> _students = [];
   final Map<String, Map<String, dynamic>> _affectiveData = {};
 
@@ -59,10 +64,10 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
       final profile = await readThrough(
         '350688ab|profiles|${user.id}',
         () async => await _supabase
-          .from('profiles')
-          .select('school_id, role')
-          .eq('id', user.id)
-          .single(),
+            .from('profiles')
+            .select('school_id, role')
+            .eq('id', user.id)
+            .single(),
         fresh: const Duration(minutes: 10),
       );
       _schoolId = profile['school_id'];
@@ -71,10 +76,10 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
       final school = await readThrough(
         'b6eeb681|schools|${_schoolId!}',
         () async => await _supabase
-          .from('schools')
-          .select('current_session, current_term')
-          .eq('id', _schoolId!)
-          .single(),
+            .from('schools')
+            .select('current_session, current_term')
+            .eq('id', _schoolId!)
+            .single(),
       );
 
       int currentYr = DateTime.now().year;
@@ -91,14 +96,14 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
 
       if (_userRole == 'admin' || _userRole == 'principal') {
         final classesData = await readThrough(
-        'a623c3c2|classes|${_schoolId!}',
-        () async => await _supabase
-            .from('classes')
-            .select('id, name') 
-            .eq('school_id', _schoolId!)
-            .order('list_order', ascending: true),
-        fresh: const Duration(minutes: 2),
-      );
+          'a623c3c2|classes|${_schoolId!}',
+          () async => await _supabase
+              .from('classes')
+              .select('id, name')
+              .eq('school_id', _schoolId!)
+              .order('list_order', ascending: true),
+          fresh: const Duration(minutes: 2),
+        );
         for (var c in classesData) {
           String cName = c['name'].toString();
           _classNameToIdMap[cName] = c['id'].toString();
@@ -106,23 +111,23 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
         }
       } else {
         final classesData = await readThrough(
-        'a623c3c2|classes|${_schoolId!}',
-        () async => await _supabase
-            .from('classes')
-            .select('id, name') 
-            .eq('school_id', _schoolId!)
-            .order('list_order', ascending: true),
-        fresh: const Duration(minutes: 2),
-      );
+          'a623c3c2|classes|${_schoolId!}',
+          () async => await _supabase
+              .from('classes')
+              .select('id, name')
+              .eq('school_id', _schoolId!)
+              .order('list_order', ascending: true),
+          fresh: const Duration(minutes: 2),
+        );
 
         final assignments = await readThrough(
-        '5804df06|staff_assignments|${user.id}',
-        () async => await _supabase
-            .from('staff_assignments')
-            .select('class_id, class_assigned')
-            .eq('staff_id', user.id),
-        fresh: const Duration(minutes: 2),
-      );
+          '5804df06|staff_assignments|${user.id}',
+          () async => await _supabase
+              .from('staff_assignments')
+              .select('class_id, class_assigned')
+              .eq('staff_id', user.id),
+          fresh: const Duration(minutes: 2),
+        );
 
         final Set<String> assignedKeys = {};
         for (var a in assignments) {
@@ -165,35 +170,49 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     setState(() => _isLoading = true);
 
     try {
+      final pub = await _supabase
+          .from('result_publications')
+          .select('class_id')
+          .eq('school_id', _schoolId!)
+          .eq('class_id', _classNameToIdMap[_selectedClass]!)
+          .eq('academic_session', _selectedSession!)
+          .eq('term', _selectedTerm!)
+          .limit(1);
+      _isLocked = pub.isNotEmpty;
+    } catch (_) {
+      // Offline: the database refuses changes to published ratings anyway.
+    }
+
+    try {
       final studentsData = await readThrough(
         '0482a9f4|students|${_schoolId!}|${_classNameToIdMap[_selectedClass]!}',
         () async => await _supabase
-          .from('students')
-          .select('id, first_name, last_name')
-          .eq('school_id', _schoolId!)
-          .eq('class_id', _classNameToIdMap[_selectedClass]!)
-          .order('first_name', ascending: true),
+            .from('students')
+            .select('id, first_name, last_name')
+            .eq('school_id', _schoolId!)
+            .eq('class_id', _classNameToIdMap[_selectedClass]!)
+            .order('first_name', ascending: true),
       );
 
       final traitsData = await readThrough(
         '2922a5a8|affective_traits|${_schoolId!}|${_selectedSession!}|${_selectedTerm!}|${_classNameToIdMap[_selectedClass]!}',
         () async => await _supabase
-          .from('affective_traits')
-          .select()
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _selectedSession!)
-          .eq('term', _selectedTerm!)
-          .eq('class_id', _classNameToIdMap[_selectedClass]!),
+            .from('affective_traits')
+            .select()
+            .eq('school_id', _schoolId!)
+            .eq('academic_session', _selectedSession!)
+            .eq('term', _selectedTerm!)
+            .eq('class_id', _classNameToIdMap[_selectedClass]!),
       );
       final resultsData = await readThrough(
         '622e2f8a|term_results|${_schoolId!}|${_selectedSession!}|${_selectedTerm!}|${_classNameToIdMap[_selectedClass]!}',
         () async => await _supabase
-          .from('term_results')
-          .select('student_id, principal_remark')
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _selectedSession!)
-          .eq('term', _selectedTerm!)
-          .eq('class_id', _classNameToIdMap[_selectedClass]!),
+            .from('term_results')
+            .select('student_id, principal_remark')
+            .eq('school_id', _schoolId!)
+            .eq('academic_session', _selectedSession!)
+            .eq('term', _selectedTerm!)
+            .eq('class_id', _classNameToIdMap[_selectedClass]!),
       );
 
       Map<String, dynamic> existingTraits = {
@@ -238,41 +257,52 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     setState(() => _isLoading = true);
     bool isAdmin = _userRole == 'admin' || _userRole == 'principal';
 
+    if (_isLocked && !isAdmin) {
+      setState(() => _isLoading = false);
+      showAuthErrorDialog(
+        "The results for $_selectedClass ($_selectedTerm, $_selectedSession) have been published, so the ratings can no longer be changed.",
+      );
+      return;
+    }
+
     try {
       for (var student in _students) {
         String sId = student['id'].toString();
         var data = _affectiveData[sId]!;
 
-        final existing = await _supabase
-            .from('affective_traits')
-            .select('id')
-            .eq('student_id', sId)
-            .eq('academic_session', _selectedSession!)
-            .eq('term', _selectedTerm!)
-            .maybeSingle();
-
-        final payload = {
-          'school_id': _schoolId,
-          'student_id': sId,
-          'academic_session': _selectedSession,
-          'term': _selectedTerm,
-          'class_id': _classNameToIdMap[_selectedClass],
-          'class_level': _selectedClass,
-          'punctuality': data['punctuality'],
-          'neatness': data['neatness'],
-          'honesty': data['honesty'],
-          'peer_relationship': data['peer_relationship'],
-          'manual_dexterity': data['manual_dexterity'],
-          'class_teacher_remark': data['class_teacher_remark'],
-        };
-
-        if (existing == null) {
-          await _supabase.from('affective_traits').insert(payload);
-        } else {
-          await _supabase
+        // Published (locked): only the principal's remark can still be saved.
+        if (!_isLocked) {
+          final existing = await _supabase
               .from('affective_traits')
-              .update(payload)
-              .eq('id', existing['id']);
+              .select('id')
+              .eq('student_id', sId)
+              .eq('academic_session', _selectedSession!)
+              .eq('term', _selectedTerm!)
+              .maybeSingle();
+
+          final payload = {
+            'school_id': _schoolId,
+            'student_id': sId,
+            'academic_session': _selectedSession,
+            'term': _selectedTerm,
+            'class_id': _classNameToIdMap[_selectedClass],
+            'class_level': _selectedClass,
+            'punctuality': data['punctuality'],
+            'neatness': data['neatness'],
+            'honesty': data['honesty'],
+            'peer_relationship': data['peer_relationship'],
+            'manual_dexterity': data['manual_dexterity'],
+            'class_teacher_remark': data['class_teacher_remark'],
+          };
+
+          if (existing == null) {
+            await _supabase.from('affective_traits').insert(payload);
+          } else {
+            await _supabase
+                .from('affective_traits')
+                .update(payload)
+                .eq('id', existing['id']);
+          }
         }
 
         if (isAdmin &&
@@ -290,8 +320,12 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Traits & Remarks Saved!"),
+          SnackBar(
+            content: Text(
+              _isLocked
+                  ? "Principal's remarks saved. (The ratings are published and locked.)"
+                  : "Traits & Remarks Saved!",
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -300,7 +334,14 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        showAuthErrorDialog("Failed to save traits. Check connection.");
+        if (isResultsLocked(e)) {
+          setState(() => _isLocked = true);
+          showAuthErrorDialog(
+            "The results for $_selectedClass ($_selectedTerm, $_selectedSession) have been published, so the ratings can no longer be changed.",
+          );
+        } else {
+          showAuthErrorDialog("Failed to save traits. Check connection.");
+        }
       }
     }
   }
@@ -330,7 +371,12 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
         SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.only(left: 10, top: 16, bottom: 16, right: 24),
+            padding: const EdgeInsets.only(
+              left: 10,
+              top: 16,
+              bottom: 16,
+              right: 24,
+            ),
             child: Row(
               children: [
                 BackButton(color: textColor),
@@ -483,10 +529,13 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 800),
                   child: Container(
-                    width: MediaQuery.of(context).size.width > 800 
-                        ? 800 
+                    width: MediaQuery.of(context).size.width > 800
+                        ? 800
                         : MediaQuery.of(context).size.width,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 16,
+                    ),
                     decoration: BoxDecoration(
                       color: cardColor,
                       border: Border(
@@ -508,7 +557,10 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
                             ),
                           ),
                           onPressed: _isLoading ? null : _saveAllTraits,
-                          icon: const Icon(Icons.save_rounded, color: Colors.white),
+                          icon: const Icon(
+                            Icons.save_rounded,
+                            color: Colors.white,
+                          ),
                           label: const Text(
                             "SAVE TRAITS",
                             style: TextStyle(
@@ -529,11 +581,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     );
   }
 
-  Widget _buildInfoField(
-    String label,
-    String value,
-    bool isDark,
-  ) {
+  Widget _buildInfoField(String label, String value, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -641,7 +689,11 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
             "Tap to rate behaviors & add remarks",
             style: TextStyle(fontSize: 11, color: Colors.grey),
           ),
-          childrenPadding: const EdgeInsets.only(left: 24, right: 24, bottom: 20),
+          childrenPadding: const EdgeInsets.only(
+            left: 24,
+            right: 24,
+            bottom: 20,
+          ),
           children: [
             _buildRatingRow("Punctuality", sId, 'punctuality', primaryColor),
             _buildRatingRow("Neatness", sId, 'neatness', primaryColor),

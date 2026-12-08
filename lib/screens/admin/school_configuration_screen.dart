@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 // 🚨 IMPORT: Points to the separated UI components
 import '../school_configuration_widgets.dart';
+import 'result_method_screen.dart';
 import 'package:trideta_v2/services/read_through.dart';
 
 class SchoolConfigurationScreen extends StatefulWidget {
@@ -940,6 +941,16 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
         foregroundColor: textColor,
         elevation: 0,
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Result Method',
+            icon: const Icon(Icons.calculate_rounded),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ResultMethodScreen()),
+            ),
+          ),
+        ],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {

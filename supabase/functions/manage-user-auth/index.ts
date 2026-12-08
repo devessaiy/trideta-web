@@ -1,36 +1,91 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+// Deletes a login (auth account).
+// SECURITY: the caller must be signed in. A person may delete their own account. An admin may delete
+// staff of their OWN school, and parents who have no children in any other school (including accounts
+// left over after a student or school was removed). Nobody else can delete anything.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-serve(async (req) => {
-  const supabaseAdmin = createClient(
-    Deno.env.get('SUPABASE_URL') ?? '',
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-  )
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+function reply(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function getCaller(req: Request) {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return null;
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const userClient = createClient(url, anon, {
+    global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await userClient.auth.getUser();
+  if (error || !data.user) return null;
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: profile } = await admin.from("profiles").select("role, school_id").eq("id", data.user.id).maybeSingle();
+  const { data: owner } = await admin.from("super_admins").select("id").eq("id", data.user.id).maybeSingle();
+  return {
+    admin,
+    id: data.user.id,
+    email: (data.user.email ?? "").toLowerCase(),
+    role: String(profile?.role ?? "").trim().toLowerCase(),
+    schoolId: (profile?.school_id ?? null) as string | null,
+    isOwner: !!owner,
+  };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    const { action, email } = await req.json()
+    const caller = await getCaller(req);
+    if (!caller) return reply({ error: "Please sign in again." }, 401);
 
-    if (action === 'delete') {
-      // 1. Find the user by email
-      const { data: listUsers, error: listError } = await supabaseAdmin.auth.admin.listUsers()
-      if (listError) throw listError
+    const { action, email } = await req.json();
+    if (action !== "delete") return reply({ error: "Invalid action" }, 400);
+    if (typeof email !== "string" || !email.includes("@")) return reply({ error: "Invalid email" }, 400);
 
-      const userToDelete = listUsers.users.find(u => u.email === email)
+    const target = email.trim().toLowerCase();
+    const admin = caller.admin;
+    const isSelf = target === caller.email;
 
-      if (!userToDelete) {
-        return new Response(JSON.stringify({ message: "User not found, nothing to delete." }), { status: 200 })
-      }
-
-      // 2. Delete the user from Auth
-      const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userToDelete.id)
-      if (deleteError) throw deleteError
-
-      return new Response(JSON.stringify({ message: "User auth deleted successfully" }), { status: 200 })
+    if (!isSelf && !caller.isOwner && !(caller.role === "admin" && caller.schoolId)) {
+      return reply({ error: "You are not allowed to delete this account." }, 403);
     }
 
-    return new Response(JSON.stringify({ error: "Invalid action" }), { status: 400 })
+    const { data: userId } = await admin.rpc("get_user_id_by_email", { user_email: target });
+    if (!userId) {
+      return reply({ success: true, message: "User not found in Auth. (Skipped)" }, 200);
+    }
 
+    if (!isSelf && !caller.isOwner) {
+      const { data: prof } = await admin.from("profiles").select("role, school_id").eq("id", userId).maybeSingle();
+      const targetRole = String(prof?.role ?? "").trim().toLowerCase();
+      let allowed = false;
+      if (prof && ["teacher", "bursar", "principal"].includes(targetRole) && prof.school_id === caller.schoolId) {
+        allowed = true; // staff of the admin's own school
+      } else if (!prof || targetRole === "parent") {
+        // a parent (or a leftover login) with no children in any other school
+        const { data: summary } = await admin.rpc("parent_children_summary", {
+          p_email: target,
+          p_school: caller.schoolId,
+        });
+        allowed = !!summary && summary.elsewhere === false;
+      }
+      if (!allowed) return reply({ error: "You are not allowed to delete this account." }, 403);
+    }
+
+    const { error: deleteError } = await admin.auth.admin.deleteUser(userId as string);
+    if (deleteError) throw deleteError;
+    return reply({ success: true, message: "User deleted from Auth" }, 200);
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), { status: 400 })
+    return reply({ error: (error as Error).message ?? "Something went wrong" }, 400);
   }
-})
+});

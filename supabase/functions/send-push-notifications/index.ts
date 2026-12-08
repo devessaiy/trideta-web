@@ -16,7 +16,12 @@ serve(async (req) => {
     const payload = await req.json()
     // 'record' is for INSERT/UPDATE. 'old_record' is for DELETE.
     const { table, type, record, old_record } = payload
-    
+
+    // Only new and removed notices send a push. An edit sends nothing.
+    if (type !== 'INSERT' && type !== 'DELETE') {
+      return new Response(JSON.stringify({ message: "No action for this event." }), { headers: corsHeaders, status: 200 })
+    }
+
     const activeRecord = type === 'DELETE' ? old_record : record
     if (!activeRecord) throw new Error("No record found in payload.")
 
@@ -43,8 +48,9 @@ serve(async (req) => {
         notificationTitle = "Alert Removed 🗑️"
         notificationBody = "A previous school notice has been removed."
       }
-    } 
-    // 2. TRANSACTIONS/FEES (Parent pays -> Notify Admins)
+    }
+    // 2. TRANSACTIONS/FEES (kept for reference; payment notices to admins are now sent
+    //    by the shared notification system, only when a bursar records the payment)
     else if (table === 'transactions') {
       targetRole = 'admin'
       if (type === 'INSERT') {
@@ -64,24 +70,37 @@ serve(async (req) => {
     // 🔍 FETCH FCM TOKENS FOR TARGET ROLE
     // ==========================================
     let targetTokens: string[] = []
-    
-    // Strict RBAC Query: Must match the School ID AND the specific Role
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('fcm_tokens')
-      .eq('school_id', schoolId)
-      .eq('role', targetRole)
 
-    if (error) throw new Error(`Database error: ${error.message}`)
+    if (table === 'alerts') {
+      // Parents belong to every school where they have a child (matched by the
+      // parent email on the student record), not to a single school.
+      const { data: tok, error: tokError } = await supabase.rpc('school_parent_tokens', { p_school_id: schoolId })
+      if (tokError) throw new Error(`Database error: ${tokError.message}`)
+      targetTokens.push(...((tok as string[] | null) ?? []))
+    } else {
+      // Staff roles: must match the School ID AND the role (any capital letters).
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('fcm_tokens')
+        .eq('school_id', schoolId)
+        .ilike('role', targetRole)
 
-    data?.forEach(profile => {
-      if (profile.fcm_tokens && Array.isArray(profile.fcm_tokens)) {
-        targetTokens.push(...profile.fcm_tokens)
-      }
-    })
+      if (error) throw new Error(`Database error: ${error.message}`)
+
+      data?.forEach(profile => {
+        if (profile.fcm_tokens && Array.isArray(profile.fcm_tokens)) {
+          targetTokens.push(...profile.fcm_tokens)
+        }
+      })
+    }
 
     // Remove duplicate tokens
     targetTokens = [...new Set(targetTokens)]
+
+    // Test mode: report who would be notified, send nothing.
+    if (payload.dry_run === true) {
+      return new Response(JSON.stringify({ dry_run: true, would_notify_tokens: targetTokens.length, title: notificationTitle }), { headers: corsHeaders, status: 200 })
+    }
 
     if (targetTokens.length === 0) {
       console.log(`No tokens found for role: ${targetRole} in school: ${schoolId}`)

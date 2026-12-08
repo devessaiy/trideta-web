@@ -42,3 +42,38 @@ entrypoint = "./functions/reset-parent-password/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/reset-parent-password/*.html" ]
+
+# The entries below mirror the live project settings (pulled 2026-12-08).
+# paystack-webhook MUST stay verify_jwt = false: Paystack calls it without a
+# Supabase token and the function checks Paystack's HMAC signature instead.
+[functions.migrate-parent-email]
+enabled = true
+verify_jwt = true
+
+[functions.send-push-notifications]
+enabled = true
+verify_jwt = true
+
+[functions.docs-storage]
+enabled = true
+verify_jwt = true
+
+[functions.generate-quiz]
+enabled = true
+verify_jwt = true
+
+[functions.notify-users]
+enabled = true
+verify_jwt = true
+
+[functions.initiate-subscription-payment]
+enabled = true
+verify_jwt = true
+
+[functions.verify-subscription-payment]
+enabled = true
+verify_jwt = true
+
+[functions.paystack-webhook]
+enabled = true
+verify_jwt = false

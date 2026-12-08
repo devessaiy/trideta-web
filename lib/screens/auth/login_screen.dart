@@ -24,6 +24,7 @@ import 'package:trideta_v2/main.dart';
 // 🚨 IMPORTED REGISTRATION & RECOVERY SCREENS
 import 'package:trideta_v2/screens/auth/school_registration_screen.dart';
 import 'package:trideta_v2/screens/auth/password_recovery_screen.dart';
+import 'package:trideta_v2/screens/staff_attendance/checkin_screen_kiosk.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -1361,6 +1362,19 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
+          ),
+        ),
+        // Staff check-in screen (a spare device; no login). Shows a message
+        // until the school's admin pairs it.
+        TextButton.icon(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const CheckinScreenKiosk()),
+          ),
+          icon: Icon(Icons.qr_code_2_rounded, color: accent, size: 18),
+          label: Text(
+            "Staff check-in screen",
+            style: TextStyle(color: accent, fontSize: 13),
           ),
         ),
         const SizedBox(height: 18),

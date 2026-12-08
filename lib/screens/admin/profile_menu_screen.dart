@@ -1,3 +1,4 @@
+import 'package:trideta_v2/screens/staff_attendance/staff_attendance_admin_screen.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/services/notification_service.dart';
 import 'package:trideta_v2/screens/shared/about_trideta_screen.dart';
@@ -666,6 +667,19 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
                   context,
                   MaterialPageRoute(
                     builder: (_) => const SchoolConfigurationScreen(),
+                  ),
+                ),
+              ),
+              _buildSettingsItem(
+                title: "Staff Attendance",
+                subtitle: "Daily check-in and check-out (Premium)",
+                icon: Icons.how_to_reg_rounded,
+                color: Colors.indigo,
+                isDark: isDark,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const StaffAttendanceAdminScreen(),
                   ),
                 ),
               ),

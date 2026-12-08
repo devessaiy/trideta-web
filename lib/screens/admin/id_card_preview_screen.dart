@@ -27,11 +27,13 @@ class IdCardPreviewScreen extends StatefulWidget {
     this.design = 'classic',
     this.logoUrl,
     this.session = '',
+    this.roleLabel = 'Student',
   });
 
   final String design;
   final String? logoUrl;
   final String session;
+  final String roleLabel;
 
   @override
   State<IdCardPreviewScreen> createState() => _IdCardPreviewScreenState();
@@ -161,6 +163,7 @@ class _IdCardPreviewScreenState extends State<IdCardPreviewScreen> {
                 design: widget.design,
                 logoUrl: widget.logoUrl,
                 session: widget.session,
+                roleLabel: widget.roleLabel,
               ),
             ),
           ),

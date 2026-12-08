@@ -21,6 +21,13 @@ void main() {
       'admission_no': 'TRD/2026/00123',
       'class_level': 'Senior Secondary School 3',
     },
+    {
+      'first_name': 'Ngozi',
+      'last_name': 'Chukwuemeka-Adeyemi',
+      'admission_no': 'TRDSTF-A1B2C3D4E5F6',
+      'class_level': 'Head of Sciences',
+      'role': 'Staff',
+    },
   ];
 
   for (final design in IdCardDesigns.all) {
@@ -45,6 +52,7 @@ void main() {
                     brandColorHex: '#1F2A5A',
                     design: design,
                     session: '2026/2027',
+                    roleLabel: student['role'] ?? 'Student',
                   ),
                 ),
               ),

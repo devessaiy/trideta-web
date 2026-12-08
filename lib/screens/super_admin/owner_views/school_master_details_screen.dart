@@ -237,6 +237,50 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
     }
   }
 
+  Future<void> _confirmAndSetStaffAttendance(bool activate) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(activate ? "Activate Staff Attendance?" : "Deactivate Staff Attendance?"),
+        content: Text(
+          activate
+              ? "Staff of ${_school['name']} will see Check in / Check out, and the admin gets the staff register. It works only while the school is on Premium or Enterprise."
+              : "Check-in stops for ${_school['name']}. Records already made are kept.",
+          style: const TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(activate ? "Activate" : "Deactivate")),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _isActionInProgress = true);
+    try {
+      await _supabase
+          .from('schools')
+          .update({'staff_attendance_enabled': activate})
+          .eq('id', _school['id'].toString());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(activate ? "Staff attendance activated" : "Staff attendance deactivated"),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+      await _fetchAll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Failed: $e"), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isActionInProgress = false);
+    }
+  }
+
   // ── PAYMENT SHEET ───────────────────────────────────────────────
 
   void _showPaymentBottomSheet(Color primaryColor, bool isDark) {
@@ -795,6 +839,41 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                 value: isFreeGranted,
                 activeThumbColor: Colors.teal,
                 onChanged: (v) => _confirmAndSetFreeGranted(v),
+              ),
+            ],
+          ),
+
+          // Staff attendance: built switched off; Trideta activates it per school.
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Staff Attendance",
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: PUi.ink(isDark),
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      ['tier_3', 'tier_4'].contains(_school['subscription_tier'])
+                          ? "Premium feature · daily staff check-in"
+                          : "Needs the Premium or Enterprise plan to work",
+                      style: TextStyle(color: PUi.muted(isDark), fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _school['staff_attendance_enabled'] == true,
+                activeThumbColor: Colors.indigo,
+                onChanged: _isActionInProgress
+                    ? null
+                    : (v) => _confirmAndSetStaffAttendance(v),
               ),
             ],
           ),

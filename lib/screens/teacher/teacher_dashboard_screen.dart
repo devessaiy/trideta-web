@@ -1,3 +1,4 @@
+import 'package:trideta_v2/screens/staff_attendance/staff_checkin_card.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/services/notification_service.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
@@ -731,6 +732,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Shows only when staff attendance is active for the school.
+        StaffCheckinCard(isDark: isDark),
         Text("CLASSROOM MANAGEMENT", style: PUi.sectionLabel(isDark)),
         const SizedBox(height: 14),
 

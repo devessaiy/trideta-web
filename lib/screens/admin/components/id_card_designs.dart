@@ -41,6 +41,10 @@ class IdCardData {
   final String session;
   final Color brand;
 
+  /// 'Student' or 'Staff'.
+  final String roleLabel;
+  bool get isStaff => roleLabel.toLowerCase() == 'staff';
+
   const IdCardData({
     required this.student,
     required this.schoolName,
@@ -50,6 +54,7 @@ class IdCardData {
     required this.logoUrl,
     required this.session,
     required this.brand,
+    this.roleLabel = 'Student',
   });
 
   String get firstName => student['first_name']?.toString() ?? '';
@@ -207,7 +212,7 @@ class ConfettiFront extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        d.classLevel.isEmpty ? 'Student' : 'Student · ${d.classLevel}',
+                        d.classLevel.isEmpty ? d.roleLabel : '${d.roleLabel} · ${d.classLevel}',
                         style: const TextStyle(fontSize: 13, color: _ink),
                       ),
                     ],
@@ -402,11 +407,11 @@ class BadgeFront extends StatelessWidget {
                   child: Center(
                     child: RotatedBox(
                       quarterTurns: 3,
-                      child: const Text(
-                        'STUDENT',
+                      child: Text(
+                        d.roleLabel.toUpperCase(),
                         maxLines: 1,
                         softWrap: false,
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 34,
                           fontWeight: FontWeight.w300,
@@ -455,7 +460,7 @@ class BadgeFront extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         _badgeLine('ID: ${d.admissionNo}'),
-                        if (d.classLevel.isNotEmpty) _badgeLine('CLASS: ${d.classLevel.toUpperCase()}'),
+                        if (d.classLevel.isNotEmpty) _badgeLine('${d.isStaff ? 'ROLE' : 'CLASS'}: ${d.classLevel.toUpperCase()}'),
                         if (d.session.isNotEmpty) _badgeLine('SESSION: ${d.session}'),
                       ],
                     ),

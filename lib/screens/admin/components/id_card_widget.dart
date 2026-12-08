@@ -23,12 +23,16 @@ class TridetaIdCard extends StatelessWidget {
     this.design = IdCardDesigns.classic,
     this.logoUrl,
     this.session = '',
+    this.roleLabel = 'Student',
   });
 
   /// One of [IdCardDesigns.all]; anything else shows the classic card.
   final String design;
   final String? logoUrl;
   final String session;
+
+  /// 'Student' or 'Staff'.
+  final String roleLabel;
 
   Color get brandColor {
     try {
@@ -58,6 +62,7 @@ class TridetaIdCard extends StatelessWidget {
       logoUrl: logoUrl,
       session: session,
       brand: brandColor,
+      roleLabel: roleLabel,
     );
     final (Widget front, Widget back) = switch (IdCardDesigns.normalize(
       design,

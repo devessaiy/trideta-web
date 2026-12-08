@@ -127,3 +127,10 @@ Tier gating is done in the database (a feature flag per tier), not only in the a
 **Checked, no problem found:** receipt screens and parent finance screens (they all use the shared calculator, aligned with the database in fix 3); profile privileges (nobody can change their own role, school or suspension; admins only manage profiles in their own school); student writes need admin or principal plus an active subscription.
 
 **Leftover code warnings (no effect on users):** unused `_doesItApply` helpers in 5 screens and a few unused fields, all left over from the switch to the shared calculator.
+
+## P2 · Report sheet designs (2026-12-08)
+Report Cards → palette icon (admin). Six designs: **Classic** (free, the original look) and five Premium ones: **Modern**, **Royal**, **Score Breakdown**, **Bright** and **Minimal**. The admin picks one for the whole school or for a single class. The choice is stored in the existing `schools.report_designs` column (`{"default": "...", "<class id>": "..."}`), which the database already restricts to Premium/Enterprise, so no database change was needed. If a school drops to a lower plan, its sheets fall back to Classic.
+- Score Breakdown shows each part of the school's result method (e.g. 1st CA, 2nd CA, Exam), the total out of the maximum, and the grading key.
+- "Position x of N" now counts the students ranked in that class and term, instead of everyone currently in the class (which was wrong for past terms).
+- Fonts are downloaded once per app run instead of once per student, so bulk class downloads are faster.
+- Tests: `test/report_designs_test.dart` builds every design with 18 subjects, an empty sheet, and both result methods, and checks that 18 subjects fit on one A4 page. Previews: `docs/report-design-previews/`.

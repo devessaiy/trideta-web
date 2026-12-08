@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:pdf/pdf.dart';
 
 import 'package:trideta_v2/screens/admin/report_card_pdf_generator.dart';
+import 'package:trideta_v2/screens/admin/report_designs/report_design_picker.dart';
 
 class ReportCardScreen extends StatefulWidget {
   const ReportCardScreen({super.key});
@@ -394,6 +395,22 @@ class _ReportCardScreenState extends State<ReportCardScreen>
                     letterSpacing: -0.5,
                   ),
                 ),
+                const Spacer(),
+                if (_schoolId != null &&
+                    (_userRole == 'admin' || _userRole == 'principal'))
+                  IconButton(
+                    tooltip: "Report sheet design",
+                    icon: Icon(Icons.palette_outlined, color: textColor),
+                    onPressed: () => showReportDesignPicker(
+                      context,
+                      schoolId: _schoolId!,
+                      isAdmin: _userRole == 'admin',
+                      classId: _selectedClass == null
+                          ? null
+                          : _classNameToIdMap[_selectedClass],
+                      className: _selectedClass,
+                    ),
+                  ),
               ],
             ),
           ),

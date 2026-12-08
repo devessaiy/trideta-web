@@ -55,6 +55,82 @@ Deno.serve(async (req) => {
     const aws = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
     const endpoint = `https://${account}.r2.cloudflarestorage.com/${bucket}`;
 
+    const url = new URL(req.url);
+    const action = url.searchParams.get("action");
+    const db = createClient(supaUrl, service, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    // ----------------------------------------------------------- migrate
+    // Copies photos from the old Supabase buckets to R2 (copy only; the old
+    // files and the database links are not touched). Each copy is read back
+    // from R2 and checked by size and SHA-256 before it is recorded in
+    // storage_migration. Only a Trideta super admin can run it.
+    if (action === "migrate" && req.method === "POST") {
+      let permitted = false;
+      {
+        const uc = createClient(supaUrl, anon, {
+          global: { headers: { Authorization: authHeader } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data: w } = await uc.auth.getUser();
+        if (w?.user) {
+          const { data: sa } = await db.from("super_admins").select("id").eq("id", w.user.id).maybeSingle();
+          permitted = !!sa;
+        }
+      }
+      if (!permitted) return json({ error: "Not allowed" }, 403);
+
+      const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 20), 1), 50);
+      const { data: todo, error: todoErr } = await db.rpc("photo_migration_todo", { p_limit: limit });
+      if (todoErr) return json({ error: todoErr.message }, 500);
+
+      const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+      let copied = 0;
+      const failed: { url: string; why: string }[] = [];
+      for (const t of (todo ?? []) as { old_url: string; kind: Kind; school_id: string; bucket: string; object_name: string }[]) {
+        try {
+          const { data: blob, error: dlErr } = await db.storage.from(t.bucket).download(t.object_name);
+          if (dlErr || !blob) throw new Error(`download: ${dlErr?.message ?? "empty"}`);
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+          const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+          if (!isJpeg && !isPng) throw new Error("not a JPEG or PNG");
+          const sha = hex(await crypto.subtle.digest("SHA-256", bytes));
+          const path = `photos/${t.kind}/${t.school_id}/${crypto.randomUUID()}.${isPng ? "png" : "jpg"}`;
+          const put = await aws.fetch(`${endpoint}/${path}`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": isPng ? "image/png" : "image/jpeg",
+              "Cache-Control": "private, max-age=31536000, immutable",
+            },
+            body: bytes,
+          });
+          if (!put.ok) throw new Error(`R2 put ${put.status}`);
+          // Read it back and compare.
+          const back = await aws.fetch(`${endpoint}/${path}`, { method: "GET" });
+          if (!back.ok) throw new Error(`R2 get ${back.status}`);
+          const backBytes = await back.arrayBuffer();
+          if (backBytes.byteLength !== bytes.length || hex(await crypto.subtle.digest("SHA-256", backBytes)) !== sha) {
+            throw new Error("R2 copy does not match");
+          }
+          const { error: insErr } = await db.from("storage_migration").insert({
+            old_url: t.old_url,
+            kind: t.kind,
+            school_id: t.school_id,
+            bucket: t.bucket,
+            object_name: t.object_name,
+            new_key: `r2:${path}`,
+            size_bytes: bytes.length,
+            sha256: sha,
+          });
+          if (insErr) throw new Error(`record: ${insErr.message}`);
+          copied++;
+        } catch (e) {
+          failed.push({ url: t.old_url, why: (e as Error).message });
+        }
+      }
+      return json({ copied, failed, batch: (todo ?? []).length });
+    }
+
     // Who is calling?
     const userClient = createClient(supaUrl, anon, {
       global: { headers: { Authorization: authHeader } },
@@ -65,7 +141,6 @@ Deno.serve(async (req) => {
     const uid = who.user.id;
     const email = (who.user.email ?? "").toLowerCase();
 
-    const db = createClient(supaUrl, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const [{ data: profile }, { data: owner }] = await Promise.all([
       db.from("profiles").select("role, school_id").eq("id", uid).maybeSingle(),
       db.from("super_admins").select("id").eq("id", uid).maybeSingle(),
@@ -74,9 +149,6 @@ Deno.serve(async (req) => {
     const role = String(profile?.role ?? "").trim().toLowerCase();
     const mySchool = (profile?.school_id ?? null) as string | null;
     const isStaff = STAFF_ROLES.includes(role) && !!mySchool;
-
-    const url = new URL(req.url);
-    const action = url.searchParams.get("action");
 
     // ------------------------------------------------------------ upload
     if (action === "upload" && req.method === "POST") {

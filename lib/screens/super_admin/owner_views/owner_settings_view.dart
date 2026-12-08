@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/screens/super_admin/owner_views/photo_migration_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -440,6 +441,19 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
                             "Update master admin password",
                             Colors.brown,
                             _showPasswordModal,
+                          ),
+                          _buildTile(
+                            isDark,
+                            textColor,
+                            Icons.cloud_upload_outlined,
+                            "Copy photos to R2",
+                            "Copies photos to Cloudflare R2 and checks each one. Nothing is changed or deleted.",
+                            Colors.indigo,
+                            () => showDialog(
+                              context: context,
+                              barrierDismissible: false,
+                              builder: (_) => const PhotoMigrationDialog(),
+                            ),
                           ),
                           if (_canCheckBiometrics)
                             Padding(

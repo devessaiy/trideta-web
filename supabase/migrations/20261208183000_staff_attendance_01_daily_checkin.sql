@@ -1,4 +1,4 @@
--- NOT APPLIED. Simulated against live data 2026-12-08 (rolled back): all 17 checks passed. Waiting for the owner's approval.
+-- APPLIED to live 2026-12-08 (after a rolled-back simulation on live data: all 17 checks passed). Every school starts switched off.
 -- STAFF ATTENDANCE 01: daily check-in and check-out for staff (Premium).
 -- Built switched OFF: a school can use it only after (1) it is on Premium or
 -- Enterprise and (2) a Trideta super admin presses Activate for that school.

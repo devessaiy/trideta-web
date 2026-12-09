@@ -19,7 +19,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.trideta_v2"
+    namespace = "com.skynex.trideta"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -35,7 +35,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.trideta_v2"
+        applicationId = "com.skynex.trideta"
         // 🚨 REQUIRED: Desugaring requires minSdk 21 or higher
         minSdk = flutter.minSdkVersion 
         targetSdk = flutter.targetSdkVersion
@@ -62,7 +62,12 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // Real release key when android/key.properties exists (Play Store
+            // builds); otherwise the debug key, so test APKs still build.
+            signingConfig = if (keystorePropertiesFile.exists())
+                signingConfigs.getByName("release")
+            else
+                signingConfigs.getByName("debug")
             // Add shrinkResources and minifyEnable here later if you want a smaller APK
         }
     }

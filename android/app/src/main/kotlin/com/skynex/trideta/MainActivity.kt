@@ -1,4 +1,4 @@
-package com.example.trideta_v2
+package com.skynex.trideta
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

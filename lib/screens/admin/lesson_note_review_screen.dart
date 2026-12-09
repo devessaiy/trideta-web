@@ -4,6 +4,7 @@ import 'package:trideta_v2/services/docs_storage.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/widgets/docs_widgets.dart';
 import 'package:trideta_v2/screens/shared/quiz_questions_screen.dart';
+import 'package:trideta_v2/screens/shared/quiz_results_screen.dart';
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
 class LessonNoteReviewScreen extends StatefulWidget {
@@ -112,6 +113,16 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
           foregroundColor: textColor,
           elevation: 0,
           centerTitle: true,
+          actions: [
+            IconButton(
+              tooltip: 'Quiz results',
+              icon: const Icon(Icons.insights_rounded),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const QuizResultsScreen()),
+              ),
+            ),
+          ],
           // 🚨 UI UPGRADE: Integrated the exact AlertsScreen TabBar layout
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(60),

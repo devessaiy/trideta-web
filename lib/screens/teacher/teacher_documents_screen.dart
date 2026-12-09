@@ -4,6 +4,7 @@ import 'package:trideta_v2/services/docs_storage.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/widgets/docs_widgets.dart';
 import 'package:trideta_v2/screens/shared/quiz_questions_screen.dart';
+import 'package:trideta_v2/screens/shared/quiz_results_screen.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
@@ -213,6 +214,23 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: PUi.title(isDark, size: 22),
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Quiz results',
+                            onPressed: _loading
+                                ? null
+                                : () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const QuizResultsScreen(),
+                                      ),
+                                    ),
+                            style: IconButton.styleFrom(
+                              backgroundColor: PUi.surface(isDark),
+                              side: BorderSide(color: PUi.border(isDark)),
+                              minimumSize: const Size(44, 44),
+                            ),
+                            icon: Icon(Icons.insights_rounded, color: textColor),
                           ),
                         ],
                       ),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:trideta_v2/theme/t.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -299,9 +300,9 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color surfaceColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
+    Color surfaceColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     if (_isLoading) {
@@ -318,12 +319,7 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
           title: const Text(
             "Financial Archives",
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          backgroundColor: bgColor,
-          foregroundColor: textColor,
-          elevation: 0,
-          centerTitle: true,
-        ),
+          ),),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -473,7 +469,7 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
         SliverToBoxAdapter(
           child: Divider(
             height: 1,
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
           ),
         ),
 
@@ -549,7 +545,7 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
                       padding: const EdgeInsets.only(left: 88, right: 24),
                       child: Divider(
                         height: 1,
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                 ],
@@ -568,12 +564,7 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
         title: const Text(
           "Financial Archives",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -585,7 +576,7 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
                     color: bgColor,
                     border: Border.symmetric(
                       vertical: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),
@@ -604,7 +595,7 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
           color: surfaceColor,
           border: Border(
             top: BorderSide(
-              color: isDark ? Colors.white10 : Colors.grey.shade200,
+              color: TD.line(isDark),
               width: 1,
             ),
           ),
@@ -614,28 +605,21 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
             width: double.infinity,
             height: 55,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: primaryColor,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
+              style: FilledButton.styleFrom(),
               onPressed: _isGenerating ? null : _generateClassArchive,
               icon: _isGenerating
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                        color: Colors.white,
+                        color: Theme.of(context).colorScheme.onPrimary,
                         strokeWidth: 2,
                       ),
                     )
-                  : const Icon(Icons.download_rounded, color: Colors.white),
+                  : Icon(Icons.download_rounded),
               label: Text(
                 _isGenerating ? "GENERATING CSV..." : "DOWNLOAD REPORT",
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
                   fontWeight: FontWeight.w900,
                   letterSpacing: 1.0,
                 ),

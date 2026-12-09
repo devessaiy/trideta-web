@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:material_ui/material_ui.dart';
@@ -328,9 +329,7 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
           SnackBar(
             content: Text(
               "ID cards now use the ${IdCardDesigns.label(design)} design.",
-            ),
-            backgroundColor: Colors.green,
-          ),
+            ),),
         );
       }
     } catch (e) {
@@ -358,9 +357,6 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 640),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) {
         final primary = Theme.of(ctx).primaryColor;
         return SafeArea(
@@ -398,8 +394,7 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
             ),
           ),
         );
-      },
-    );
+      },);
   }
 
   Widget _designOption(
@@ -576,7 +571,7 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
             padding: const EdgeInsets.only(left: 76, right: 20),
             child: Divider(
               height: 1,
-              color: isDark ? Colors.white10 : Colors.grey.shade200,
+              color: TD.line(isDark),
             ),
           ),
         ],
@@ -590,8 +585,8 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
     Color primaryColor = Theme.of(context).primaryColor;
 
     // 🚨 Premium Material Matte Background
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
 
     bool isDesktop = MediaQuery.of(context).size.width > 800;
     double horizontalPadding = isDesktop ? 30.0 : 16.0;
@@ -850,9 +845,7 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
                                       : "ID: ${student['admission_no'] ?? 'N/A'}",
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: isDark
-                                        ? Colors.white70
-                                        : Colors.grey.shade600,
+                                    color: TD.muted(isDark),
                                     fontWeight: FontWeight.w600,
                                   ),
                                   maxLines: 1,
@@ -861,15 +854,10 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
                               ),
                               trailing: OutlinedButton.icon(
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: primaryColor,
                                   side: BorderSide(
                                     color: primaryColor.withValues(alpha: 0.5),
                                     width: 1.5,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
+                                  ),),
                                 onPressed: _isGenerating
                                     ? null
                                     : () => _generateIndividualId(student),
@@ -890,9 +878,7 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
                               ),
                               child: Divider(
                                 height: 1,
-                                color: isDark
-                                    ? Colors.white10
-                                    : Colors.grey.shade200,
+                                color: TD.line(isDark),
                               ),
                             ),
                           ],
@@ -912,10 +898,6 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
           "ID Card Generator",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
         actions: [
           if (!_isLoading)
             IconButton(
@@ -923,8 +905,7 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
               icon: const Icon(Icons.palette_rounded),
               onPressed: _showDesignPicker,
             ),
-        ],
-      ),
+        ],),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -936,7 +917,7 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
                     color: bgColor,
                     border: Border.symmetric(
                       vertical: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),

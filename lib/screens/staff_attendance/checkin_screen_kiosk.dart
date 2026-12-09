@@ -149,9 +149,6 @@ class _CheckinScreenKioskState extends State<CheckinScreenKiosk> {
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: bg,
-        foregroundColor: Colors.white,
-        elevation: 0,
         title: const Text('Staff Check-in'),
         actions: [
           if (_key != null)
@@ -160,8 +157,7 @@ class _CheckinScreenKioskState extends State<CheckinScreenKiosk> {
               icon: const Icon(Icons.link_off_rounded),
               onPressed: _unpair,
             ),
-        ],
-      ),
+        ],),
       body: SafeArea(
         child: Center(
           child: _loading

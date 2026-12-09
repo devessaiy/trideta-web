@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'login_screen.dart'; // Make sure this path is correct for your project
 
@@ -12,7 +14,6 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController(initialPage: 0);
   int _currentPage = 0;
-  final Color _tridetaBlue = const Color(0xFF007ACC);
 
   // 🚨 The Content for your 3 swipeable cards
   final List<Map<String, dynamic>> onboardingData = [
@@ -56,155 +57,97 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black87;
-    Color subTextColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    final bool isDark = TD.dark(context);
+    final bool last = _currentPage == onboardingData.length - 1;
 
     return Scaffold(
-      backgroundColor: bgColor,
       body: SafeArea(
-        child: Column(
-          children: [
-            // --- SKIP BUTTON ---
-            Align(
-              alignment: Alignment.topRight,
-              child: TextButton(
-                onPressed: _completeOnboarding,
-                child: Text(
-                  "Skip",
-                  style: TextStyle(
-                    color: subTextColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              // --- SKIP BUTTON ---
+              Align(
+                alignment: Alignment.topRight,
+                child: TextButton(onPressed: _completeOnboarding, child: const Text("Skip")),
               ),
-            ),
 
-            // --- SWIPEABLE CARDS ---
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                onPageChanged: (int page) {
-                  setState(() {
-                    _currentPage = page;
-                  });
-                },
-                itemCount: onboardingData.length,
-                itemBuilder: (context, index) {
-                  return Padding(
-                    padding: const EdgeInsets.all(40.0),
-                    child: Column(
+              // --- SWIPEABLE CARDS ---
+              Expanded(
+                child: PageView.builder(
+                  controller: _pageController,
+                  onPageChanged: (int page) => setState(() => _currentPage = page),
+                  itemCount: onboardingData.length,
+                  itemBuilder: (context, index) {
+                    return Column(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Icon (You can replace this with Image.asset later if you have PNGs/SVGs)
                         Container(
-                          padding: const EdgeInsets.all(30),
+                          width: double.infinity,
+                          height: 220,
                           decoration: BoxDecoration(
-                            color: _tridetaBlue.withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
+                            color: TD.pastel(index, isDark),
+                            borderRadius: BorderRadius.circular(32),
                           ),
-                          child: Icon(
-                            onboardingData[index]["icon"],
-                            size: 100,
-                            color: _tridetaBlue,
-                          ),
+                          alignment: Alignment.center,
+                          child: TChip(icon: onboardingData[index]["icon"], size: 96, round: true),
                         ),
-                        const SizedBox(height: 60),
-                        Text(
-                          onboardingData[index]["title"],
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 32),
+                        Text(onboardingData[index]["title"], style: TD.h(isDark, size: 32)),
+                        const SizedBox(height: 10),
                         Text(
                           onboardingData[index]["description"],
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: subTextColor,
-                            height: 1.5,
-                          ),
+                          style: TD.u(isDark, size: 16).copyWith(height: 1.5),
                         ),
                       ],
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
 
-            // --- BOTTOM NAVIGATION & ANIMATED DOTS ---
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24.0,
-                vertical: 30.0,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Animated Dots
-                  Row(
-                    children: List.generate(
-                      onboardingData.length,
-                      (index) => AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        margin: const EdgeInsets.only(right: 8),
-                        height: 10,
-                        width: _currentPage == index
-                            ? 25
-                            : 10, // Expands the active dot
-                        decoration: BoxDecoration(
-                          color: _currentPage == index
-                              ? _tridetaBlue
-                              : Colors.grey.shade400,
-                          borderRadius: BorderRadius.circular(10),
+              // --- DOTS + BUTTON ---
+              Padding(
+                padding: const EdgeInsets.only(bottom: 20, top: 12),
+                child: Row(
+                  children: [
+                    Row(
+                      children: List.generate(
+                        onboardingData.length,
+                        (index) => AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          margin: const EdgeInsets.only(right: 6),
+                          height: 6,
+                          width: _currentPage == index ? 22 : 6,
+                          decoration: BoxDecoration(
+                            color: _currentPage == index
+                                ? TD.ink(isDark)
+                                : (isDark ? const Color(0xFF3A3B40) : const Color(0xFFD7D9DE)),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-
-                  // Next / Get Started Button
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _tridetaBlue,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 30,
-                        vertical: 15,
-                      ),
+                    const Spacer(),
+                    TButton(
+                      last ? "Get started" : "Next",
+                      expand: false,
+                      onPressed: () {
+                        if (last) {
+                          _completeOnboarding();
+                        } else {
+                          _pageController.nextPage(
+                            duration: const Duration(milliseconds: 400),
+                            curve: Curves.easeInOut,
+                          );
+                        }
+                      },
                     ),
-                    onPressed: () {
-                      if (_currentPage == onboardingData.length - 1) {
-                        _completeOnboarding();
-                      } else {
-                        _pageController.nextPage(
-                          duration: const Duration(milliseconds: 400),
-                          curve: Curves.easeInOut,
-                        );
-                      }
-                    },
-                    child: Text(
-                      _currentPage == onboardingData.length - 1
-                          ? "Get Started"
-                          : "Next",
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

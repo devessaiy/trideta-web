@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/services/docs_storage.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
@@ -96,9 +97,8 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
+    Color bgColor = TD.bg(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
 
     return DefaultTabController(
       length: 3,
@@ -109,10 +109,6 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
             'Lesson Note Approvals',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
           ),
-          backgroundColor: bgColor,
-          foregroundColor: textColor,
-          elevation: 0,
-          centerTitle: true,
           actions: [
             IconButton(
               tooltip: 'Quiz results',
@@ -135,20 +131,6 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: TabBar(
-                dividerColor: Colors.transparent,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: BoxDecoration(
-                  color: primaryColor,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                labelColor: Colors.white,
-                unselectedLabelColor: isDark
-                    ? Colors.white54
-                    : Colors.grey.shade600,
-                labelStyle: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
                 tabs: [
                   Tab(
                     text: 'WAITING (${_by('submitted').length})',
@@ -156,11 +138,9 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
                   ),
                   const Tab(text: 'APPROVED', iconMargin: EdgeInsets.zero),
                   const Tab(text: 'RETURNED', iconMargin: EdgeInsets.zero),
-                ],
-              ),
+                ],),
             ),
-          ),
-        ),
+          ),),
         body: _loading
             ? Center(child: CircularProgressIndicator(color: primaryColor))
             : Column(
@@ -203,7 +183,7 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
     bool isDark,
     Color primaryColor,
   ) {
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color textColor = TD.ink(isDark);
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -236,7 +216,7 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
               padding: const EdgeInsets.only(top: 16, bottom: 100),
               children: [
                 Container(
-                  color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                  color: TD.card(isDark),
                   child: Column(
                     children: [
                       for (int i = 0; i < items.length; i++) ...[
@@ -300,9 +280,7 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
                             padding: const EdgeInsets.only(left: 80, right: 24),
                             child: Divider(
                               height: 1,
-                              color: isDark
-                                  ? Colors.white10
-                                  : Colors.grey.shade200,
+                              color: TD.line(isDark),
                             ),
                           ),
                       ],
@@ -385,8 +363,8 @@ class _ReviewSheetState extends State<_ReviewSheet> {
   Widget build(BuildContext context) {
     final n = widget.note;
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color sheetColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black87;
+    Color sheetColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     return Container(
@@ -465,12 +443,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                               );
                             }
                           }),
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: primaryColor.withValues(alpha: 0.5)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
+                style: OutlinedButton.styleFrom(),
                 icon: Icon(Icons.picture_as_pdf_rounded, color: primaryColor),
                 label: Text(
                   'OPEN LESSON NOTE',
@@ -498,12 +471,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                       ),
                     ),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: primaryColor.withValues(alpha: 0.5)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
+                  style: OutlinedButton.styleFrom(),
                   icon: Icon(Icons.quiz_rounded, color: primaryColor),
                   label: Text(
                     'QUIZ QUESTIONS',
@@ -549,12 +517,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                   height: 55,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: Colors.redAccent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 0,
-                    ),
+                      backgroundColor: Colors.redAccent,),
                     onPressed: _busy ? null : () => _decide('returned'),
                     icon: const Icon(Icons.reply_rounded, color: Colors.white),
                     label: const Text(
@@ -579,11 +542,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(
                                 color: Colors.redAccent.withValues(alpha: 0.5),
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
+                              ),),
                             onPressed: _busy
                                 ? null
                                 : () => setState(() => _returning = true),
@@ -602,19 +561,12 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                         child: SizedBox(
                           height: 55,
                           child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Colors.green.shade600,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              elevation: 0,
-                            ),
+                            style: FilledButton.styleFrom(),
                             onPressed: _busy ? null : () => _decide('approved'),
                             child: const Text(
                               'APPROVE',
                               style: TextStyle(
                                 fontWeight: FontWeight.w900,
-                                color: Colors.white,
                                 letterSpacing: 1.0,
                               ),
                             ),
@@ -798,9 +750,7 @@ class _AiQuizSwitchState extends State<_AiQuizSwitch> {
       decoration: BoxDecoration(
         color: PUi.surface(d),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: PUi.border(d)),
-        boxShadow: PUi.softShadow(d),
-      ),
+        border: Border.all(color: PUi.border(d)),),
       child: SwitchListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

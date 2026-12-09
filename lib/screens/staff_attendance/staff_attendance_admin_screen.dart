@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -163,8 +164,8 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    final text = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    final bg = TD.bg(isDark);
+    final text = TD.ink(isDark);
     final primary = Theme.of(context).primaryColor;
 
     if (_loading) {
@@ -216,9 +217,6 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
           text,
           TabBar(
             isScrollable: true,
-            labelColor: primary,
-            unselectedLabelColor: Colors.grey,
-            indicatorColor: primary,
             tabs: [
               const Tab(text: 'Register'),
               const Tab(text: 'Gate scan'),
@@ -228,8 +226,7 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
                     : 'Phones (${_pendingPhones.length})',
               ),
               const Tab(text: 'Setup'),
-            ],
-          ),
+            ],),
         ),
         body: TabBarView(
           children: [
@@ -253,12 +250,7 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
       title,
       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
     ),
-    backgroundColor: bg,
-    foregroundColor: text,
-    elevation: 0,
-    centerTitle: true,
-    bottom: bottom,
-  );
+    bottom: bottom,);
 
   // --- Register --------------------------------------------------------------
   Widget _registerTab(bool isDark, Color text, Color primary) {
@@ -391,8 +383,7 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
     }
 
     return Card(
-      elevation: 0,
-      color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      color: TD.card(isDark),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
@@ -427,8 +418,7 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
         ),
         trailing: _isAdmin ? const Icon(Icons.more_vert_rounded) : null,
         onTap: _isAdmin ? () => _rowActions(st, r) : null,
-      ),
-    );
+      ),);
   }
 
   Future<void> _rowActions(
@@ -588,7 +578,7 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
       if (!mounted) return;
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(okMsg), backgroundColor: Colors.green),
+        SnackBar(content: Text(okMsg)),
       );
     } catch (e) {
       if (!mounted) return;
@@ -744,7 +734,6 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
             ),
           for (final p in _pendingPhones)
             Card(
-              elevation: 0,
               child: ListTile(
                 leading: const Icon(Icons.smartphone_rounded),
                 title: Text(_staffName(p['staff_id'].toString())),
@@ -774,8 +763,7 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
                           ),
                         ],
                       ),
-              ),
-            ),
+              ),),
         ],
       ),
     );

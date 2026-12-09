@@ -224,14 +224,8 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
 
   // Helper to safely parse the Hex Color from the Database
   Color _getSchoolColor(Map<String, dynamic> school, Color fallback) {
-    String? hexStr = school['brand_color'];
-    if (hexStr != null && hexStr.isNotEmpty) {
-      try {
-        hexStr = hexStr.replaceAll('#', '');
-        if (hexStr.length == 6) hexStr = 'FF$hexStr';
-        return Color(int.parse(hexStr, radix: 16));
-      } catch (_) {}
-    }
+    // Soft Pastel: the school brand colour is only for IDs, report cards and
+    // receipts, so screens use the app theme instead.
     return fallback;
   }
 
@@ -283,17 +277,7 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
           border: Border.all(
             color: isSelected ? schoolColor : PUi.border(isDark),
             width: isSelected ? 2 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: isSelected
-                  ? schoolColor.withValues(alpha: 0.22)
-                  : Colors.black.withValues(alpha: isDark ? 0 : 0.05),
-              blurRadius: isSelected ? 22 : 16,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
+          ),),
         child: Column(
           children: [
             // School band

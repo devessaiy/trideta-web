@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -36,6 +37,7 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
   String _schoolName = "Loading...";
   String _schoolAddress = "Loading...";
   String? _logoUrl;
+  Color? _brand; // school brand colour: receipts only
 
   double _currentBalance = 0.0;
   double _previousBalance = 0.0;
@@ -83,7 +85,7 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
         // 1. Fetch School Details & Fallback Session
         final school = await supabase
             .from('schools')
-            .select('name, address, logo_url, current_session')
+            .select('name, address, logo_url, current_session, brand_color')
             .eq('id', schoolId)
             .single();
 
@@ -95,6 +97,7 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
           _schoolName = school['name'] ?? "School Name";
           _schoolAddress = school['address'] ?? "School Address";
           _logoUrl = school['logo_url'];
+          _brand = TD.parseHex(school['brand_color'], fallback: schoolBrand.value);
         });
 
         // 2. What the student owed before this payment, what was paid, and what
@@ -404,7 +407,7 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF1F4F8);
+    Color bgColor = TD.bg(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     if (_isLoadingData) {
@@ -467,25 +470,18 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
               width: double.infinity,
               height: 55,
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green.shade600,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  elevation: 0,
-                ),
+                style: ElevatedButton.styleFrom(),
                 onPressed: _busy ? null : _downloadWebPdf,
                 icon: _busy
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: TridetaLoader(color: Colors.white),
+                        child: TridetaLoader(),
                       )
-                    : const Icon(Icons.print_rounded, color: Colors.white),
+                    : const Icon(Icons.print_rounded),
                 label: Text(
                   _busy ? "PREPARING..." : "PRINT / DOWNLOAD RECEIPT",
                   style: const TextStyle(
-                    color: Colors.white,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5,
                   ),
@@ -501,12 +497,7 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _connected
                       ? Colors.green.shade600
-                      : Colors.grey.shade400,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  elevation: 0,
-                ),
+                      : Colors.grey.shade400,),
                 onPressed: _connected
                     ? () => _printReceipt(amountFormatted, dateFormatted)
                     : null,
@@ -534,13 +525,7 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    elevation: 0,
-                  ),
+                  style: ElevatedButton.styleFrom(),
                   onPressed: _busy
                       ? null
                       : () => _share(true), // Sharing as PDF
@@ -548,13 +533,12 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: TridetaLoader(color: Colors.white),
+                          child: TridetaLoader(),
                         )
-                      : const Icon(Icons.share_rounded, color: Colors.white),
+                      : const Icon(Icons.share_rounded),
                   label: Text(
                     _busy ? "GENERATING..." : "SHARE DIGITAL RECEIPT",
                     style: const TextStyle(
-                      color: Colors.white,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.5,
                     ),
@@ -581,15 +565,10 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
           "Digital Receipt",
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-        elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
           onPressed: () => Navigator.pop(context),
-        ),
-      ),
+        ),),
       // 🚨 SHAPE-SHIFTER: LayoutBuilder
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -603,11 +582,11 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
                     color: bgColor,
                     border: Border(
                       left: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                       right: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                     ),
@@ -631,15 +610,8 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-          ),
-        ],
-      ),
+        color: TD.card(isDark),
+        borderRadius: BorderRadius.circular(20),),
       child: Row(
         children: [
           Container(
@@ -698,21 +670,13 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
       width: 320,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(4),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
+        borderRadius: BorderRadius.circular(4),),
       child: Column(
         children: [
           Container(
             height: 6,
             width: double.infinity,
-            color: primaryColor.withValues(alpha: 0.8),
+            color: _brand ?? schoolBrand.value, // receipts keep the school brand colour
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),

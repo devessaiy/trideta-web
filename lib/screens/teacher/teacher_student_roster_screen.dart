@@ -158,9 +158,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("Attendance saved successfully!"),
-            backgroundColor: Colors.green,
-          ),
+            content: Text("Attendance saved successfully!"),),
         );
         setState(() => _isLoading = false);
       }
@@ -207,16 +205,11 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
   Future<void> _showScannerActionPopup(Map<String, dynamic> student) async {
     final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
     Color primaryColor = Theme.of(context).primaryColor;
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (_attendanceState.containsKey(student['id'].toString())) {
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
           title: const Text(
             "Already Marked",
             style: TextStyle(fontWeight: FontWeight.bold),
@@ -232,8 +225,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
-          ],
-        ),
+          ],),
       );
       return;
     }
@@ -246,10 +238,6 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
-            backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
             title: Text(
               "${student['first_name']} ${student['last_name']}",
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
@@ -283,13 +271,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
                 ),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+                style: FilledButton.styleFrom(),
                 onPressed: () async {
                   Navigator.pop(ctx);
                   try {
@@ -311,9 +293,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
                         SnackBar(
                           content: Text(
                             "${student['first_name']} marked $selectedStatus",
-                          ),
-                          backgroundColor: Colors.green,
-                        ),
+                          ),),
                       );
                     }
                   } catch (e) {
@@ -332,8 +312,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
-            ],
-          );
+            ],);
         },
       ),
     );
@@ -422,15 +401,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
                         ),
                         child: TabBar(
                           controller: _tabController,
-                          labelColor: Colors.white,
-                          unselectedLabelColor: PUi.muted(isDark),
-                          indicatorSize: TabBarIndicatorSize.tab,
-                          dividerColor: Colors.transparent,
                           splashBorderRadius: BorderRadius.circular(40),
-                          indicator: BoxDecoration(
-                            color: primaryColor,
-                            borderRadius: BorderRadius.circular(40),
-                          ),
                           tabs: const [
                             Tab(
                               height: 42,
@@ -466,8 +437,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
                                 ],
                               ),
                             ),
-                          ],
-                        ),
+                          ],),
                       ),
 
                       // ─── TABS CONTENT ───
@@ -557,9 +527,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
                 decoration: BoxDecoration(
                   color: cardColor,
                   borderRadius: BorderRadius.circular(26),
-                  border: Border.all(color: PUi.border(isDark)),
-                  boxShadow: PUi.softShadow(isDark),
-                ),
+                  border: Border.all(color: PUi.border(isDark)),),
                 child: Theme(
                   data: Theme.of(
                     context,
@@ -744,15 +712,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
                 height: 250,
                 decoration: BoxDecoration(
                   border: Border.all(color: primaryColor, width: 3),
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: [
-                    BoxShadow(
-                      color: primaryColor.withValues(alpha: 0.2),
-                      blurRadius: 20,
-                      spreadRadius: 5,
-                    ),
-                  ],
-                ),
+                  borderRadius: BorderRadius.circular(28),),
               ),
             ),
             Positioned(
@@ -828,9 +788,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: PUi.border(isDark)),
-        boxShadow: PUi.softShadow(isDark),
-      ),
+        border: Border.all(color: PUi.border(isDark)),),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           isExpanded: true,
@@ -931,8 +889,6 @@ void showStudentQrCode(
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       contentPadding: const EdgeInsets.all(30),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -982,12 +938,7 @@ void showStudentQrCode(
             width: double.infinity,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: primaryColor,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
+                padding: const EdgeInsets.symmetric(vertical: 16),),
               onPressed: () async {
                 final Uint8List? imageBytes = await screenshotController
                     .capture();
@@ -1001,9 +952,7 @@ void showStudentQrCode(
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text("QR Code saved to Gallery!"),
-                          backgroundColor: Colors.green,
-                        ),
+                          content: Text("QR Code saved to Gallery!"),),
                       );
                     }
                   } catch (e) {
@@ -1022,7 +971,6 @@ void showStudentQrCode(
               },
               icon: const Icon(
                 Icons.download_rounded,
-                color: Colors.white,
                 size: 20,
               ),
               label: const Text(
@@ -1032,7 +980,6 @@ void showStudentQrCode(
             ),
           ),
         ],
-      ),
-    ),
+      ),),
   );
 }

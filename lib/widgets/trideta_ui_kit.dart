@@ -1,81 +1,62 @@
 import 'dart:math' as math;
 import 'package:trideta_v2/services/photo_store.dart';
+import 'package:trideta_v2/theme/t.dart';
 
 import 'package:material_ui/material_ui.dart';
 
 // =============================================================================
 // TRIDETA — SHARED VISUAL KIT (parent, teacher and later dashboards)
-// Presentation helpers only: colors, cards, buttons, illustrations.
-// Nothing in here reads data, calls services or navigates.
+// Presentation helpers only. Since the Soft Pastel redesign (Dec 2026) every
+// colour here comes from the design tokens in lib/theme/t.dart, so older
+// screens built on this kit follow the new look automatically.
 // =============================================================================
 
 class PUi {
   PUi._();
 
-  // ---- Palette (matches the login screen: soft off-white, ink, blue-grey) ----
-  static Color bg(bool d) =>
-      d ? const Color(0xFF0F1512) : const Color(0xFFF8FAF8);
-  static Color surface(bool d) => d ? const Color(0xFF1A211D) : Colors.white;
-  static Color surfaceAlt(bool d) =>
-      d ? const Color(0xFF232C27) : const Color(0xFFEFF3F0);
-  static Color border(bool d) => d ? Colors.white12 : const Color(0xFFE3EAF2);
-  static Color ink(bool d) => d ? Colors.white : const Color(0xFF0B1B14);
-  static Color muted(bool d) =>
-      d ? const Color(0xFF9AA7B5) : const Color(0xFF5F7396);
+  // ---- Palette (Soft Pastel tokens) ----
+  static Color bg(bool d) => TD.bg(d);
+  static Color surface(bool d) => TD.card(d);
+  static Color surfaceAlt(bool d) => TD.chip(d);
+  static Color border(bool d) => Colors.transparent;
+  static Color ink(bool d) => TD.ink(d);
+  static Color muted(bool d) => TD.muted(d);
 
-  /// A soft wash of [c] used behind icons, chips and highlights.
-  static Color tint(Color c, bool d, [double light = 0.1]) =>
-      c.withValues(alpha: d ? light + 0.07 : light);
+  /// Soft wash behind icons and chips: a neutral white chip in the new design.
+  static Color tint(Color c, bool d, [double light = 0.1]) => TD.chip(d);
 
-  static List<BoxShadow> softShadow(bool d) => d
-      ? const <BoxShadow>[]
-      : [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ];
+  /// The design is flat: no shadows.
+  static List<BoxShadow> softShadow(bool d) => const <BoxShadow>[];
 
   // ---- Typography ----
-  static TextStyle title(bool d, {double size = 28}) => TextStyle(
-    fontSize: size,
-    fontWeight: FontWeight.w800,
-    letterSpacing: -1,
-    height: 1.1,
-    color: ink(d),
-  );
+  static TextStyle title(bool d, {double size = 28}) => TD.h(d, size: size);
 
-  static TextStyle sectionLabel(bool d) => TextStyle(
-    fontSize: 11.5,
-    fontWeight: FontWeight.w800,
-    letterSpacing: 1.3,
-    color: muted(d),
-  );
+  static TextStyle sectionLabel(bool d) => TD.label(d);
 
-  // ---- Pill buttons ----
+  static bool _isLegacyPrimary(Color c) =>
+      c == TD.legacyPrimary(false) || c == TD.legacyPrimary(true);
+
+  // ---- Pill buttons (black in light mode, white in dark mode) ----
   static ButtonStyle filledPill(Color c, {double height = 52}) =>
       FilledButton.styleFrom(
-        backgroundColor: c,
-        foregroundColor: Colors.white,
+        backgroundColor: _isLegacyPrimary(c) ? null : c,
+        foregroundColor: _isLegacyPrimary(c) ? null : Colors.white,
         minimumSize: Size(0, height),
         shape: const StadiumBorder(),
-        elevation: 0,
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-      );
+        textStyle: TD.button(),);
 
   static ButtonStyle outlinedPill(Color c, {double height = 52}) =>
       OutlinedButton.styleFrom(
-        foregroundColor: c,
+        foregroundColor: _isLegacyPrimary(c) ? null : c,
         minimumSize: Size(0, height),
-        side: BorderSide(color: c, width: 1.2),
+        side: BorderSide.none,
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        textStyle: TD.button(),
       );
 }
 
 // -----------------------------------------------------------------------------
-// Soft corner circles behind a page (same idea as the login screen)
+// Page backdrop. The old soft corner circles are gone in the new design.
 // -----------------------------------------------------------------------------
 class PBackdrop extends StatelessWidget {
   final Color accent;
@@ -83,39 +64,11 @@ class PBackdrop extends StatelessWidget {
   const PBackdrop({super.key, required this.accent, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
-    final tint = accent.withValues(alpha: d ? 0.14 : 0.09);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned(top: -120, left: -120, child: _SoftCircle(280, tint)),
-        Positioned(bottom: -150, right: -150, child: _SoftCircle(320, tint)),
-        child,
-      ],
-    );
-  }
-}
-
-class _SoftCircle extends StatelessWidget {
-  final double size;
-  final Color color;
-  const _SoftCircle(this.size, this.color);
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => child;
 }
 
 // -----------------------------------------------------------------------------
-// Rounded surface card (optionally tappable)
+// Rounded surface card (optionally tappable): grey 28 px card, flat.
 // -----------------------------------------------------------------------------
 class PCard extends StatelessWidget {
   final Widget child;
@@ -141,34 +94,29 @@ class PCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
-    final br = BorderRadius.circular(radius);
-    return Container(
-      decoration: BoxDecoration(
-        color: color ?? PUi.surface(d),
+    final d = TD.dark(context);
+    final br = BorderRadius.circular(radius < 20 ? radius : TD.rCard);
+    // A coloured border was the old "selected" cue; keep it as an ink outline.
+    final selected = borderColor != null &&
+        borderColor != Colors.transparent &&
+        borderWidth > 1;
+    return Material(
+      color: color ?? TD.card(d),
+      shape: RoundedRectangleBorder(
         borderRadius: br,
-        border: Border.all(
-          color: borderColor ?? PUi.border(d),
-          width: borderWidth,
-        ),
-        boxShadow: shadow ? PUi.softShadow(d) : null,
+        side: selected ? BorderSide(color: TD.ink(d), width: 1.6) : BorderSide.none,
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: br,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: br,
-          child: Padding(padding: padding, child: child),
-        ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: padding, child: child),
       ),
     );
   }
 }
 
 // -----------------------------------------------------------------------------
-// Round icon on a tinted background
+// Icon on a white rounded chip
 // -----------------------------------------------------------------------------
 class PIconBadge extends StatelessWidget {
   final IconData icon;
@@ -186,15 +134,17 @@ class PIconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
+    final d = TD.dark(context);
+    // Ink icons everywhere (as in the design); red stays red so danger reads.
+    final semantic = color.r > 0.7 && color.g < 0.45 && color.b < 0.45;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: PUi.tint(color, d, 0.12),
+        borderRadius: BorderRadius.circular(size * 0.34),
+        color: TD.chip(d) == Colors.white ? Colors.white : TD.chip(d),
       ),
-      child: Icon(icon, color: color, size: iconSize),
+      child: Icon(icon, color: semantic ? TD.danger(d) : TD.ink(d), size: iconSize),
     );
   }
 }
@@ -218,14 +168,13 @@ class PPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
-    final fg = filled ? Colors.white : color;
+    final d = TD.dark(context);
+    final legacy = color == TD.legacyPrimary(d) || color == TD.ink(d);
+    final bg = filled ? (legacy ? TD.ink(d) : color) : TD.chip(d);
+    final fg = filled ? (legacy ? TD.onInk(d) : Colors.white) : (legacy ? TD.ink(d) : color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: filled ? color : PUi.tint(color, d, 0.12),
-        borderRadius: BorderRadius.circular(30),
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -240,9 +189,9 @@ class PPill extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: fg,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.3,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.4,
               ),
             ),
           ),
@@ -253,7 +202,7 @@ class PPill extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// Avatar with a coloured ring (photo or initial)
+// Avatar (photo or initial) on a pastel circle
 // -----------------------------------------------------------------------------
 class PAvatar extends StatelessWidget {
   final String initial;
@@ -275,33 +224,20 @@ class PAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: ringColor, width: 2),
-      ),
-      child: CircleAvatar(
-        radius: radius,
-        backgroundColor: backgroundColor ?? ringColor.withValues(alpha: 0.15),
-        backgroundImage: imageUrl.isNotEmpty ? PhotoStore.image(imageUrl) : null,
-        child: imageUrl.isEmpty
-            ? Text(
-                initial,
-                style: TextStyle(
-                  color: initialColor ?? ringColor,
-                  fontWeight: FontWeight.w800,
-                  fontSize: radius * 0.8,
-                ),
-              )
-            : null,
-      ),
+    final d = TD.dark(context);
+    return CircleAvatar(
+      radius: radius + 3,
+      backgroundColor: TD.mint(d),
+      backgroundImage: imageUrl.isNotEmpty ? PhotoStore.image(imageUrl) : null,
+      child: imageUrl.isEmpty
+          ? Text(initial, style: TD.h(d, size: radius * 0.8))
+          : null,
     );
   }
 }
 
 // -----------------------------------------------------------------------------
-// Empty state with the study illustration
+// Empty state: round icon chip + title + message
 // -----------------------------------------------------------------------------
 class PEmptyState extends StatelessWidget {
   final String title;
@@ -319,42 +255,26 @@ class PEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
+    final d = TD.dark(context);
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: illustrationWidth,
-            child: AspectRatio(
-              aspectRatio: 300 / 190,
-              child: CustomPaint(
-                painter: PScenePainter(
-                  scene: PScene.hero,
-                  line: accent,
-                  tint: accent.withValues(alpha: d ? 0.16 : 0.10),
-                  paper: PUi.bg(d),
-                ),
-              ),
-            ),
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(color: TD.card(d), shape: BoxShape.circle),
+            child: Icon(Icons.inbox_rounded, size: 32, color: TD.ink(d)),
           ),
-          const SizedBox(height: 20),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: PUi.ink(d),
-            ),
-          ),
+          const SizedBox(height: 16),
+          Text(title, textAlign: TextAlign.center, style: TD.h(d, size: 18)),
           if (message != null) ...[
             const SizedBox(height: 6),
             Text(
               message!,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.5, color: PUi.muted(d)),
+              style: TD.u(d, size: 14),
             ),
           ],
         ],

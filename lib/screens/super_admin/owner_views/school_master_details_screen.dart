@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -123,7 +124,6 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text("$label ${_school['name']}?"),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -151,8 +151,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(label),
           ),
-        ],
-      ),
+        ],),
     );
 
     if (confirmed != true) return;
@@ -166,7 +165,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("School status updated to ${newStatus.toUpperCase()}"), backgroundColor: Colors.green),
+          SnackBar(content: Text("School status updated to ${newStatus.toUpperCase()}")),
         );
       }
       await _fetchAll();
@@ -187,7 +186,6 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(newValue ? "Grant Free Access?" : "Revoke Free Access?"),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -210,8 +208,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Confirm")),
-        ],
-      ),
+        ],),
     );
 
     if (confirmed != true) return;
@@ -225,7 +222,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(newValue ? "Free access granted" : "Free access revoked"), backgroundColor: Colors.green),
+          SnackBar(content: Text(newValue ? "Free access granted" : "Free access revoked")),
         );
       }
       await _fetchAll();
@@ -242,7 +239,6 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(activate ? "Activate Staff Attendance?" : "Deactivate Staff Attendance?"),
         content: Text(
           activate
@@ -253,8 +249,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(activate ? "Activate" : "Deactivate")),
-        ],
-      ),
+        ],),
     );
     if (confirmed != true) return;
 
@@ -267,9 +262,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(activate ? "Staff attendance activated" : "Staff attendance deactivated"),
-            backgroundColor: Colors.green,
-          ),
+            content: Text(activate ? "Staff attendance activated" : "Staff attendance deactivated"),),
         );
       }
       await _fetchAll();
@@ -285,8 +278,8 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
   // ── PAYMENT SHEET ───────────────────────────────────────────────
 
   void _showPaymentBottomSheet(Color primaryColor, bool isDark) {
-    Color sheetColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black87;
+    Color sheetColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
 
     final amountController = TextEditingController();
     final referenceController = TextEditingController();
@@ -327,7 +320,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                   const SizedBox(height: 8),
                   Text(
                     "Logs the transaction, activates the school, and updates the subscription expiry date.",
-                    style: TextStyle(fontSize: 13, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, height: 1.4),
+                    style: TextStyle(fontSize: 13, color: TD.muted(isDark), height: 1.4),
                   ),
                   const SizedBox(height: 24),
                   TextField(
@@ -405,10 +398,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                     width: double.infinity,
                     height: 55,
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                      ),
+                      style: FilledButton.styleFrom(),
                       onPressed: isSaving
                           ? null
                           : () async {
@@ -445,9 +435,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                                   Navigator.pop(ctx);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text("Payment securely recorded & school activated!"),
-                                      backgroundColor: Colors.green,
-                                    ),
+                                      content: Text("Payment securely recorded & school activated!"),),
                                   );
                                   _fetchAll();
                                 }
@@ -462,7 +450,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                             },
                       icon: isSaving ? const SizedBox.shrink() : const Icon(Icons.check_circle_rounded),
                       label: isSaving
-                          ? const TridetaLoader(color: Colors.white)
+                          ? const TridetaLoader()
                           : const Text("AUTHORIZE PAYMENT", style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.0)),
                     ),
                   ),
@@ -696,9 +684,6 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: primaryColor,
-        elevation: 4,
-        shape: const StadiumBorder(),
         onPressed: () => _showPaymentBottomSheet(primaryColor, isDark),
         icon: const Icon(Icons.add_card_rounded, color: Colors.white),
         label: const Text(
@@ -708,8 +693,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
             fontWeight: FontWeight.bold,
             letterSpacing: 1,
           ),
-        ),
-      ),
+        ),),
     );
   }
 
@@ -956,14 +940,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                       height: 80 * heightFactor,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
-                        gradient: LinearGradient(
-                          colors: [
-                            primaryColor,
-                            primaryColor.withValues(alpha: 0.4),
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
+                        color: primaryColor,
                       ),
                     ),
                     const SizedBox(height: 8),

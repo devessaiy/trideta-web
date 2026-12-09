@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/docs_storage.dart';
 
 const List<String> kMonthsShort = [
@@ -55,8 +56,6 @@ void showDocSnack(BuildContext context, String message, {bool error = false}) {
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       contentPadding: const EdgeInsets.all(24),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -75,7 +74,7 @@ void showDocSnack(BuildContext context, String message, {bool error = false}) {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w900,
-              color: isDark ? Colors.white : Colors.black87,
+              color: TD.ink(isDark),
               letterSpacing: -0.5,
             ),
           ),
@@ -85,7 +84,7 @@ void showDocSnack(BuildContext context, String message, {bool error = false}) {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
-              color: isDark ? Colors.white70 : Colors.grey.shade600,
+              color: TD.muted(isDark),
               height: 1.4,
               fontWeight: FontWeight.w500,
             ),
@@ -95,13 +94,7 @@ void showDocSnack(BuildContext context, String message, {bool error = false}) {
             width: double.infinity,
             height: 50,
             child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: primaryColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 0,
-              ),
+              style: FilledButton.styleFrom(),
               onPressed: () => Navigator.pop(ctx),
               child: const Text(
                 "OKAY",
@@ -113,8 +106,7 @@ void showDocSnack(BuildContext context, String message, {bool error = false}) {
             ),
           ),
         ],
-      ),
-    ),
+      ),),
   );
 }
 
@@ -198,7 +190,7 @@ class LabeledDropdown<T> extends StatelessWidget {
           value: value,
           items: items,
           onChanged: onChanged,
-          dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          dropdownColor: TD.card(isDark),
           icon: Icon(
             Icons.arrow_drop_down_rounded,
             color: Theme.of(context).primaryColor,
@@ -240,9 +232,7 @@ class PdfPickerTile extends StatelessWidget {
         backgroundColor: (has ? Colors.redAccent : primaryColor).withValues(
           alpha: 0.05,
         ),
-        side: BorderSide.none,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
+        side: BorderSide.none,),
     );
   }
 }

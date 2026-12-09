@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 class TeacherDashboardCarousel extends StatefulWidget {
   final Map<String, dynamic>? latestAlert;
@@ -142,62 +143,41 @@ class _TeacherDashboardCarouselState extends State<TeacherDashboardCarousel> {
     required bool isAlert,
   }) {
     final bool d = widget.isDark;
-
+    final Color bg = isAlert
+        ? TD.yellow(d)
+        : TD.pastel(2 + _carouselItems.length, d);
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      decoration: BoxDecoration(
-        color: PUi.surface(d),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-          color: isAlert ? color.withValues(alpha: 0.45) : PUi.border(d),
-          width: isAlert ? 1.5 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: isAlert ? 0.16 : 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+      margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(TD.rCard)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          TChip(icon: icon, color: isAlert && color == Colors.redAccent ? TD.danger(d) : null),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isAlert)
+                  Text('LATEST ANNOUNCEMENT', style: TD.label(d).copyWith(color: TD.ink(d), fontSize: 11.5)),
+                Text(
+                  isAlert ? title.replaceFirst('LATEST: ', '') : title,
+                  style: TD.t(d),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  description,
+                  style: TD.u(d),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
         ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            PIconBadge(icon: icon, color: color, size: 58, iconSize: 28),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: isAlert ? color : PUi.ink(d),
-                      letterSpacing: -0.2,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: PUi.muted(d),
-                      height: 1.4,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -205,36 +185,30 @@ class _TeacherDashboardCarouselState extends State<TeacherDashboardCarousel> {
   @override
   Widget build(BuildContext context) {
     if (_carouselItems.isEmpty) return const SizedBox.shrink();
-
+    final d = widget.isDark;
     return Column(
       children: [
         SizedBox(
-          height: 145,
+          height: 112,
           child: PageView.builder(
             controller: _pageController,
-            onPageChanged: (index) {
-              setState(() => _currentPage = index);
-            },
+            onPageChanged: (index) => setState(() => _currentPage = index),
             itemCount: _carouselItems.length,
-            itemBuilder: (context, index) {
-              return _carouselItems[index];
-            },
+            itemBuilder: (context, index) => _carouselItems[index],
           ),
         ),
-        const SizedBox(height: 12),
-        // ─── PAGINATION DOTS ───
+        const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(_carouselItems.length, (index) {
+            final on = _currentPage == index;
             return AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              margin: const EdgeInsets.symmetric(horizontal: 4),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
               height: 6,
-              width: _currentPage == index ? 24 : 6,
+              width: on ? 22 : 6,
               decoration: BoxDecoration(
-                color: _currentPage == index
-                    ? widget.primaryColor
-                    : PUi.border(widget.isDark),
+                color: on ? TD.ink(d) : (d ? const Color(0xFF3A3B40) : const Color(0xFFD7D9DE)),
                 borderRadius: BorderRadius.circular(3),
               ),
             );

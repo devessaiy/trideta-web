@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trideta_v2/main.dart'; // IMPORTED TO SYNC THE GLOBAL THEME
@@ -11,8 +12,8 @@ class ColorPickerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black87;
+    Color bgColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
 
     // 🚨 18 Premium Theme Colors
     final List<Map<String, dynamic>> themeColors = [
@@ -70,7 +71,7 @@ class ColorPickerSheet extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           const Text(
-            "Select a primary color to match your school's brand. This will immediately update the theme across your entire dashboard.",
+            "Pick your school's brand colour. It is used on ID cards, report cards and receipts; the app itself keeps its own look.",
             style: TextStyle(color: Colors.grey, fontSize: 13, height: 1.5),
           ),
           const SizedBox(height: 25),
@@ -125,15 +126,7 @@ class ColorPickerSheet extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: isSelected
                             ? Border.all(color: textColor, width: 3)
-                            : null,
-                        boxShadow: [
-                          BoxShadow(
-                            color: c.withValues(alpha: 0.4),
-                            blurRadius: 8,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
+                            : null,),
                       child: isSelected
                           ? const Icon(Icons.check, color: Colors.white)
                           : null,

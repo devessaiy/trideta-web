@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,7 +95,7 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
     bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Premium matte backgrounds
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
+    Color bgColor = TD.bg(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     Widget mainContent = Column(
@@ -107,7 +108,7 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
             decoration: InputDecoration(
               hintText: "Search name or role...",
               hintStyle: TextStyle(
-                color: isDark ? Colors.white38 : Colors.grey[400],
+                color: TD.faint(isDark),
                 fontSize: 14,
               ),
               prefixIcon: Icon(
@@ -168,12 +169,7 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
         title: const Text(
           "Staff Directory",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: isDark ? Colors.white : Colors.black87,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -185,7 +181,7 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
                     color: bgColor,
                     border: Border.symmetric(
                       vertical: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),
@@ -209,13 +205,11 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
             _fetchStaff();
           }
         },
-        backgroundColor: primaryColor,
         icon: const Icon(Icons.person_add_alt_1_rounded, color: Colors.white),
         label: const Text(
           "NEW STAFF",
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-      ),
+        ),),
     );
   }
 
@@ -227,7 +221,7 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
           Icon(
             Icons.groups_rounded,
             size: 80,
-            color: isDark ? Colors.white10 : Colors.grey[300],
+            color: TD.line(isDark),
           ),
           const SizedBox(height: 15),
           Text(
@@ -324,7 +318,7 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
                 child: Text(
                   designation,
                   style: TextStyle(
-                    color: isDark ? Colors.white54 : Colors.grey[600],
+                    color: TD.muted(isDark),
                     fontSize: 13,
                   ),
                   maxLines: 1,
@@ -356,7 +350,7 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
           padding: const EdgeInsets.only(left: 89, right: 24),
           child: Divider(
             height: 1,
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
           ),
         ),
       ],

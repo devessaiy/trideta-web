@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/term_balances.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -194,12 +195,9 @@ class _AlertsScreenState extends State<AlertsScreen>
   }
 
   Future<void> _deleteSelectedAlerts() async {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
     bool? confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
           "Delete Alerts?",
           style: TextStyle(
@@ -217,19 +215,14 @@ class _AlertsScreenState extends State<AlertsScreen>
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+              backgroundColor: Colors.redAccent,),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
               "Delete",
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
-        ],
-      ),
+        ],),
     );
 
     if (confirm == true) {
@@ -263,8 +256,6 @@ class _AlertsScreenState extends State<AlertsScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Row(
           children: [
             Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
@@ -278,7 +269,7 @@ class _AlertsScreenState extends State<AlertsScreen>
         content: Text(
           "The system will automatically calculate the wallet balance of every student. Only parents with an outstanding balance for $_currentTerm, $_currentSession will receive this alert, in the app and as a phone notification.",
           style: TextStyle(
-            color: isDark ? Colors.white70 : Colors.black87,
+            color: TD.ink(isDark),
             height: 1.5,
           ),
         ),
@@ -296,12 +287,7 @@ class _AlertsScreenState extends State<AlertsScreen>
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.redAccent,
               foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),),
             onPressed: () {
               Navigator.pop(ctx);
               _executeDebtorAlert();
@@ -312,8 +298,7 @@ class _AlertsScreenState extends State<AlertsScreen>
               style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
             ),
           ),
-        ],
-      ),
+        ],),
     );
   }
 
@@ -396,7 +381,7 @@ class _AlertsScreenState extends State<AlertsScreen>
         builder: (context, setModalState) {
           return Container(
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF121212) : Colors.white,
+              color: TD.bg(isDark),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(30),
               ),
@@ -525,13 +510,7 @@ class _AlertsScreenState extends State<AlertsScreen>
                   width: double.infinity,
                   height: 55,
                   child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 0,
-                    ),
+                    style: FilledButton.styleFrom(),
                     onPressed: isSubmitting
                         ? null
                         : () async {
@@ -587,14 +566,13 @@ class _AlertsScreenState extends State<AlertsScreen>
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: TridetaLoader(color: Colors.white),
+                            child: TridetaLoader(),
                           )
-                        : const Icon(Icons.send_rounded, color: Colors.white),
+                        : const Icon(Icons.send_rounded),
                     label: Text(
                       isSubmitting ? "POSTING..." : "POST ALERT",
                       style: const TextStyle(
                         fontWeight: FontWeight.w900,
-                        color: Colors.white,
                         letterSpacing: 1.0,
                       ),
                     ),
@@ -714,23 +692,7 @@ class _AlertsScreenState extends State<AlertsScreen>
                     ),
                     child: TabBar(
                       controller: _tabController,
-                      dividerColor: Colors.transparent,
-                      indicatorSize: TabBarIndicatorSize.tab,
                       splashBorderRadius: BorderRadius.circular(40),
-                      indicator: BoxDecoration(
-                        color: primaryColor,
-                        borderRadius: BorderRadius.circular(40),
-                      ),
-                      labelColor: Colors.white,
-                      unselectedLabelColor: PUi.muted(isDark),
-                      labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
-                      ),
-                      unselectedLabelStyle: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                      ),
                       tabs: const [
                         Tab(
                           height: 42,
@@ -742,8 +704,7 @@ class _AlertsScreenState extends State<AlertsScreen>
                           text: "Social",
                           iconMargin: EdgeInsets.zero,
                         ),
-                      ],
-                    ),
+                      ],),
                   ),
 
                   Expanded(
@@ -839,9 +800,7 @@ class _AlertsScreenState extends State<AlertsScreen>
         border: Border.all(
           color: textColor.withValues(alpha: 0.35),
           width: 1.5,
-        ),
-        boxShadow: PUi.softShadow(isDark),
-      ),
+        ),),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -903,9 +862,7 @@ class _AlertsScreenState extends State<AlertsScreen>
                 style: FilledButton.styleFrom(
                   backgroundColor: textColor,
                   foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: const StadiumBorder(),
-                ),
+                  shape: const StadiumBorder(),),
                 onPressed: _isSendingDebtorAlert ? null : _showDebtorOptions,
                 icon: _isSendingDebtorAlert
                     ? const SizedBox(
@@ -1118,9 +1075,7 @@ class _CollapsibleAlertCardState extends State<_CollapsibleAlertCard> {
                 ? widget.primaryColor.withValues(alpha: 0.6)
                 : PUi.border(d),
             width: widget.isSelected ? 1.6 : 1,
-          ),
-          boxShadow: PUi.softShadow(d),
-        ),
+          ),),
         child: Material(
           color: Colors.transparent,
           borderRadius: br,

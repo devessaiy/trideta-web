@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 
@@ -478,20 +479,8 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primaryColor.withValues(alpha: 0.88), primaryColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withValues(alpha: 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
+        color: TD.mint(TD.dark(context)),
+        borderRadius: BorderRadius.circular(30),),
       child: Stack(
         children: [
           Positioned(
@@ -504,8 +493,8 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
                 child: CustomPaint(
                   painter: PScenePainter(
                     scene: PScene.globe,
-                    line: Colors.white.withValues(alpha: 0.38),
-                    tint: Colors.white.withValues(alpha: 0.08),
+                    line: TD.chip(TD.dark(context)),
+                    tint: TD.chip(TD.dark(context)),
                     paper: primaryColor,
                   ),
                 ),
@@ -513,22 +502,22 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(
                       Icons.account_balance_wallet_rounded,
-                      color: Colors.white70,
+                      color: TD.muted(TD.dark(context)),
                       size: 16,
                     ),
                     SizedBox(width: 8),
                     Text(
                       "TOTAL REVENUE COLLECTED",
                       style: TextStyle(
-                        color: Colors.white70,
+                        color: TD.muted(TD.dark(context)),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.3,
@@ -536,34 +525,34 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
                     currencyFormat.format(_totalRevenue),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: TD.ink(TD.dark(context)),
                       fontSize: 36,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -1,
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                SizedBox(height: 24),
                 Row(
                   children: [
                     Expanded(
                       child: _buildStatItem("Active", _activeCount.toString()),
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: 10),
                     Expanded(
                       child: _buildStatItem(
                         "Free/Granted",
                         _freeGrantedCount.toString(),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: 10),
                     Expanded(
                       child: _buildStatItem(
                         "Expiring Soon",

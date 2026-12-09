@@ -225,7 +225,6 @@ class _SchoolVerificationReviewScreenState
         constraints: const BoxConstraints(maxWidth: 720),
         child: Card(
           margin: const EdgeInsets.only(bottom: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -304,7 +303,7 @@ class _SchoolVerificationReviewScreenState
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: busy || photo == null ? null : () => _review(s, true),
-                        style: FilledButton.styleFrom(backgroundColor: Colors.green),
+                        style: FilledButton.styleFrom(),
                         icon: const Icon(Icons.check_rounded),
                         label: const Text('Approve'),
                       ),
@@ -313,8 +312,7 @@ class _SchoolVerificationReviewScreenState
                 ),
               ],
             ),
-          ),
-        ),
+          ),),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -295,8 +296,6 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Row(
           children: [
             Icon(
@@ -320,7 +319,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
           style: TextStyle(
             height: 1.5,
             fontSize: 14,
-            color: isDark ? Colors.white70 : Colors.black87,
+            color: TD.ink(isDark),
           ),
         ),
         actions: [
@@ -333,11 +332,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
+              backgroundColor: Colors.redAccent,),
             onPressed: () {
               Navigator.pop(ctx);
               _executeAnnihilation();
@@ -350,8 +345,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
               ),
             ),
           ),
-        ],
-      ),
+        ],),
     );
   }
 
@@ -361,9 +355,9 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color surfaceColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
+    Color surfaceColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
     bool allSecured = _downloadedTables.length >= _tablesToExport.length;
 
     Widget mainContent = CustomScrollView(
@@ -411,9 +405,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
                           Text(
                             "Before terminating your Trideta service, you must securely download a CSV backup of all ${_tablesToExport.length} database tables below.",
                             style: TextStyle(
-                              color: isDark
-                                  ? Colors.white70
-                                  : Colors.grey.shade600,
+                              color: TD.muted(isDark),
                               height: 1.4,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -465,7 +457,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
         SliverToBoxAdapter(
           child: Divider(
             height: 1,
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
           ),
         ),
 
@@ -553,30 +545,22 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
                                 )
                               : FilledButton.icon(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: Colors.blue,
-                                    elevation: 0,
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 14,
                                       vertical: 8,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
+                                    ),),
                                   onPressed: _currentlyDownloading != null
                                       ? null
                                       : () => _downloadTable(tName, tLabel),
                                   icon: const Icon(
                                     Icons.download_rounded,
                                     size: 16,
-                                    color: Colors.white,
-                                  ),
+                                    ),
                                   label: const Text(
                                     "EXPORT",
                                     style: TextStyle(
                                       fontWeight: FontWeight.w900,
                                       fontSize: 11,
-                                      color: Colors.white,
                                       letterSpacing: 0.8,
                                     ),
                                   ),
@@ -590,7 +574,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
                       padding: const EdgeInsets.only(left: 88, right: 24),
                       child: Divider(
                         height: 1,
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                 ],
@@ -613,12 +597,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
         title: const Text(
           "Export & Termination Hub",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -630,7 +609,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
                     color: bgColor,
                     border: Border.symmetric(
                       vertical: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),
@@ -649,7 +628,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
           color: surfaceColor,
           border: Border(
             top: BorderSide(
-              color: isDark ? Colors.white10 : Colors.grey.shade200,
+              color: TD.line(isDark),
               width: 1,
             ),
           ),
@@ -660,12 +639,7 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
             height: 55,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.redAccent,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
+                backgroundColor: Colors.redAccent,),
               onPressed: _isDeleting
                   ? null
                   : () => _confirmAnnihilation(isDark),

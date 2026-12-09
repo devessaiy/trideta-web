@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:trideta_v2/screens/guest/guest_home_screen.dart';
 import 'package:trideta_v2/screens/guest/web_gate.dart';
@@ -12,7 +13,6 @@ import 'package:trideta_v2/services/notification_service.dart';
 import 'package:trideta_v2/services/app_update_gate.dart';
 import 'package:trideta_v2/firebase_options.dart';
 import 'package:trideta_v2/main.dart'; // Imports notifiers
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
 // ROUTING IMPORTS
 import 'package:trideta_v2/screens/auth/onboarding_screen.dart';
@@ -239,127 +239,91 @@ class _BootSplashScreenState extends State<BootSplashScreen>
     final double screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
-      backgroundColor: PUi.bg(isDark),
-      body: PBackdrop(
-        accent: _kSplashBlue,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // ─── FAINT STUDY ILLUSTRATION (static, painted once) ─────────
-            Positioned(
-              right: 0,
-              bottom: 96,
-              width: math.min(screenWidth * 0.62, 300.0),
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  child: AspectRatio(
-                    aspectRatio: 300 / 190,
-                    child: CustomPaint(
-                      painter: PScenePainter(
-                        scene: PScene.corner,
-                        line: _kSplashBlue.withValues(alpha: 0.4),
-                        tint: _kSplashBlue.withValues(alpha: 0.08),
-                        paper: PUi.bg(isDark),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+      backgroundColor: TD.bg(isDark),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Soft pastel circles (top-left mint, bottom-right lilac)
+          Positioned(
+            left: -170,
+            top: -150,
+            child: _circle(420, TD.mint(isDark)),
+          ),
+          Positioned(
+            right: -170,
+            bottom: -130,
+            child: _circle(math.min(screenWidth, 380.0), TD.purple(isDark)),
+          ),
 
-            // ─── CENTER CONTENT ───────────────────────────────────────────
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // TRUE APP LOGO IN A RINGED CIRCLE (only this part animates)
-                    RepaintBoundary(
-                      child: AnimatedBuilder(
-                        animation: _scaleAnimation,
-                        builder: (context, child) {
-                          return Transform.scale(
-                            scale: _scaleAnimation.value,
-                            child: child,
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _kSplashBlue.withValues(alpha: 0.4),
-                              width: 2,
-                            ),
-                          ),
-                          child: Container(
-                            width: 112,
-                            height: 112,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _kSplashBlue.withValues(
-                                    alpha: isDark ? 0.3 : 0.18,
-                                  ),
-                                  blurRadius: 26,
-                                  spreadRadius: 2,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: ClipOval(
-                              child: Image.asset(
-                                'assets/icon/trideta_icon.png',
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stack) =>
-                                    const Icon(
-                                      Icons.school_rounded,
-                                      size: 52,
-                                      color: _kSplashBlue,
-                                    ),
-                              ),
+          // ─── CENTER CONTENT ───────────────────────────────────────────
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // APP LOGO (only this part animates)
+                  RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _scaleAnimation,
+                      builder: (context, child) =>
+                          Transform.scale(scale: _scaleAnimation.value, child: child),
+                      child: Container(
+                        width: 96,
+                        height: 96,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                        ),
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/icon/trideta_icon.png',
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stack) => Container(
+                              color: TD.accent,
+                              alignment: Alignment.center,
+                              child: Text('T', style: TD.h(isDark, size: 40, color: Colors.white)),
                             ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 26),
-
-                    // App Name
-                    Text('Trideta', style: PUi.title(isDark, size: 36)),
-                    const SizedBox(height: 10),
-
-                    // Tagline
-                    Text(
-                      'Powerful and Intuitive School\nManagement Software',
+                  ),
+                  const SizedBox(height: 14),
+                  Text('Trideta', style: TD.h(isDark, size: 38)),
+                  const SizedBox(height: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 240),
+                    child: Text(
+                      'Powerful and intuitive school management software',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: PUi.muted(isDark),
-                        height: 1.5,
-                        letterSpacing: 0.2,
-                      ),
+                      style: TD.u(isDark, size: 15),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
+          ),
 
-            // ─── BOTTOM BRANDING ───────
-            const Positioned(
-              bottom: 40,
-              left: 0,
-              right: 0,
-              child: SkynexAnimatedBranding(),
-            ),
-          ],
-        ),
+          // ─── BOTTOM BRANDING ───────
+          const Positioned(
+            bottom: 36,
+            left: 0,
+            right: 0,
+            child: SkynexAnimatedBranding(),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _circle(double size, Color color) => IgnorePointer(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+    ),
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -398,15 +362,7 @@ class _SkynexAnimatedBrandingState extends State<SkynexAnimatedBranding>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'from',
-          style: TextStyle(
-            fontSize: 12,
-            color: PUi.muted(isDark),
-            letterSpacing: 0.5,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+        Text('from', style: TD.u(isDark)),
         const SizedBox(height: 6),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -420,11 +376,7 @@ class _SkynexAnimatedBrandingState extends State<SkynexAnimatedBranding>
                       return SweepGradient(
                         startAngle: 0.0,
                         endAngle: math.pi * 2,
-                        colors: const [
-                          Color(0xFF007ACC),
-                          Color(0xFF66C2FF),
-                          Color(0xFF007ACC),
-                        ],
+                        colors: [TD.ink(isDark), TD.muted(isDark), TD.ink(isDark)],
                         stops: const [0.0, 0.5, 1.0],
                         transform: GradientRotation(
                           _sweepController.value * 2 * math.pi,
@@ -441,15 +393,7 @@ class _SkynexAnimatedBrandingState extends State<SkynexAnimatedBranding>
               ),
             ),
             const SizedBox(width: 8),
-            const Text(
-              'SKYNEX',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF007ACC),
-                letterSpacing: 2.5,
-              ),
-            ),
+            Text('SKYNEX', style: TD.h(isDark, size: 17).copyWith(letterSpacing: 2)),
           ],
         ),
       ],

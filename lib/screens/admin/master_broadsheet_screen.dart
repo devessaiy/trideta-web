@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/holiday_gate.dart';
 import 'package:trideta_v2/services/read_through.dart';
@@ -371,9 +372,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
               already
                   ? "These results were already published."
                   : "Results published. Scores for this class and term are now locked.",
-            ),
-            backgroundColor: Colors.green,
-          ),
+            ),),
         );
         await _generateBroadsheet();
         _loadHolidayStatus();
@@ -544,9 +543,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
         setState(() => _holidayBusy = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(successMessage),
-            backgroundColor: Colors.green,
-          ),
+            content: Text(successMessage),),
         );
       }
     } catch (e) {
@@ -598,10 +595,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       body =
           "$_classesPublished of $_classesWithStudents classes published. You can now declare the school on holiday and choose the resumption date.";
       action = ElevatedButton.icon(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: accent,
-          foregroundColor: Colors.white,
-        ),
+        style: ElevatedButton.styleFrom(),
         onPressed: _holidayBusy ? null : () => _setHoliday(true),
         icon: const Icon(Icons.beach_access_rounded, size: 18),
         label: const Text("Declare School Holiday"),
@@ -620,7 +614,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       margin: const EdgeInsets.fromLTRB(24, 0, 24, 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: TD.card(isDark),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: accent.withValues(alpha: 0.4)),
       ),
@@ -649,7 +643,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
             style: TextStyle(
               fontSize: 12.5,
               height: 1.4,
-              color: isDark ? Colors.white70 : Colors.grey.shade700,
+              color: TD.muted(isDark),
             ),
           ),
           if (action != null) ...[
@@ -691,10 +685,10 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color bgColor = TD.bg(isDark);
+    Color cardColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color textColor = TD.ink(isDark);
 
     bool isAdmin = _userRole == 'admin';
 
@@ -736,7 +730,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
             color: cardColor,
             border: Border(
               bottom: BorderSide(
-                color: isDark ? Colors.white10 : Colors.grey.shade200,
+                color: TD.line(isDark),
                 width: 1,
               ),
             ),
@@ -808,7 +802,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
                     color: bgColor,
                     border: Border.symmetric(
                       vertical: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),
@@ -839,7 +833,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
                       color: cardColor,
                       border: Border(
                         top: BorderSide(
-                          color: isDark ? Colors.white10 : Colors.grey.shade200,
+                          color: TD.line(isDark),
                           width: 1,
                         ),
                       ),
@@ -849,12 +843,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
                         width: double.infinity,
                         height: 55,
                         child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
+                          style: FilledButton.styleFrom(),
                           onPressed: (_isComputing || _isPublished)
                               ? null
                               : _computeAndSaveMasterBroadsheet,
@@ -862,12 +851,11 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
                               ? const SizedBox(
                                   height: 20,
                                   width: 20,
-                                  child: TridetaLoader(color: Colors.white),
+                                  child: TridetaLoader(),
                                 )
                               : const Icon(
                                   Icons.calculate,
-                                  color: Colors.white,
-                                ),
+                                  ),
                           label: Text(
                             _isComputing
                                 ? "COMPUTING..."
@@ -877,7 +865,6 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
                               letterSpacing: 1.0,
                             ),
                           ),
@@ -903,7 +890,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
         scrollDirection: Axis.horizontal,
         child: DataTable(
           headingRowColor: WidgetStateProperty.all(
-            isDark ? Colors.white10 : Colors.grey[200],
+            TD.line(isDark),
           ),
           dataRowColor: WidgetStateProperty.resolveWith<Color>((
             Set<WidgetState> states,
@@ -914,7 +901,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
             return cardColor;
           }),
           border: TableBorder.all(
-            color: isDark ? Colors.white10 : Colors.grey.shade300,
+            color: TD.line(isDark),
             width: 1,
           ),
           columnSpacing: 25,
@@ -1073,7 +1060,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
-            color: isDark ? Colors.white : Colors.black87,
+            color: TD.ink(isDark),
           ),
         ),
       ],
@@ -1096,7 +1083,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
             : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50]),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade300,
+          color: TD.line(isDark),
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -1137,7 +1124,7 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
               )
               .toList(),
           onChanged: onChanged,
-          dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          dropdownColor: TD.card(isDark),
         ),
       ),
     );
@@ -1151,14 +1138,14 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
           Icon(
             Icons.table_chart_rounded,
             size: 80,
-            color: isDark ? Colors.white10 : Colors.grey[200],
+            color: TD.line(isDark),
           ),
           const SizedBox(height: 15),
           Text(
             "Select a class to generate\nthe master broadsheet.",
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isDark ? Colors.white38 : Colors.grey[400],
+              color: TD.faint(isDark),
               fontSize: 15,
             ),
           ),

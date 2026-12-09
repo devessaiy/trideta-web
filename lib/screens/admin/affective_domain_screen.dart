@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -325,9 +326,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
               _isLocked
                   ? "Principal's remarks saved. (The ratings are published and locked.)"
                   : "Traits & Remarks Saved!",
-            ),
-            backgroundColor: Colors.green,
-          ),
+            ),),
         );
         setState(() => _isLoading = false);
       }
@@ -349,10 +348,10 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color bgColor = TD.bg(isDark);
+    Color cardColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color textColor = TD.ink(isDark);
 
     bool isAdmin = _userRole == 'admin' || _userRole == 'principal';
 
@@ -401,7 +400,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
             color: cardColor,
             border: Border(
               bottom: BorderSide(
-                color: isDark ? Colors.white10 : Colors.grey.shade200,
+                color: TD.line(isDark),
                 width: 1,
               ),
             ),
@@ -476,7 +475,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
                   itemCount: _students.length,
                   separatorBuilder: (ctx, i) => Divider(
                     height: 1,
-                    color: isDark ? Colors.white10 : Colors.grey.shade200,
+                    color: TD.line(isDark),
                   ),
                   itemBuilder: (ctx, i) {
                     final s = _students[i];
@@ -509,7 +508,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
                     color: bgColor,
                     border: Border.symmetric(
                       vertical: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),
@@ -540,7 +539,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
                       color: cardColor,
                       border: Border(
                         top: BorderSide(
-                          color: isDark ? Colors.white10 : Colors.grey.shade200,
+                          color: TD.line(isDark),
                           width: 1,
                         ),
                       ),
@@ -550,23 +549,16 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
                         width: double.infinity,
                         height: 55,
                         child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
+                          style: FilledButton.styleFrom(),
                           onPressed: _isLoading ? null : _saveAllTraits,
                           icon: const Icon(
                             Icons.save_rounded,
-                            color: Colors.white,
-                          ),
+                            ),
                           label: const Text(
                             "SAVE TRAITS",
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
                               letterSpacing: 1.0,
                             ),
                           ),
@@ -600,7 +592,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
-            color: isDark ? Colors.white : Colors.black87,
+            color: TD.ink(isDark),
           ),
         ),
       ],
@@ -622,7 +614,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
         color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50],
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade300,
+          color: TD.line(isDark),
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -658,7 +650,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
               )
               .toList(),
           onChanged: onChanged,
-          dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          dropdownColor: TD.card(isDark),
         ),
       ),
     );
@@ -676,7 +668,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     var data = _affectiveData[sId]!;
 
     return Container(
-      color: isDark ? const Color(0xFF121212) : Colors.white,
+      color: TD.bg(isDark),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(

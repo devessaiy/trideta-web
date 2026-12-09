@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'dart:io';
@@ -231,7 +232,6 @@ class _ReportCardScreenState extends State<ReportCardScreen>
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Row(
@@ -245,8 +245,7 @@ class _ReportCardScreenState extends State<ReportCardScreen>
               ),
             ],
           ),
-        ),
-      ),
+        ),),
     );
 
     try {
@@ -369,10 +368,10 @@ class _ReportCardScreenState extends State<ReportCardScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color bgColor = TD.bg(isDark);
+    Color cardColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color textColor = TD.ink(isDark);
 
     Widget mainContent = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -422,7 +421,7 @@ class _ReportCardScreenState extends State<ReportCardScreen>
             color: cardColor,
             border: Border(
               bottom: BorderSide(
-                color: isDark ? Colors.white10 : Colors.grey.shade200,
+                color: TD.line(isDark),
                 width: 1,
               ),
             ),
@@ -488,7 +487,7 @@ class _ReportCardScreenState extends State<ReportCardScreen>
                   itemCount: _students.length,
                   separatorBuilder: (ctx, i) => Divider(
                     height: 1,
-                    color: isDark ? Colors.white10 : Colors.grey.shade200,
+                    color: TD.line(isDark),
                   ),
                   itemBuilder: (context, index) {
                     return _buildStudentCard(
@@ -516,7 +515,7 @@ class _ReportCardScreenState extends State<ReportCardScreen>
                     color: bgColor,
                     border: Border.symmetric(
                       vertical: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),
@@ -544,7 +543,7 @@ class _ReportCardScreenState extends State<ReportCardScreen>
                       color: cardColor,
                       border: Border(
                         top: BorderSide(
-                          color: isDark ? Colors.white10 : Colors.grey.shade200,
+                          color: TD.line(isDark),
                           width: 1,
                         ),
                       ),
@@ -554,24 +553,18 @@ class _ReportCardScreenState extends State<ReportCardScreen>
                         width: double.infinity,
                         height: 55,
                         child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
+                          style: FilledButton.styleFrom(),
                           onPressed: _isBulkGenerating ? null : _bulkDownloadClassReports,
                           icon: _isBulkGenerating
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
-                                  child: TridetaLoader(color: Colors.white),
+                                  child: TridetaLoader(),
                                 )
-                              : const Icon(Icons.inventory_2_rounded, color: Colors.white),
+                              : const Icon(Icons.inventory_2_rounded),
                           label: Text(
                             _isBulkGenerating ? "PACKING FILES..." : "BULK DOWNLOAD",
                             style: const TextStyle(
-                              color: Colors.white,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 1.0,
                             ),
@@ -610,7 +603,7 @@ class _ReportCardScreenState extends State<ReportCardScreen>
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
-            color: isDark ? Colors.white : Colors.black87,
+            color: TD.ink(isDark),
           ),
         ),
       ],
@@ -632,7 +625,7 @@ class _ReportCardScreenState extends State<ReportCardScreen>
         .trim();
 
     return Container(
-      color: isDark ? const Color(0xFF121212) : Colors.white,
+      color: TD.bg(isDark),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
         leading: CircleAvatar(
@@ -689,7 +682,7 @@ class _ReportCardScreenState extends State<ReportCardScreen>
         color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50],
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade300,
+          color: TD.line(isDark),
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -725,7 +718,7 @@ class _ReportCardScreenState extends State<ReportCardScreen>
               )
               .toList(),
           onChanged: onChanged,
-          dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          dropdownColor: TD.card(isDark),
         ),
       ),
     );
@@ -739,14 +732,14 @@ class _ReportCardScreenState extends State<ReportCardScreen>
           Icon(
             Icons.print_rounded,
             size: 80,
-            color: isDark ? Colors.white10 : Colors.grey[200],
+            color: TD.line(isDark),
           ),
           const SizedBox(height: 15),
           Text(
             "Select a Class to view and\nprint student report cards.",
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isDark ? Colors.white38 : Colors.grey[400],
+              color: TD.faint(isDark),
               fontSize: 15,
             ),
           ),

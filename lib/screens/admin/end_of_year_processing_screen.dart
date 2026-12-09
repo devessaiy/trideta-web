@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/term_balances.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/holiday_gate.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,9 +102,6 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
             context: context,
             barrierDismissible: false,
             builder: (ctx) => AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
               title: const Row(
                 children: [
                   Icon(Icons.block_rounded, color: Colors.redAccent, size: 28),
@@ -124,11 +122,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
               actions: [
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.redAccent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+                    backgroundColor: Colors.redAccent,),
                   onPressed: () {
                     Navigator.pop(ctx);
                     Navigator.pop(
@@ -140,8 +134,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
-              ],
-            ),
+              ],),
           );
         }
         return;
@@ -404,9 +397,6 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            backgroundColor: Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF1E1E1E)
-                : Colors.white,
             title: const Text(
               "IRREVERSIBLE SCHOOL-WIDE ACTION",
               style: TextStyle(
@@ -452,8 +442,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
                 },
                 child: const Text("EXECUTE PIPELINE"),
               ),
-            ],
-          ),
+            ],),
         ) ??
         false;
 
@@ -516,7 +505,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
 
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
+    Color bgColor = TD.bg(isDark);
     Color thickDividerColor = isDark ? Colors.black : Colors.grey.shade100;
     Color primaryColor = Theme.of(context).primaryColor;
 
@@ -531,10 +520,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
       return Scaffold(
         backgroundColor: bgColor,
         appBar: AppBar(
-          title: const Text("End of Year Processing"),
-          backgroundColor: bgColor,
-          elevation: 0,
-        ),
+          title: const Text("End of Year Processing"),),
         body: const Center(
           child: Text(
             "No classes configured. Please setup your school structure first.",
@@ -571,7 +557,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
                     Text(
                       "The system will automatically advance the school calendar and process all classes simultaneously based on their hierarchy.",
                       style: TextStyle(
-                        color: isDark ? Colors.white70 : Colors.grey.shade600,
+                        color: TD.muted(isDark),
                         fontSize: 13,
                         height: 1.4,
                       ),
@@ -689,28 +675,23 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
                       width: double.infinity,
                       height: 55,
                       child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: primaryColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
+                        style: FilledButton.styleFrom(),
                         onPressed: _isAnalyzing ? null : _runUnifiedAnalytics,
                         icon: _isAnalyzing
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(
-                                  color: Colors.white,
+                                  color: Theme.of(context).colorScheme.onPrimary,
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(Icons.analytics_rounded),
+                            : Icon(Icons.analytics_rounded),
                         label: Text(
                           _isAnalyzing
                               ? "ANALYZING ENTIRE SCHOOL..."
                               : "GENERATE PIPELINE PREVIEW",
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                     ),
@@ -867,9 +848,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
                           padding: const EdgeInsets.only(left: 24, right: 24),
                           child: Divider(
                             height: 1,
-                            color: isDark
-                                ? Colors.white10
-                                : Colors.grey.shade200,
+                            color: TD.line(isDark),
                           ),
                         ),
                       ],
@@ -890,11 +869,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
                     height: 60,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: Colors.redAccent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
+                        backgroundColor: Colors.redAccent,),
                       onPressed: (_isExecuting || !(_gate?.canRun ?? true))
                           ? null
                           : _executeUnifiedTrigger,
@@ -938,12 +913,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
         title: const Text(
           "End of Year Processing",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: isDark ? Colors.white : const Color(0xFF1A1A2E),
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -955,7 +925,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
                     color: bgColor,
                     border: Border.symmetric(
                       vertical: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),
@@ -995,7 +965,7 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
-            color: highlight ? color : (isDark ? Colors.white : Colors.black87),
+            color: highlight ? color : (TD.ink(isDark)),
           ),
         ),
       ],

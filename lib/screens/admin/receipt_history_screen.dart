@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -99,8 +100,8 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color bgColor = TD.bg(isDark);
+    Color cardColor = TD.card(isDark);
 
     Color primaryColor = Theme.of(context).primaryColor;
 
@@ -152,12 +153,7 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
         title: const Text(
           "Transaction History",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: isDark ? Colors.white : Colors.black87,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -169,11 +165,11 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
                     color: bgColor,
                     border: Border(
                       left: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                       right: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                     ),
@@ -297,7 +293,7 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 16,
-                          color: isDark ? Colors.white : Colors.black87,
+                          color: TD.ink(isDark),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -321,7 +317,7 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
           padding: const EdgeInsets.only(left: 80, right: 24),
           child: Divider(
             height: 1,
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
           ),
         ),
       ],
@@ -336,13 +332,13 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
           Icon(
             Icons.history_rounded,
             size: 80,
-            color: isDark ? Colors.white10 : Colors.grey[200],
+            color: TD.line(isDark),
           ),
           const SizedBox(height: 15),
           Text(
             "No transactions recorded yet",
             style: TextStyle(
-              color: isDark ? Colors.white38 : Colors.grey[400],
+              color: TD.faint(isDark),
               fontSize: 16,
             ),
           ),
@@ -361,7 +357,7 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
             Icon(
               Icons.cloud_off_rounded,
               size: 80,
-              color: isDark ? Colors.white24 : Colors.grey[300],
+              color: TD.line(isDark),
             ),
             const SizedBox(height: 20),
             Text(
@@ -369,7 +365,7 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white70 : Colors.black87,
+                color: TD.ink(isDark),
               ),
             ),
             const SizedBox(height: 10),
@@ -377,7 +373,7 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
               "We couldn't load the transaction history. Please check your connection or pull down to refresh.",
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: isDark ? Colors.white54 : Colors.grey[600],
+                color: TD.muted(isDark),
                 fontSize: 14,
                 height: 1.4,
               ),

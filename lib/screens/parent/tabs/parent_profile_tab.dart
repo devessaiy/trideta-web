@@ -42,11 +42,6 @@ class _ParentProfileTabState extends State<ParentProfileTab> {
       builder: (ctx) {
         bool isDark = Theme.of(context).brightness == Brightness.dark;
         return AlertDialog(
-          backgroundColor: PUi.surface(isDark),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
           title: Row(
             children: [
               const PIconBadge(
@@ -103,8 +98,7 @@ class _ParentProfileTabState extends State<ParentProfileTab> {
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
-          ],
-        );
+          ],);
       },
     );
 

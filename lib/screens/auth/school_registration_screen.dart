@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:url_launcher/url_launcher.dart'; // 🚨 NEW IMPORT FOR PRIVACY LINK
 
 // 🚨 MODULAR IMPORTS
@@ -255,14 +256,11 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         final primary = Theme.of(ctx).primaryColor;
-        final bg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-        final textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
-        final hint = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+        final bg = TD.card(isDark);
+        final textColor = TD.ink(isDark);
+        final hint = TD.muted(isDark);
         return Dialog(
           backgroundColor: bg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -313,11 +311,7 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: primary,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
+                          padding: const EdgeInsets.symmetric(vertical: 16),),
                         onPressed: () => Navigator.pop(ctx, true),
                         child: const Text(
                           "Yes, create school",
@@ -329,8 +323,7 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
                 ),
               ],
             ),
-          ),
-        );
+          ),);
       },
     );
     return result == true;
@@ -398,22 +391,19 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : Colors.white;
+    Color bgColor = TD.bg(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = isDark ? Colors.white : Colors.black87;
-    Color fieldColor = isDark ? const Color(0xFF1E1E1E) : Colors.grey.shade100;
-    Color hintColor = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    Color textColor = TD.ink(isDark);
+    Color fieldColor = TD.card(isDark);
+    Color hintColor = TD.muted(isDark);
 
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: textColor),
           onPressed: () => Navigator.pop(context),
-        ),
-      ),
+        ),),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
@@ -450,15 +440,11 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
                       child: OutlinedButton.icon(
                         onPressed: _isLoading ? null : _startGoogle,
                         style: OutlinedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
                           side: BorderSide(
                             color: isDark
                                 ? Colors.white24
                                 : Colors.grey.shade300,
-                          ),
-                        ),
+                          ),),
                         icon: const Icon(
                           Icons.g_mobiledata_rounded,
                           size: 32,
@@ -784,13 +770,7 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
                   SizedBox(
                     height: 55,
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        elevation: 5,
-                      ),
+                      style: ElevatedButton.styleFrom(),
                       onPressed: _isLoading
                           ? null
                           : (_googleMode
@@ -800,12 +780,11 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
                           ? const SizedBox(
                               height: 24,
                               width: 24,
-                              child: TridetaLoader(color: Colors.white),
+                              child: TridetaLoader(),
                             )
                           : const Text(
                               "REGISTER SCHOOL",
                               style: TextStyle(
-                                color: Colors.white,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                                 letterSpacing: 1.2,
@@ -861,14 +840,13 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
   // 🚨 REFACTORED PRIVACY DIALOG
   Widget _buildPrivacyAgreement(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black87;
+    Color bgColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
-    Color hintColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    Color hintColor = TD.muted(isDark);
 
     return Dialog(
       backgroundColor: bgColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
         child: Padding(
@@ -945,17 +923,11 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+                  style: ElevatedButton.styleFrom(),
                   onPressed: () => Navigator.pop(context),
                   child: const Text(
                     "I UNDERSTAND",
                     style: TextStyle(
-                      color: Colors.white,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -964,20 +936,18 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
             ],
           ),
         ),
-      ),
-    );
+      ),);
   }
 
   Widget _buildFreeTierAgreement(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black87;
+    Color bgColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
-    Color hintColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    Color hintColor = TD.muted(isDark);
 
     return Dialog(
       backgroundColor: bgColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
         child: Padding(
@@ -1055,17 +1025,11 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+                  style: ElevatedButton.styleFrom(),
                   onPressed: () => Navigator.pop(context),
                   child: const Text(
                     "I UNDERSTAND",
                     style: TextStyle(
-                      color: Colors.white,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -1074,8 +1038,7 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
             ],
           ),
         ),
-      ),
-    );
+      ),);
   }
 
   Widget _buildLimitItem(

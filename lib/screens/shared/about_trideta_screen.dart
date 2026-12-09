@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/app_info.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -62,20 +63,15 @@ class AboutTridetaScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
-    final bg = isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA);
-    final card = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
-    final subColor = isDark ? Colors.white60 : Colors.grey.shade600;
+    final bg = TD.bg(isDark);
+    final card = TD.card(isDark);
+    final textColor = TD.ink(isDark);
+    final subColor = TD.muted(isDark);
 
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
-        title: const Text('About Trideta'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        foregroundColor: textColor,
-      ),
+        title: const Text('About Trideta'),),
       body: SafeArea(
         child: Column(
           children: [
@@ -91,15 +87,7 @@ class AboutTridetaScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: card,
-                        borderRadius: BorderRadius.circular(26),
-                        boxShadow: [
-                          BoxShadow(
-                            color: primary.withValues(alpha: 0.18),
-                            blurRadius: 24,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
+                        borderRadius: BorderRadius.circular(26),),
                       child: Image.asset(
                         'assets/icon/trideta_icon.png',
                         errorBuilder: (_, _, _) => Icon(

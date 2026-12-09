@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -154,7 +155,7 @@ class _StaffCheckinCardState extends State<StaffCheckinCard> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: TD.card(isDark),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: primary.withValues(alpha: 0.25)),
       ),

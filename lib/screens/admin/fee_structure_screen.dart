@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
@@ -160,13 +161,10 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
   // ===========================================================================
   Future<void> _deleteFee(String id, String feeName) async {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
     int? action = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Row(
           children: [
             Icon(Icons.warning_amber_rounded, color: Colors.orange),
@@ -184,7 +182,7 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
             Text(
               "You are about to delete '$feeName'. How would you like to handle students who have already paid this fee?",
               style: TextStyle(
-                color: isDark ? Colors.white70 : Colors.black87,
+                color: TD.ink(isDark),
                 height: 1.4,
               ),
             ),
@@ -248,8 +246,7 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
               style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
             ),
           ),
-        ],
-      ),
+        ],),
     );
 
     if (action == null || action == 0) return;
@@ -299,8 +296,8 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     bool isAdmin = _userRole == 'admin';
@@ -355,12 +352,7 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
         title: Text(
           isAdmin ? "Fee Structure" : "View Fee Structure",
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -372,11 +364,11 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
                     color: bgColor,
                     border: Border(
                       left: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                       right: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                     ),
@@ -392,15 +384,11 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
       ),
       floatingActionButton: isAdmin
           ? FloatingActionButton(
-              backgroundColor: primaryColor,
-              elevation: 4,
               onPressed: () => _showAddFeeModal(primaryColor, null),
               child: const Icon(
                 Icons.add_rounded,
-                color: Colors.white,
                 size: 28,
-              ),
-            )
+              ),)
           : null,
     );
   }
@@ -592,9 +580,7 @@ class _CollapsibleFeeRuleTileState extends State<_CollapsibleFeeRuleTile> {
                             Text(
                               "$displaySession • $displayTerm",
                               style: TextStyle(
-                                color: widget.isDark
-                                    ? Colors.white54
-                                    : Colors.grey.shade600,
+                                color: TD.muted(widget.isDark),
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -701,7 +687,7 @@ class _CollapsibleFeeRuleTileState extends State<_CollapsibleFeeRuleTile> {
           padding: const EdgeInsets.only(left: 88, right: 24),
           child: Divider(
             height: 1,
-            color: widget.isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(widget.isDark),
           ),
         ),
       ],
@@ -869,7 +855,7 @@ class _AddFeeFormState extends State<AddFeeForm> with AuthErrorHandler {
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color modalColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color modalColor = TD.card(isDark);
     Color pColor = widget.primaryColor;
 
     bool isEdit = widget.initialData != null;
@@ -1016,11 +1002,7 @@ class _AddFeeFormState extends State<AddFeeForm> with AuthErrorHandler {
               height: 55,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: pColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
+                  backgroundColor: pColor,),
                 onPressed: _isSaving ? null : _saveFeeRule,
                 child: _isSaving
                     ? const TridetaLoader(color: Colors.white)

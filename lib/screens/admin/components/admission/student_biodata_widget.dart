@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 
 class StudentBiodataWidget extends StatelessWidget {
   final TextEditingController firstNameController;
@@ -156,7 +157,7 @@ class StudentBiodataWidget extends StatelessWidget {
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
           ),
         ),
         focusedBorder: OutlineInputBorder(
@@ -184,7 +185,7 @@ class StudentBiodataWidget extends StatelessWidget {
             : Colors.grey.shade50,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade200,
+          color: TD.line(isDark),
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -220,7 +221,7 @@ class StudentBiodataWidget extends StatelessWidget {
               )
               .toList(),
           onChanged: onChanged,
-          dropdownColor: isDark ? const Color(0xFF2C2C2C) : Colors.white,
+          dropdownColor: TD.card(isDark),
         ),
       ),
     );

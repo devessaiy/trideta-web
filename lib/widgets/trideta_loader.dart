@@ -37,6 +37,10 @@ class _TridetaLoaderState extends State<TridetaLoader>
 
   @override
   Widget build(BuildContext context) {
+    // Default (old Trideta blue) now follows the theme ink.
+    final Color color = widget.color == const Color(0xFF007ACC)
+        ? Theme.of(context).colorScheme.primary
+        : widget.color;
     // 🚨 Changed to a perfect square to match standard circular loaders
     return SizedBox(
       width: widget.size,
@@ -47,7 +51,7 @@ class _TridetaLoaderState extends State<TridetaLoader>
           return CustomPaint(
             painter: _CoolCircularPainter(
               progress: _controller.value,
-              color: widget.color,
+              color: color,
             ),
           );
         },

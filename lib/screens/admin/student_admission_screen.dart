@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:flutter/foundation.dart'; // Lets us check kIsWeb
@@ -538,12 +539,6 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
             await showDialog(
               context: context,
               builder: (ctx) => AlertDialog(
-                backgroundColor: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF1E1E1E)
-                    : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
                 title: const Row(
                   children: [
                     Icon(Icons.family_restroom_rounded, color: Colors.blue),
@@ -567,19 +562,14 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
                     ),
                   ),
                   FilledButton(
-                    style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
+                    style: FilledButton.styleFrom(),
                     onPressed: () => Navigator.pop(ctx, true),
                     child: const Text(
                       "Yes, Link Sibling",
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
-                ],
-              ),
+                ],),
             ) ??
             false;
 
@@ -776,9 +766,9 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
 
     bool isDark = Theme.of(context).brightness == Brightness.dark;
     Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
+    Color cardColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
 
     Widget formContent = Form(
       key: _formKey,
@@ -883,30 +873,22 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
               width: double.infinity,
               height: 60,
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
-                ),
+                style: FilledButton.styleFrom(),
                 onPressed: _isLoading ? null : _registerStudent,
                 icon: _isLoading
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: TridetaLoader(color: Colors.white),
+                        child: TridetaLoader(),
                       )
                     : const Icon(
                         Icons.check_circle_rounded,
-                        color: Colors.white,
-                      ),
+                        ),
                 label: Text(
                   _isLoading ? "AUTHORIZING..." : "SUBMIT ENROLLMENT",
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
                     letterSpacing: 1.0,
                   ),
                 ),
@@ -923,12 +905,7 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
         title: const Text(
           "Admit New Student",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -944,17 +921,9 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
                     color: cardColor,
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: isDark ? Colors.white10 : Colors.grey.shade200,
+                      color: TD.line(isDark),
                       width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.03),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
+                    ),),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(24),
                     child: formContent,

@@ -119,9 +119,7 @@ class _StaffIdCardsScreenState extends State<StaffIdCardsScreen> {
         title: const Text(
           'Staff ID Cards',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        centerTitle: true,
-      ),
+        ),),
       body: _loading
           ? Center(child: TridetaLoader(color: primary))
           : _error != null

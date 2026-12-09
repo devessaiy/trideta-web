@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
@@ -37,7 +38,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
   void _showRateLimitCountdownDialog(int initialSeconds) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
     Timer? dialogTimer;
 
     showDialog(
@@ -57,10 +57,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
             });
 
             return AlertDialog(
-              backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
               title: Column(
                 children: [
                   const Icon(Icons.timer, color: Colors.orange, size: 50),
@@ -71,7 +67,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 18,
-                      color: isDark ? Colors.white : Colors.black,
+                      color: TD.ink(isDark),
                     ),
                   ),
                 ],
@@ -80,7 +76,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                 "You recently requested a code.\nPlease wait before requesting another one:\n\n00:${secondsLeft.toString().padLeft(2, '0')}",
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: isDark ? Colors.white70 : Colors.black87,
+                  color: TD.ink(isDark),
                   fontSize: 14,
                 ),
               ),
@@ -88,12 +84,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
+                    style: ElevatedButton.styleFrom(),
                     onPressed: () {
                       dialogTimer?.cancel();
                       Navigator.pop(ctx);
@@ -101,14 +92,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                     child: const Text(
                       "GOT IT",
                       style: TextStyle(
-                        color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                 ),
-              ],
-            );
+              ],);
           },
         );
       },
@@ -126,16 +115,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     final isPhoneLogin = !email.contains('@');
 
     if (isPhoneLogin) {
-      bool isDark = Theme.of(context).brightness == Brightness.dark;
 
       // It's a phone number! Stop them and show the Admin message.
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
           title: const Column(
             children: [
               Icon(Icons.admin_panel_settings, size: 50, color: Colors.orange),
@@ -155,24 +139,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
           actions: [
             Center(
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).primaryColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+                style: ElevatedButton.styleFrom(),
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text(
                   "GOT IT",
                   style: TextStyle(
-                    color: Colors.white,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ],),
       );
       return; // 🚨 Stop the function here so it doesn't contact Supabase!
     }
@@ -208,7 +185,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       builder: (ctx) => Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          color: TD.card(isDark),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
@@ -300,19 +277,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black;
-    Color subTextColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    Color fieldColor = isDark ? const Color(0xFF1E1E1E) : Colors.grey.shade100;
-    Color primaryColor = Theme.of(context).primaryColor;
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
+    Color subTextColor = TD.muted(isDark);
+    Color fieldColor = TD.card(isDark);
 
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        iconTheme: IconThemeData(color: textColor),
-      ),
+      appBar: AppBar(),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -360,23 +332,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                   SizedBox(
                     height: 55,
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                      ),
+                      style: ElevatedButton.styleFrom(),
                       onPressed: _isLoading ? null : _requestOTP,
                       child: _isLoading
                           ? const SizedBox(
                               height: 24,
                               width: 24,
-                              child: TridetaLoader(color: Colors.white),
+                              child: TridetaLoader(),
                             )
                           : const Text(
                               "SEND RECOVERY CODE",
                               style: TextStyle(
-                                color: Colors.white,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),
@@ -494,19 +460,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black;
-    Color subTextColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    Color boxColor = isDark ? const Color(0xFF1E1E1E) : Colors.grey.shade100;
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
+    Color subTextColor = TD.muted(isDark);
+    Color boxColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        iconTheme: IconThemeData(color: textColor),
-      ),
+      appBar: AppBar(),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -605,23 +567,17 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
                   SizedBox(
                     height: 55,
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                      ),
+                      style: ElevatedButton.styleFrom(),
                       onPressed: _isLoading ? null : _verifyCode,
                       child: _isLoading
                           ? const SizedBox(
                               height: 24,
                               width: 24,
-                              child: TridetaLoader(color: Colors.white),
+                              child: TridetaLoader(),
                             )
                           : const Text(
                               "VERIFY CODE",
                               style: TextStyle(
-                                color: Colors.white,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),
@@ -758,19 +714,16 @@ class _SetNewPasswordScreenState extends State<SetNewPasswordScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black;
-    Color subTextColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    Color fieldColor = isDark ? const Color(0xFF1E1E1E) : Colors.grey.shade100;
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
+    Color subTextColor = TD.muted(isDark);
+    Color fieldColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-      ),
+        automaticallyImplyLeading: false,),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -877,23 +830,17 @@ class _SetNewPasswordScreenState extends State<SetNewPasswordScreen>
                   SizedBox(
                     height: 55,
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                      ),
+                      style: ElevatedButton.styleFrom(),
                       onPressed: _isLoading ? null : _updatePassword,
                       child: _isLoading
                           ? const SizedBox(
                               height: 24,
                               width: 24,
-                              child: TridetaLoader(color: Colors.white),
+                              child: TridetaLoader(),
                             )
                           : const Text(
                               "UPDATE PASSWORD",
                               style: TextStyle(
-                                color: Colors.white,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),

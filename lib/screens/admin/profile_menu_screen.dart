@@ -96,9 +96,6 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
       context: context,
       barrierDismissible: true,
       builder: (ctx) => AlertDialog(
-        backgroundColor: PUi.surface(isDark),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: Text(
           "Choose Appearance",
           textAlign: TextAlign.center,
@@ -141,8 +138,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
               ),
             ],
           ),
-        ),
-      ),
+        ),),
     );
   }
 
@@ -333,7 +329,6 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
 
   // ignore: unused_element
   Future<void> _handleDeleteSchool(BuildContext context) async {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (_downloadedTables.length < _totalRequiredTables) {
       showAuthErrorDialog(
@@ -346,10 +341,6 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
         await showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
             title: const Column(
               children: [
                 Icon(
@@ -388,11 +379,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+                  backgroundColor: Colors.redAccent,),
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text(
                   "I UNDERSTAND, DELETE",
@@ -402,8 +389,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
                   ),
                 ),
               ),
-            ],
-          ),
+            ],),
         ) ??
         false;
 
@@ -623,7 +609,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
               ),
               _buildSettingsItem(
                 title: "School Brand Color",
-                subtitle: "Change the primary color of the app",
+                subtitle: "Used on ID cards, report cards and receipts",
                 icon: Icons.color_lens,
                 color: primaryColor,
                 isDark: isDark,
@@ -633,7 +619,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
                     backgroundColor: Colors.transparent,
                     isScrollControlled: true,
                     builder: (ctx) =>
-                        ColorPickerSheet(currentColor: primaryColor),
+                        ColorPickerSheet(currentColor: appColorNotifier.value),
                   );
                 },
               ),
@@ -859,23 +845,16 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.redAccent.withValues(alpha: 0.1),
                     foregroundColor: Colors.redAccent,
-                    elevation: 0,
                     shape: StadiumBorder(
                       side: BorderSide(
                         color: Colors.redAccent.withValues(alpha: 0.3),
                       ),
-                    ),
-                  ),
+                    ),),
                   onPressed: () async {
                     bool confirmLogout =
                         await showDialog(
                           context: context,
                           builder: (ctx) => AlertDialog(
-                            backgroundColor: PUi.surface(isDark),
-                            surfaceTintColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(28),
-                            ),
                             title: const Text(
                               "Confirm Logout",
                               style: TextStyle(fontWeight: FontWeight.bold),
@@ -908,8 +887,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
+                            ],),
                         ) ??
                         false;
 
@@ -1079,8 +1057,6 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen>
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: Text(
           "Verify Password",
           style: TextStyle(fontWeight: FontWeight.bold, color: primaryColor),
@@ -1113,7 +1089,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen>
             child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+            style: ElevatedButton.styleFrom(),
             onPressed: () async {
               if (passCtrl.text.isEmpty) return;
               Navigator.pop(ctx);
@@ -1126,19 +1102,16 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen>
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text("Biometric login successfully enabled!"),
-                    backgroundColor: Colors.green,
-                  ),
+                    content: Text("Biometric login successfully enabled!"),),
                 );
               }
             },
             child: const Text(
               "Save & Enable",
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(),
             ),
           ),
-        ],
-      ),
+        ],),
     );
   }
 
@@ -1149,8 +1122,6 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: Text(
           "Change Admin Password",
           style: TextStyle(fontWeight: FontWeight.bold, color: currentPrimary),
@@ -1217,8 +1188,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen>
               style: TextStyle(color: Colors.white),
             ),
           ),
-        ],
-      ),
+        ],),
     );
   }
 

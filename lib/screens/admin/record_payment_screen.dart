@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -625,8 +626,8 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     if (_isLoading) {
@@ -706,7 +707,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                         padding: const EdgeInsets.only(left: 88, right: 24),
                         child: Divider(
                           height: 1,
-                          color: isDark ? Colors.white10 : Colors.grey.shade200,
+                          color: TD.line(isDark),
                         ),
                       ),
                     ],
@@ -758,7 +759,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                         padding: const EdgeInsets.only(left: 88, right: 24),
                         child: Divider(
                           height: 1,
-                          color: isDark ? Colors.white10 : Colors.grey.shade200,
+                          color: TD.line(isDark),
                         ),
                       ),
                     ],
@@ -786,9 +787,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                   DropdownButtonFormField<String>(
                     initialValue: _selectedCategory,
                     isExpanded: true,
-                    dropdownColor: isDark
-                        ? const Color(0xFF1E1E1E)
-                        : Colors.white,
+                    dropdownColor: TD.card(isDark),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: textColor,
@@ -839,9 +838,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                   const SizedBox(height: 20),
                   DropdownButtonFormField<String>(
                     initialValue: _paymentMethod,
-                    dropdownColor: isDark
-                        ? const Color(0xFF1E1E1E)
-                        : Colors.white,
+                    dropdownColor: TD.card(isDark),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: textColor,
@@ -868,13 +865,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                 width: double.infinity,
                 height: 60,
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.green.shade600,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
+                  style: FilledButton.styleFrom(),
                   onPressed: (_isProcessing || _selectedCategory == null)
                       ? null
                       : _processPayment,
@@ -882,18 +873,16 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: TridetaLoader(color: Colors.white),
+                          child: TridetaLoader(),
                         )
                       : const Icon(
                           Icons.check_circle_rounded,
-                          color: Colors.white,
-                        ),
+                          ),
                   label: Text(
                     _selectedCategory == null
                         ? "FEES COMPLETED"
                         : "PROCESS PAYMENT",
                     style: const TextStyle(
-                      color: Colors.white,
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                       letterSpacing: 1.0,
@@ -914,12 +903,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
         title: const Text(
           "Record Payment",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -931,11 +915,11 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                     color: bgColor,
                     border: Border(
                       left: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                       right: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                     ),
@@ -971,11 +955,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primaryColor.withValues(alpha: 0.85), primaryColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: TD.mint(TD.dark(context)),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Stack(
@@ -985,7 +965,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
             top: -30,
             child: CircleAvatar(
               radius: 70,
-              backgroundColor: Colors.white.withValues(alpha: 0.1),
+              backgroundColor: TD.chip(TD.dark(context)),
             ),
           ),
           Positioned(
@@ -993,29 +973,29 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
             bottom: -40,
             child: CircleAvatar(
               radius: 60,
-              backgroundColor: Colors.white.withValues(alpha: 0.05),
+              backgroundColor: TD.chip(TD.dark(context)),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(30),
+            padding: EdgeInsets.all(30),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.person_rounded,
-                      color: Colors.white70,
+                      color: TD.muted(TD.dark(context)),
                       size: 16,
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _selectedStudent!['first_name']
                             .toString()
                             .toUpperCase(),
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: TD.ink(TD.dark(context)),
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
                           letterSpacing: 1.0,
@@ -1027,20 +1007,20 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                     InkWell(
                       onTap: _clearSelectedStudent,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: TD.chip(TD.dark(context)),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
                             Text(
                               "Change",
                               style: TextStyle(
-                                color: Colors.white,
+                                color: TD.ink(TD.dark(context)),
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1048,7 +1028,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                             SizedBox(width: 4),
                             Icon(
                               Icons.sync_rounded,
-                              color: Colors.white,
+                              color: TD.ink(TD.dark(context)),
                               size: 12,
                             ),
                           ],
@@ -1057,22 +1037,22 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 25),
-                const Text(
+                SizedBox(height: 25),
+                Text(
                   "OUTSTANDING BALANCE",
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: TD.muted(TD.dark(context)),
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.2,
                   ),
                 ),
-                const SizedBox(height: 5),
+                SizedBox(height: 5),
                 FittedBox(
                   child: Text(
                     f.format(_outstandingBalance),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: TD.ink(TD.dark(context)),
                       fontSize: 40,
                       fontWeight: FontWeight.w900,
                       letterSpacing: -1.0,
@@ -1160,10 +1140,8 @@ class _ClassRosterSheetState extends State<_ClassRosterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    Color textColor = widget.isDark ? Colors.white : const Color(0xFF1A1A2E);
-    Color bgColor = widget.isDark
-        ? const Color(0xFF121212)
-        : const Color(0xFFF8FAFC);
+    Color textColor = TD.ink(widget.isDark);
+    Color bgColor = TD.bg(widget.isDark);
 
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
@@ -1257,9 +1235,7 @@ class _ClassRosterSheetState extends State<_ClassRosterSheet> {
                             padding: const EdgeInsets.only(left: 88, right: 24),
                             child: Divider(
                               height: 1,
-                              color: widget.isDark
-                                  ? Colors.white10
-                                  : Colors.grey.shade200,
+                              color: TD.line(widget.isDark),
                             ),
                           ),
                         ],

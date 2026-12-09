@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/screens/admin/student_admission_screen.dart';
 import 'package:trideta_v2/screens/admin/student_profile_screen.dart';
@@ -327,21 +328,10 @@ class StudentMobileHeader extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [primaryColor, primaryColor.withValues(alpha: 0.8)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: TD.blue(TD.dark(context)),
             borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: primaryColor.withValues(alpha: 0.3),
-                blurRadius: 15,
-                offset: const Offset(0, 8),
-              ),
-            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,26 +340,26 @@ class StudentMobileHeader extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
+                    padding: EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
+                      color: TD.chip(TD.dark(context)),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
                         Icon(
                           Icons.admin_panel_settings_rounded,
-                          color: Colors.white,
+                          color: TD.ink(TD.dark(context)),
                           size: 14,
                         ),
                         SizedBox(width: 6),
                         Text(
                           "Active Session",
                           style: TextStyle(
-                            color: Colors.white,
+                            color: TD.ink(TD.dark(context)),
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                           ),
@@ -377,44 +367,44 @@ class StudentMobileHeader extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.school_rounded,
-                    color: Colors.white70,
+                    color: TD.muted(TD.dark(context)),
                     size: 30,
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-              const Text(
+              SizedBox(height: 24),
+              Text(
                 "Total Enrolled",
                 style: TextStyle(
-                  color: Colors.white70,
+                  color: TD.muted(TD.dark(context)),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.5,
                 ),
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text(
                 "$totalStudents",
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: TD.ink(TD.dark(context)),
                   fontSize: 42,
                   fontWeight: FontWeight.w900,
                   height: 1.0,
                 ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
               Container(
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                   vertical: 16,
                   horizontal: 20,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
+                  color: TD.chip(TD.dark(context)),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.1),
+                    color: TD.chip(TD.dark(context)),
                   ),
                 ),
                 child: Row(
@@ -428,7 +418,7 @@ class StudentMobileHeader extends StatelessWidget {
                     Container(
                       width: 1,
                       height: 35,
-                      color: Colors.white.withValues(alpha: 0.2),
+                      color: TD.chip(TD.dark(context)),
                     ),
                     _buildMobileMiniStat(
                       Icons.female_rounded,
@@ -441,7 +431,7 @@ class StudentMobileHeader extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         StudentQuickActionsBox(
           primaryColor: primaryColor,
           isDark: isDark,

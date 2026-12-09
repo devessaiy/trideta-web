@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -36,20 +37,11 @@ class ParentSecurityDialogs {
       barrierDismissible: true,
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
-        elevation: 0,
         child: Container(
           constraints: const BoxConstraints(maxWidth: 450),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            borderRadius: BorderRadius.circular(30),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
-                blurRadius: 30,
-                offset: const Offset(0, 15),
-              ),
-            ],
-          ),
+            color: TD.card(isDark),
+            borderRadius: BorderRadius.circular(30),),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -63,7 +55,7 @@ class ParentSecurityDialogs {
                   ),
                   border: Border(
                     bottom: BorderSide(
-                      color: isDark ? Colors.white10 : Colors.grey.shade200,
+                      color: TD.line(isDark),
                     ),
                   ),
                 ),
@@ -92,7 +84,7 @@ class ParentSecurityDialogs {
                             style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w900,
-                              color: isDark ? Colors.white : Colors.black87,
+                              color: TD.ink(isDark),
                               letterSpacing: -0.5,
                             ),
                           ),
@@ -229,9 +221,7 @@ class ParentSecurityDialogs {
                               : Colors.grey.shade50,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: isDark
-                                ? Colors.white10
-                                : Colors.grey.shade200,
+                            color: TD.line(isDark),
                           ),
                         ),
                         child: Row(
@@ -293,8 +283,7 @@ class ParentSecurityDialogs {
               ),
             ],
           ),
-        ),
-      ),
+        ),),
     );
   }
 
@@ -313,18 +302,8 @@ class ParentSecurityDialogs {
         color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade200,
-        ),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.02),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
+          color: TD.line(isDark),
+        ),),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -409,20 +388,11 @@ class ParentSecurityDialogs {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => Dialog(
           backgroundColor: Colors.transparent,
-          elevation: 0,
           child: Container(
             constraints: const BoxConstraints(maxWidth: 450),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              borderRadius: BorderRadius.circular(30),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
+              color: TD.card(isDark),
+              borderRadius: BorderRadius.circular(30),),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -435,7 +405,7 @@ class ParentSecurityDialogs {
                     ),
                     border: Border(
                       bottom: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),
@@ -525,9 +495,7 @@ class ParentSecurityDialogs {
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
                             borderSide: BorderSide(
-                              color: isDark
-                                  ? Colors.white10
-                                  : Colors.grey.shade200,
+                              color: TD.line(isDark),
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
@@ -548,11 +516,7 @@ class ParentSecurityDialogs {
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 16,
                                 ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                side: BorderSide(color: Colors.grey.shade300),
-                              ),
+                                side: BorderSide(color: Colors.grey.shade300),),
                               onPressed: () => Navigator.pop(ctx),
                               child: Text(
                                 "CANCEL",
@@ -571,11 +535,7 @@ class ParentSecurityDialogs {
                                 backgroundColor: Colors.redAccent,
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 16,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
+                                ),),
                               onPressed: isLoading
                                   ? null
                                   : () async {
@@ -641,8 +601,7 @@ class ParentSecurityDialogs {
                 ),
               ],
             ),
-          ),
-        ),
+          ),),
       ),
     );
   }

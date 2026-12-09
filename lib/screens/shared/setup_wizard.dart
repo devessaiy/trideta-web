@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb
@@ -224,10 +225,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.orange.shade800,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      ),
+        backgroundColor: Colors.orange.shade800,),
     );
   }
 
@@ -303,10 +301,10 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
       return const Scaffold(body: Center(child: TridetaLoader()));
     }
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : Colors.grey.shade50;
-    Color textColor = isDark ? Colors.white : Colors.black87;
-    Color fieldColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color hintColor = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
+    Color fieldColor = TD.card(isDark);
+    Color hintColor = TD.muted(isDark);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -314,13 +312,9 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
         title: const Text(
           "Setup Wizard",
           style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: const Color(0xFF007ACC), // Original Trideta Blue
+        ), // Original Trideta Blue
         foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        automaticallyImplyLeading: false,
-      ),
+        automaticallyImplyLeading: false,),
       // 🚨 SHAPE-SHIFTER: LayoutBuilder
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -331,16 +325,8 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
                 width: 600, // Fixed width for comfortable data entry
                 margin: const EdgeInsets.symmetric(vertical: 40),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
+                  color: TD.card(isDark),
+                  borderRadius: BorderRadius.circular(20),),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: Column(
@@ -403,7 +389,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
   Widget _buildProgressHeader() {
     double progress = _currentStep / _totalSteps;
     return Container(
-      color: const Color(0xFF007ACC),
+      color: Theme.of(context).primaryColor,
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
       child: Column(
         children: [
@@ -531,7 +517,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
               onPressed: _addClass,
               icon: const Icon(Icons.add, color: Colors.white),
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFF007ACC),
+                backgroundColor: Theme.of(context).primaryColor,
                 padding: const EdgeInsets.all(16),
               ),
             ),
@@ -563,15 +549,15 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
                           : Colors.grey.shade50, // Slight contrast for web
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                     child: ListTile(
                       dense: true,
                       leading: Text(
                         "${i + 1}.",
-                        style: const TextStyle(
-                          color: Color(0xFF007ACC),
+                        style: TextStyle(
+                          color: Theme.of(context).primaryColor,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -654,12 +640,12 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
             style: ButtonStyle(
               backgroundColor: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.selected)
-                    ? const Color(0xFF007ACC).withValues(alpha: 0.1)
+                    ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
                     : Colors.transparent,
               ),
               foregroundColor: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.selected)
-                    ? const Color(0xFF007ACC)
+                    ? Theme.of(context).primaryColor
                     : Colors.grey,
               ),
             ),
@@ -686,7 +672,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
               onPressed: _addSubject,
               icon: const Icon(Icons.add, color: Colors.white),
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFF007ACC),
+                backgroundColor: Theme.of(context).primaryColor,
                 padding: const EdgeInsets.all(16),
               ),
             ),
@@ -772,14 +758,14 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
             onTap: _pickImage,
             child: CircleAvatar(
               radius: 65,
-              backgroundColor: const Color(0xFF007ACC).withValues(alpha: 0.1),
+              backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
               backgroundImage: _webImage != null
                   ? MemoryImage(_webImage!)
                   : null,
               child: _webImage == null
-                  ? const Icon(
+                  ? Icon(
                       Icons.add_a_photo,
-                      color: Color(0xFF007ACC),
+                      color: Theme.of(context).primaryColor,
                       size: 35,
                     )
                   : null,
@@ -813,7 +799,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
     bool isDesktop = MediaQuery.of(context).size.width > 800;
     Color bgColor = isDesktop
         ? Colors.transparent
-        : (isDark ? const Color(0xFF1E1E1E) : Colors.white);
+        : (TD.card(isDark));
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -821,17 +807,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
         color: bgColor,
         border: isDesktop
             ? Border(top: BorderSide(color: Colors.grey.withValues(alpha: 0.2)))
-            : null,
-        boxShadow: isDesktop
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, -5),
-                ),
-              ],
-      ),
+            : null,),
       child: Row(
         children: [
           if (_currentStep > 1)
@@ -839,11 +815,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
               child: OutlinedButton(
                 onPressed: () => setState(() => _currentStep--),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
+                  padding: const EdgeInsets.symmetric(vertical: 16),),
                 child: const Text("Back"),
               ),
             ),
@@ -853,22 +825,16 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
             child: ElevatedButton(
               onPressed: _isLoading ? null : _nextStep,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF007ACC),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
-              ),
+                padding: const EdgeInsets.symmetric(vertical: 16),),
               child: _isLoading
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: TridetaLoader(color: Colors.white),
+                      child: TridetaLoader(),
                     )
                   : Text(
                       _currentStep == _totalSteps ? "FINISH SETUP" : "CONTINUE",
                       style: const TextStyle(
-                        color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -888,7 +854,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
     return InputDecoration(
       labelText: label,
       labelStyle: TextStyle(color: hintColor),
-      prefixIcon: Icon(icon, color: const Color(0xFF007ACC)),
+      prefixIcon: Icon(icon, color: Theme.of(context).primaryColor),
       filled: true,
       fillColor: fieldColor,
       border: OutlineInputBorder(
@@ -897,7 +863,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFF007ACC), width: 2),
+        borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 2),
       ),
     );
   }
@@ -930,15 +896,10 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
   }
 
   Future<bool> _showSessionConfirmation() async {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
     return await showDialog(
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15),
-            ),
             title: const Column(
               children: [
                 Icon(Icons.lock_clock, color: Colors.orange, size: 40),
@@ -956,20 +917,14 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
                 child: const Text("Edit"),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF007ACC),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+                style: ElevatedButton.styleFrom(),
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text(
                   "Yes, Lock It",
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(),
                 ),
               ),
-            ],
-          ),
+            ],),
         ) ??
         false;
   }

@@ -98,7 +98,6 @@ class _OwnerProfilesManagementViewState extends State<OwnerProfilesManagementVie
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(isSuspended ? "Restore $name?" : "Suspend $name?"),
         content: Text(
           isSuspended
@@ -112,8 +111,7 @@ class _OwnerProfilesManagementViewState extends State<OwnerProfilesManagementVie
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(isSuspended ? "Restore" : "Suspend"),
           ),
-        ],
-      ),
+        ],),
     );
 
     if (confirmed != true) return;
@@ -123,7 +121,7 @@ class _OwnerProfilesManagementViewState extends State<OwnerProfilesManagementVie
       await _supabase.from('profiles').update({'is_suspended': !isSuspended}).eq('id', profile['id']);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isSuspended ? "$name restored" : "$name suspended"), backgroundColor: Colors.green),
+          SnackBar(content: Text(isSuspended ? "$name restored" : "$name suspended")),
         );
       }
       await _fetchProfiles();

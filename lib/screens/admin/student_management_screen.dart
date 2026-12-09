@@ -1,4 +1,5 @@
 import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -277,9 +278,6 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
               title: Text(
                 "Reassign ${_selectedStudentIds.length} Students",
                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -371,12 +369,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                   ),
                 if (!isProcessing)
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
+                    style: ElevatedButton.styleFrom(),
                     onPressed:
                         (selectedTargetClass == null ||
                             confirmText != "CONFIRM")
@@ -429,11 +422,10 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                           },
                     child: const Text(
                       "CONFIRM ASSIGNMENT",
-                      style: TextStyle(color: Colors.white),
+                      style: TextStyle(),
                     ),
                   ),
-              ],
-            );
+              ],);
           },
         );
       },
@@ -449,7 +441,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
   void _showSuccess(String msg) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.green));
+    ).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   // ===========================================================================
@@ -533,7 +525,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
             padding: const EdgeInsets.only(left: 76, right: 20),
             child: Divider(
               height: 1,
-              color: isDark ? Colors.white10 : Colors.grey.shade200,
+              color: TD.line(isDark),
             ),
           ),
         ],
@@ -545,7 +537,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
     Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
+    Color bgColor = TD.bg(isDark);
 
     bool isDesktop = MediaQuery.of(context).size.width > 800;
     double horizontalPadding = isDesktop ? 30.0 : 16.0;
@@ -707,7 +699,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 18,
-                          color: isDark ? Colors.white : Colors.black87,
+                          color: TD.ink(isDark),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -791,7 +783,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : Colors.black87,
+                                  color: TD.ink(isDark),
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -833,10 +825,6 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
           "Student Directory",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        backgroundColor: bgColor,
-        foregroundColor: isDark ? Colors.white : Colors.black87,
-        elevation: 0,
-        centerTitle: true,
         actions: [
           // Reassign now lives at the top (icon only), so it can never be
           // hidden under the bottom navigation bar.
@@ -871,8 +859,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
               icon: const Icon(Icons.checklist_rounded),
               onPressed: () => setState(() => _isSelecting = true),
             ),
-        ],
-      ),
+        ],),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -884,7 +871,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                     color: bgColor,
                     border: Border.symmetric(
                       vertical: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                       ),
                     ),
                   ),

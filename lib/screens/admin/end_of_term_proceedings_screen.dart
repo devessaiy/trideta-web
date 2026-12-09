@@ -1,4 +1,5 @@
 import 'package:trideta_v2/services/holiday_gate.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -87,9 +88,6 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            backgroundColor: Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF1E1E1E)
-                : Colors.white,
             title: const Text(
               "IRREVERSIBLE TERM ADVANCEMENT",
               style: TextStyle(
@@ -135,8 +133,7 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
                 },
                 child: const Text("EXECUTE ACTION"),
               ),
-            ],
-          ),
+            ],),
         ) ??
         false;
 
@@ -209,8 +206,8 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color bgColor = TD.bg(isDark);
+    Color cardColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     if (_isLoading) {
@@ -228,12 +225,7 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
         title: const Text(
           "End of Term Proceedings",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: isDark ? Colors.white : Colors.black87,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
@@ -281,7 +273,7 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.w900,
-                          color: isDark ? Colors.white : Colors.black87,
+                          color: TD.ink(isDark),
                         ),
                       ),
                     ],
@@ -294,15 +286,7 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
                   padding: const EdgeInsets.all(30),
                   decoration: BoxDecoration(
                     color: cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.03),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
+                    borderRadius: BorderRadius.circular(24),),
                   child: isLocked
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.center,
@@ -408,12 +392,7 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
                               width: double.infinity,
                               height: 55,
                               child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: primaryColor,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                ),
+                                style: FilledButton.styleFrom(),
                                 onPressed:
                                     (!_confirmCheck ||
                                         _isAdvancing ||
@@ -425,13 +404,11 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
                                         width: 20,
                                         height: 20,
                                         child: TridetaLoader(
-                                          color: Colors.white,
-                                        ),
+                                          ),
                                       )
                                     : const Icon(
                                         Icons.fast_forward_rounded,
-                                        color: Colors.white,
-                                      ),
+                                        ),
                                 label: Text(
                                   _isAdvancing
                                       ? "PROCESSING..."

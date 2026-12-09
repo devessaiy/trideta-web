@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 
 class AcademicSetupWidget extends StatelessWidget {
   final List<String> activeClasses;
@@ -183,7 +184,7 @@ class AcademicSetupWidget extends StatelessWidget {
             : Colors.grey.shade50,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade200,
+          color: TD.line(isDark),
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -219,7 +220,7 @@ class AcademicSetupWidget extends StatelessWidget {
               )
               .toList(),
           onChanged: onChanged,
-          dropdownColor: isDark ? const Color(0xFF2C2C2C) : Colors.white,
+          dropdownColor: TD.card(isDark),
         ),
       ),
     );

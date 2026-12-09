@@ -89,7 +89,7 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
   void _snack(String msg, {Color? color}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
+      SnackBar(content: Text(msg)),
     );
   }
 
@@ -247,21 +247,17 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
                       FilledButton.icon(
                         onPressed: _sending ? null : _takePhoto,
                         style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
+                          padding: EdgeInsets.symmetric(vertical: 16),),
                         icon: _sending
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: Theme.of(context).colorScheme.onPrimary,
                                 ),
                               )
-                            : const Icon(Icons.photo_camera_rounded),
+                            : Icon(Icons.photo_camera_rounded),
                         label: Text(
                           _sending
                               ? 'Sending...'
@@ -391,8 +387,6 @@ class _LiveCameraScreenState extends State<_LiveCameraScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
         title: const Text('Live photo'),
         actions: [
           if (_cameras.length > 1)
@@ -406,8 +400,7 @@ class _LiveCameraScreenState extends State<_LiveCameraScreen> {
                     },
               icon: const Icon(Icons.cameraswitch_rounded),
             ),
-        ],
-      ),
+        ],),
       body: _error != null
           ? Center(
               child: Padding(

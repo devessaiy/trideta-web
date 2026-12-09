@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 
@@ -94,9 +95,7 @@ class _SmartChangePasswordDialogState extends State<SmartChangePasswordDialog> {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("Password updated successfully!"),
-            backgroundColor: Colors.green,
-          ),
+            content: Text("Password updated successfully!"),),
         );
       }
     } catch (e) {
@@ -115,13 +114,11 @@ class _SmartChangePasswordDialogState extends State<SmartChangePasswordDialog> {
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
 
     return Dialog(
       backgroundColor: bgColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -194,9 +191,7 @@ class _SmartChangePasswordDialogState extends State<SmartChangePasswordDialog> {
                     borderRadius: BorderRadius.circular(10),
                     child: LinearProgressIndicator(
                       value: _strength,
-                      backgroundColor: isDark
-                          ? Colors.white10
-                          : Colors.grey.shade200,
+                      backgroundColor: TD.line(isDark),
                       valueColor: AlwaysStoppedAnimation<Color>(_strengthColor),
                       minHeight: 6,
                     ),
@@ -283,12 +278,7 @@ class _SmartChangePasswordDialogState extends State<SmartChangePasswordDialog> {
                   flex: 2,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
+                      padding: const EdgeInsets.symmetric(vertical: 16),),
                     onPressed:
                         (_isSaving || _strength < 0.75 || !_passwordsMatch)
                         ? null
@@ -297,7 +287,7 @@ class _SmartChangePasswordDialogState extends State<SmartChangePasswordDialog> {
                         ? const SizedBox(
                             height: 20,
                             width: 20,
-                            child: TridetaLoader(color: Colors.white),
+                            child: TridetaLoader(),
                           )
                         : const Text(
                             "Secure Update",
@@ -309,7 +299,6 @@ class _SmartChangePasswordDialogState extends State<SmartChangePasswordDialog> {
             ),
           ],
         ),
-      ),
-    );
+      ),);
   }
 }

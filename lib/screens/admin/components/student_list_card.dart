@@ -48,9 +48,7 @@ class StudentListCard extends StatelessWidget {
               ? primaryColor.withValues(alpha: 0.6)
               : PUi.border(isDark),
           width: isSelected ? 1.6 : 1,
-        ),
-        boxShadow: PUi.softShadow(isDark),
-      ),
+        ),),
       child: Material(
         color: Colors.transparent,
         borderRadius: br,

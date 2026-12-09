@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/screens/super_admin/owner_views/photo_migration_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,9 +52,6 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
       context: context,
       barrierDismissible: true,
       builder: (ctx) => AlertDialog(
-        backgroundColor: PUi.surface(isDark),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: Text(
           "Choose Appearance",
           textAlign: TextAlign.center,
@@ -99,8 +97,7 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
               ),
             ],
           ),
-        ),
-      ),
+        ),),
     );
   }
 
@@ -164,14 +161,12 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
 
   void _showBiometricPasswordPrompt() {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color textColor = isDark ? Colors.white : Colors.black87;
+    Color textColor = TD.ink(isDark);
     final passCtrl = TextEditingController();
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: Text(
           "Verify Password",
           style: TextStyle(
@@ -193,7 +188,7 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
               style: TextStyle(color: textColor),
               decoration: InputDecoration(
                 labelText: "Current Password",
-                labelStyle: TextStyle(color: isDark ? Colors.white70 : Colors.grey.shade700),
+                labelStyle: TextStyle(color: TD.muted(isDark)),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -207,9 +202,7 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
             child: const Text("Cancel"),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor,
-            ),
+            style: ElevatedButton.styleFrom(),
             onPressed: () async {
               if (passCtrl.text.isEmpty) return;
               Navigator.pop(ctx);
@@ -228,23 +221,20 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
             },
             child: const Text(
               "Save & Enable",
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(),
             ),
           ),
-        ],
-      ),
+        ],),
     );
   }
 
   void _showPasswordModal() {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color textColor = isDark ? Colors.white : Colors.black87;
+    Color textColor = TD.ink(isDark);
     final passCtrl = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: Text(
           "Change Password",
           style: TextStyle(
@@ -266,7 +256,7 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
               style: TextStyle(color: textColor),
               decoration: InputDecoration(
                 labelText: "New Password",
-                labelStyle: TextStyle(color: isDark ? Colors.white70 : Colors.grey.shade700),
+                labelStyle: TextStyle(color: TD.muted(isDark)),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -280,9 +270,7 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
             child: const Text("Cancel"),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor,
-            ),
+            style: ElevatedButton.styleFrom(),
             onPressed: () async {
               if (passCtrl.text.length < 6) {
                 showAuthErrorDialog("Password must be at least 6 characters.");
@@ -308,11 +296,10 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
             },
             child: const Text(
               "Update Password",
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(),
             ),
           ),
-        ],
-      ),
+        ],),
     );
   }
 
@@ -411,7 +398,7 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
                             textColor,
                             Icons.color_lens,
                             "Brand Color",
-                            "Change primary accent color",
+                            "Used on ID cards, report cards and receipts",
                             primaryColor,
                             () {
                               showModalBottomSheet(
@@ -419,7 +406,7 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
                                 isScrollControlled: true,
                                 backgroundColor: Colors.transparent,
                                 builder: (ctx) =>
-                                    ColorPickerSheet(currentColor: primaryColor),
+                                    ColorPickerSheet(currentColor: appColorNotifier.value),
                               );
                             },
                           ),
@@ -510,15 +497,13 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
                                   alpha: 0.1,
                                 ),
                                 foregroundColor: Colors.redAccent,
-                                elevation: 0,
                                 shape: StadiumBorder(
                                   side: BorderSide(
                                     color: Colors.redAccent.withValues(
                                       alpha: 0.3,
                                     ),
                                   ),
-                                ),
-                              ),
+                                ),),
                               onPressed: _handleLogout,
                               icon: const Icon(Icons.logout),
                               label: const Text(

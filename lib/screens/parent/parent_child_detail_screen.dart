@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,14 +64,8 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
 
   // Helper to get brand color safely
   Color _getSchoolColor(Color fallback) {
-    String? hexStr = widget.childData['schools']?['brand_color'];
-    if (hexStr != null && hexStr.isNotEmpty) {
-      try {
-        hexStr = hexStr.replaceAll('#', '');
-        if (hexStr.length == 6) hexStr = 'FF$hexStr';
-        return Color(int.parse(hexStr, radix: 16));
-      } catch (_) {}
-    }
+    // Soft Pastel: the school brand colour is only for IDs, report cards and
+    // receipts, so screens use the app theme instead.
     return fallback;
   }
 
@@ -712,28 +707,11 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
                               ),
                               child: TabBar(
                                 controller: _tabController,
-                                labelColor: Colors.white,
-                                unselectedLabelColor: PUi.muted(isDark),
-                                indicatorSize: TabBarIndicatorSize.tab,
-                                indicator: BoxDecoration(
-                                  color: schoolColor,
-                                  borderRadius: BorderRadius.circular(40),
-                                ),
-                                dividerColor: Colors.transparent,
                                 splashBorderRadius: BorderRadius.circular(40),
-                                labelStyle: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14,
-                                ),
-                                unselectedLabelStyle: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                ),
                                 tabs: const [
                                   Tab(height: 42, text: "Academics"),
                                   Tab(height: 42, text: "Finances"),
-                                ],
-                              ),
+                                ],),
                             ),
 
                             // ─── TAB CONTENT ───
@@ -787,20 +765,8 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [schoolColor.withValues(alpha: 0.88), schoolColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: schoolColor.withValues(alpha: 0.26),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
+        color: TD.mint(TD.dark(context)),
+        borderRadius: BorderRadius.circular(30),),
       child: Stack(
         children: [
           Positioned(
@@ -813,8 +779,8 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
                 child: CustomPaint(
                   painter: PScenePainter(
                     scene: PScene.hero,
-                    line: Colors.white.withValues(alpha: 0.35),
-                    tint: Colors.white.withValues(alpha: 0.07),
+                    line: TD.chip(TD.dark(context)),
+                    tint: TD.chip(TD.dark(context)),
                     paper: schoolColor,
                   ),
                 ),
@@ -822,53 +788,53 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(20),
             child: Row(
               children: [
                 PAvatar(
                   initial: initial,
                   imageUrl: passport,
                   radius: 36,
-                  ringColor: Colors.white,
-                  backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  initialColor: Colors.white,
+                  ringColor: TD.ink(TD.dark(context)),
+                  backgroundColor: TD.chip(TD.dark(context)),
+                  initialColor: TD.ink(TD.dark(context)),
                 ),
-                const SizedBox(width: 18),
+                SizedBox(width: 18),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         "$fName $lName",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: TD.ink(TD.dark(context)),
                           letterSpacing: -0.6,
                           height: 1.1,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 10),
+                      SizedBox(height: 10),
                       Wrap(
                         spacing: 10,
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(
+                            padding: EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
+                              color: TD.chip(TD.dark(context)),
                               borderRadius: BorderRadius.circular(30),
                             ),
                             child: Text(
                               widget.childData['class_level'] ?? 'Unassigned',
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: TD.ink(TD.dark(context)),
                                 fontWeight: FontWeight.w800,
                                 fontSize: 11.5,
                               ),
@@ -876,8 +842,8 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
                           ),
                           Text(
                             "Session: ${widget.childData['schools']?['current_session'] ?? 'N/A'}",
-                            style: const TextStyle(
-                              color: Colors.white70,
+                            style: TextStyle(
+                              color: TD.muted(TD.dark(context)),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),

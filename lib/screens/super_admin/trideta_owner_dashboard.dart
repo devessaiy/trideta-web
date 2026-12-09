@@ -1,4 +1,4 @@
-import 'dart:ui' show ImageFilter;
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -103,101 +103,19 @@ class _TridetaOwnerDashboardState extends State<TridetaOwnerDashboard> {
   // 📱 FLOATING NAVIGATION (phones and tablets)
   // ---------------------------------------------------------------------------
   Widget _buildFloatingNav(bool isDark, Color primaryColor) {
-    // 🚨 UI FIX: Exactly 4 bottom tabs.
-    const items = [
-      [Icons.dashboard_rounded, Icons.dashboard_outlined, 'Home'],
-      [Icons.domain_rounded, Icons.domain_outlined, 'Schools'],
-      [Icons.people_alt_rounded, Icons.people_outline_rounded, 'Users'],
-      [Icons.forum_rounded, Icons.forum_outlined, 'Social'],
-    ];
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 20, left: 20, right: 20),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Flexible(
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(40),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
-                      blurRadius: 25,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(40),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: PUi.surface(isDark).withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(40),
-                        border: Border.all(color: PUi.border(isDark)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: List.generate(items.length, (index) {
-                          final bool active = _selectedIndex == index;
-                          return GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              _onItemTapped(index);
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeOutCubic,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: active ? 20 : 16,
-                                vertical: 12,
-                              ),
-                              decoration: BoxDecoration(
-                                color: active ? primaryColor : Colors.transparent,
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    (active ? items[index][0] : items[index][1])
-                                        as IconData,
-                                    size: 24,
-                                    color: active
-                                        ? Colors.white
-                                        : PUi.muted(isDark),
-                                  ),
-                                  if (active) ...[
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      items[index][2] as String,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    // Exactly 4 bottom tabs, in the shared floating pill nav.
+    return TFloatingNav(
+      items: const [
+        TFloatingNavItem(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'Home'),
+        TFloatingNavItem(icon: Icons.domain_outlined, activeIcon: Icons.domain_rounded, label: 'Schools'),
+        TFloatingNavItem(icon: Icons.people_outline_rounded, activeIcon: Icons.people_alt_rounded, label: 'Users'),
+        TFloatingNavItem(icon: Icons.forum_outlined, activeIcon: Icons.forum_rounded, label: 'Social'),
+      ],
+      index: _selectedIndex,
+      onTap: (i) {
+        HapticFeedback.lightImpact();
+        _onItemTapped(i);
+      },
     );
   }
 

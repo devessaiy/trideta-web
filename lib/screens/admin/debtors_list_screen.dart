@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/utils/term_balances.dart';
@@ -171,17 +172,11 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
     NumberFormat f,
     Color primaryColor,
   ) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color modalColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: modalColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
           contentPadding: const EdgeInsets.all(30),
           title: Column(
             children: [
@@ -290,15 +285,10 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
             const SizedBox(width: 10),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.green.shade600,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 14,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
+                ),),
               onPressed: () {
                 Navigator.pop(context);
                 _makePhoneCall(debtor['phone']);
@@ -306,19 +296,16 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
               icon: const Icon(
                 Icons.call_rounded,
                 size: 20,
-                color: Colors.white,
-              ),
+                ),
               label: const Text(
                 "CALL NOW",
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
                   letterSpacing: 0.5,
                 ),
               ),
             ),
-          ],
-        );
+          ],);
       },
     );
   }
@@ -327,8 +314,7 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
     Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
     final currencyFormat = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
 
     double totalDebtAmount = _debtors.fold(
@@ -395,12 +381,7 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
         title: const Text(
           "Debtors List",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -412,11 +393,11 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
                     color: bgColor,
                     border: Border(
                       left: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                       right: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                     ),
@@ -439,7 +420,7 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
     NumberFormat f,
     Color primaryColor,
   ) {
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color textColor = TD.ink(isDark);
 
     return Column(
       children: [
@@ -525,7 +506,7 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
           padding: const EdgeInsets.only(left: 88, right: 24),
           child: Divider(
             height: 1,
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
           ),
         ),
       ],
@@ -607,26 +588,13 @@ class _StickyDebtHeaderDelegate extends SliverPersistentHeaderDelegate {
   ) {
     return Container(
       color: bgColor,
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 16),
       child: Container(
         width: double.infinity,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Colors.redAccent.shade700, Colors.redAccent.shade400],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            if (overlapsContent)
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-          ],
-        ),
+          color: TD.red(TD.dark(context)),
+          borderRadius: BorderRadius.circular(16),),
         child: Stack(
           children: [
             Positioned(
@@ -634,11 +602,11 @@ class _StickyDebtHeaderDelegate extends SliverPersistentHeaderDelegate {
               top: -20,
               child: CircleAvatar(
                 radius: 50,
-                backgroundColor: Colors.white.withValues(alpha: 0.1),
+                backgroundColor: TD.chip(TD.dark(context)),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Row(
                 children: [
                   Expanded(
@@ -648,16 +616,16 @@ class _StickyDebtHeaderDelegate extends SliverPersistentHeaderDelegate {
                       children: [
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.warning_rounded,
-                              color: Colors.white70,
+                              color: TD.muted(TD.dark(context)),
                               size: 14,
                             ),
-                            const SizedBox(width: 6),
+                            SizedBox(width: 6),
                             Text(
                               "OUTSTANDING DEBT",
-                              style: const TextStyle(
-                                color: Colors.white70,
+                              style: TextStyle(
+                                color: TD.muted(TD.dark(context)),
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 1.0,
@@ -665,12 +633,12 @@ class _StickyDebtHeaderDelegate extends SliverPersistentHeaderDelegate {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        SizedBox(height: 4),
                         FittedBox(
                           child: Text(
                             f.format(totalDebt),
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: TD.ink(TD.dark(context)),
                               fontSize: 24,
                               fontWeight: FontWeight.w900,
                               letterSpacing: -0.5,
@@ -685,28 +653,28 @@ class _StickyDebtHeaderDelegate extends SliverPersistentHeaderDelegate {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: TD.chip(TD.dark(context)),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           sessionLabel,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: TD.ink(TD.dark(context)),
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8),
                       Text(
                         "$count Students",
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: TD.ink(TD.dark(context)),
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),

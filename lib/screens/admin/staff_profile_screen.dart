@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
@@ -175,10 +176,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Theme.of(context).primaryColor,
-                      foregroundColor: Colors.white,
-                    ),
+                    style: FilledButton.styleFrom(),
                     onPressed: () async {
                       Navigator.pop(ctx);
                       await _pickImage();
@@ -419,7 +417,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
     bool isChecking = false;
 
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color cardColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     await showModalBottomSheet(
@@ -518,7 +516,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                       Text(
                         "Assign Class",
                         style: TextStyle(
-                          color: isDark ? Colors.white54 : Colors.grey[600],
+                          color: TD.muted(isDark),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -531,9 +529,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                               : Colors.grey[50],
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: isDark
-                                ? Colors.white10
-                                : Colors.grey.shade300,
+                            color: TD.line(isDark),
                           ),
                         ),
                         child: DropdownButtonFormField<String>(
@@ -613,7 +609,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                       Text(
                         "1. Select Subject",
                         style: TextStyle(
-                          color: isDark ? Colors.white54 : Colors.grey[600],
+                          color: TD.muted(isDark),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -626,9 +622,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                               : Colors.grey[50],
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: isDark
-                                ? Colors.white10
-                                : Colors.grey.shade300,
+                            color: TD.line(isDark),
                           ),
                         ),
                         child: DropdownButtonFormField<String>(
@@ -662,7 +656,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                       Text(
                         "2. Target Classes",
                         style: TextStyle(
-                          color: isDark ? Colors.white54 : Colors.grey[600],
+                          color: TD.muted(isDark),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -672,9 +666,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                         height: 200,
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: isDark
-                                ? Colors.white10
-                                : Colors.grey.shade300,
+                            color: TD.line(isDark),
                           ),
                           borderRadius: BorderRadius.circular(12),
                           color: isDark
@@ -720,9 +712,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                                         fontWeight: FontWeight.w500,
                                         color: errorMsg != null
                                             ? Colors.grey
-                                            : (isDark
-                                                  ? Colors.white
-                                                  : Colors.black87),
+                                            : (TD.ink(isDark)),
                                       ),
                                     ),
                                     subtitle: errorMsg != null
@@ -801,19 +791,12 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                                 }
                                 Navigator.pop(context);
                               },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          elevation: 0,
-                        ),
+                        style: ElevatedButton.styleFrom(),
                         child: const Text(
                           "AUTHORIZE ROLE",
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
-                            color: Colors.white,
                             letterSpacing: 1.0,
                           ),
                         ),
@@ -853,7 +836,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
             border: Border.all(
               color: isSelected
                   ? primaryColor
-                  : (isDark ? Colors.white10 : Colors.grey.shade300),
+                  : (TD.line(isDark)),
               width: isSelected ? 2 : 1,
             ),
           ),
@@ -871,7 +854,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                 style: TextStyle(
                   color: isSelected
                       ? primaryColor
-                      : (isDark ? Colors.white54 : Colors.grey[700]),
+                      : (TD.muted(isDark)),
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                   fontSize: 13,
                 ),
@@ -932,7 +915,6 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
 
   // 🚨 UI FIX: Security check added to require typing "CONFIRM"
   Future<void> _deleteStaffProfile() async {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
     String confirmText = "";
 
     bool confirm =
@@ -940,10 +922,6 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
           context: context,
           builder: (ctx) => StatefulBuilder(
             builder: (ctx, setS) => AlertDialog(
-              backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
               title: const Row(
                 children: [
                   Icon(Icons.person_off_rounded, color: Colors.red),
@@ -1004,8 +982,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                     ),
                   ),
                 ),
-              ],
-            ),
+              ],),
           ),
         ) ??
         false;
@@ -1047,8 +1024,8 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
     Color primaryColor = Theme.of(context).primaryColor;
 
     // 🚨 UI FIX: Pure Material Matte Backgrounds globally applied
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
 
     final staff = widget.staffData;
     final String fullName = staff['full_name'] ?? "Staff Member";
@@ -1184,7 +1161,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                 child: Text(
                   "This staff member has full access to the Finance Centre to record payments and manage fee structures.",
                   style: TextStyle(
-                    color: isDark ? Colors.white70 : Colors.grey[600],
+                    color: TD.muted(isDark),
                     fontSize: 13,
                   ),
                 ),
@@ -1235,7 +1212,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                   padding: const EdgeInsets.only(left: 80, right: 24),
                   child: Divider(
                     height: 1,
-                    color: isDark ? Colors.white10 : Colors.grey.shade200,
+                    color: TD.line(isDark),
                   ),
                 ),
 
@@ -1251,7 +1228,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                       child: Text(
                         "No classes or subjects assigned.",
                         style: TextStyle(
-                          color: isDark ? Colors.white38 : Colors.grey[400],
+                          color: TD.faint(isDark),
                         ),
                       ),
                     ),
@@ -1322,9 +1299,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                             padding: const EdgeInsets.only(left: 80, right: 24),
                             child: Divider(
                               height: 1,
-                              color: isDark
-                                  ? Colors.white10
-                                  : Colors.grey.shade200,
+                              color: TD.line(isDark),
                             ),
                           ),
                         ],
@@ -1367,15 +1342,10 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        foregroundColor: textColor,
         title: const Text(
           "Staff Profile",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        centerTitle: true,
-      ),
+        ),),
       // 🚨 SHAPE-SHIFTER: LayoutBuilder
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -1389,11 +1359,11 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
                     color: bgColor,
                     border: Border(
                       left: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                       right: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                     ),

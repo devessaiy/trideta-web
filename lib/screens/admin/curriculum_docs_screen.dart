@@ -408,12 +408,12 @@ class _IssueDocSheetState extends State<_IssueDocSheet> {
               child: FilledButton.icon(
                 onPressed: _busy ? null : _send,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary),
                       )
-                    : const Icon(Icons.send_rounded),
+                    : Icon(Icons.send_rounded),
                 label: Text(_busy ? 'Sending...' : 'Send to teachers'),
               ),
             ),

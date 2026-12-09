@@ -1,4 +1,5 @@
 import 'dart:convert'; // 🚨 IMPORTED FOR SMART SHIELD JSON DECODING
+import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,15 +17,8 @@ class ParentAlertsMasterDetail extends StatefulWidget {
 
   // Helper to safely parse the Hex Color from the Database
   static Color getSchoolColor(Map<String, dynamic>? school, Color fallback) {
-    if (school == null) return fallback;
-    String? hexStr = school['brand_color'];
-    if (hexStr != null && hexStr.isNotEmpty) {
-      try {
-        hexStr = hexStr.replaceAll('#', '');
-        if (hexStr.length == 6) hexStr = 'FF$hexStr';
-        return Color(int.parse(hexStr, radix: 16));
-      } catch (_) {}
-    }
+    // Soft Pastel: the school brand colour is only for IDs, report cards and
+    // receipts, so screens use the app theme instead.
     return fallback;
   }
 
@@ -162,7 +156,7 @@ class ParentAlertsMasterDetail extends StatefulWidget {
                             style: TextStyle(
                               fontSize: narrow ? 15.5 : 16.5,
                               height: 1.75,
-                              color: isDark ? Colors.white70 : Colors.black87,
+                              color: TD.ink(isDark),
                             ),
                           ),
                         ),
@@ -559,17 +553,7 @@ class _ParentAlertsMasterDetailState extends State<ParentAlertsMasterDetail> {
                 ? schoolBrandColor.withValues(alpha: 0.55)
                 : PUi.border(isDark),
             width: isSelected ? 1.6 : 1.0,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: schoolBrandColor.withValues(alpha: 0.12),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : PUi.softShadow(isDark),
-        ),
+          ),),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -635,7 +619,7 @@ class _ParentAlertsMasterDetailState extends State<ParentAlertsMasterDetail> {
                     style: TextStyle(
                       fontSize: 13,
                       color: isUnread
-                          ? (isDark ? Colors.white70 : Colors.black87)
+                          ? (TD.ink(isDark))
                           : PUi.muted(isDark),
                     ),
                     maxLines: 2,

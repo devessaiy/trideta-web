@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/auth/school_registration_screen.dart';
@@ -44,13 +45,13 @@ class _GuestHomeScreenState extends State<GuestHomeScreen> {
         index: _tab,
         children: const [_SchoolFinder(), _NewsFeed()],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.travel_explore_outlined), label: 'Schools'),
-          NavigationDestination(icon: Icon(Icons.newspaper_outlined), label: 'News'),
+      bottomNavigationBar: TFloatingNav(
+        items: const [
+          TFloatingNavItem(icon: Icons.travel_explore_outlined, activeIcon: Icons.travel_explore, label: 'Schools'),
+          TFloatingNavItem(icon: Icons.newspaper_outlined, activeIcon: Icons.newspaper, label: 'News'),
         ],
+        index: _tab,
+        onTap: (i) => setState(() => _tab = i),
       ),
     );
   }

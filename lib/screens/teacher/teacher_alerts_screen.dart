@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -123,15 +124,8 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
 
   // UI Helper for School Colors
   static Color getSchoolColor(Map<String, dynamic>? school, Color fallback) {
-    if (school == null) return fallback;
-    String? hexStr = school['brand_color'];
-    if (hexStr != null && hexStr.isNotEmpty) {
-      try {
-        hexStr = hexStr.replaceAll('#', '');
-        if (hexStr.length == 6) hexStr = 'FF$hexStr';
-        return Color(int.parse(hexStr, radix: 16));
-      } catch (_) {}
-    }
+    // Soft Pastel: the school brand colour is only for IDs, report cards and
+    // receipts, so screens use the app theme instead.
     return fallback;
   }
 
@@ -139,8 +133,8 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
     Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = isDark ? const Color(0xFF121212) : Colors.white;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
 
     if (_isLoading) {
       return Scaffold(
@@ -258,40 +252,16 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                                 decoration: BoxDecoration(
                                   color: isSelected
                                       ? schoolBrandColor.withValues(alpha: 0.05)
-                                      : (isDark
-                                            ? const Color(0xFF1E1E1E)
-                                            : Colors.white),
+                                      : (TD.card(isDark)),
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
                                     color: isSelected
                                         ? schoolBrandColor.withValues(
                                             alpha: 0.5,
                                           )
-                                        : (isDark
-                                              ? Colors.white10
-                                              : Colors.grey.shade200),
+                                        : (TD.line(isDark)),
                                     width: isSelected ? 1.5 : 1.0,
-                                  ),
-                                  boxShadow: isSelected
-                                      ? [
-                                          BoxShadow(
-                                            color: schoolBrandColor.withValues(
-                                              alpha: 0.1,
-                                            ),
-                                            blurRadius: 15,
-                                            offset: const Offset(0, 5),
-                                          ),
-                                        ]
-                                      : [
-                                          BoxShadow(
-                                            color: Colors.black.withValues(
-                                              alpha: 0.02,
-                                            ),
-                                            blurRadius: 8,
-                                            offset: const Offset(0, 4),
-                                          ),
-                                        ],
-                                ),
+                                  ),),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -354,9 +324,7 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                                             style: TextStyle(
                                               fontSize: 13,
                                               color: isUnread
-                                                  ? (isDark
-                                                        ? Colors.white70
-                                                        : Colors.black87)
+                                                  ? (TD.ink(isDark))
                                                   : Colors.grey.shade500,
                                             ),
                                             maxLines: 1,
@@ -425,16 +393,16 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
         : '';
 
     return Container(
-      color: isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC),
+      color: TD.bg(isDark),
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(40, 40, 40, 30),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+              color: TD.card(isDark),
               border: Border(
                 bottom: BorderSide(
-                  color: isDark ? Colors.white10 : Colors.grey.shade200,
+                  color: TD.line(isDark),
                 ),
               ),
             ),
@@ -488,7 +456,7 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+                    color: TD.ink(isDark),
                     letterSpacing: -0.5,
                     height: 1.2,
                   ),
@@ -525,7 +493,7 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                             alert['schools']?['name'] ??
                                 'School Administration',
                             style: TextStyle(
-                              color: isDark ? Colors.white : Colors.black87,
+                              color: TD.ink(isDark),
                               fontWeight: FontWeight.bold,
                               fontSize: 14,
                             ),
@@ -548,27 +516,19 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(32),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                  color: TD.card(isDark),
                   borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
                   border: Border.all(
                     color: isDark ? Colors.white10 : Colors.white,
                     width: 2,
-                  ),
-                ),
+                  ),),
                 child: Text(
                   alert['message'] ?? '',
                   softWrap: true,
                   style: TextStyle(
                     fontSize: 16,
                     height: 1.8,
-                    color: isDark ? Colors.white70 : Colors.black87,
+                    color: TD.ink(isDark),
                   ),
                 ),
               ),
@@ -589,7 +549,7 @@ class MobileTeacherAlertDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
     Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
+    Color bgColor = TD.bg(isDark);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -598,19 +558,13 @@ class MobileTeacherAlertDetailScreen extends StatelessWidget {
           "Announcement",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        foregroundColor: isDark ? Colors.white : Colors.black,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.black),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1.0),
           child: Container(
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
             height: 1.0,
           ),
-        ),
-      ),
+        ),),
       body: _TeacherAlertsScreenState.buildDetailPane(
         alert,
         primaryColor,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
 import 'package:trideta_v2/screens/parent/quiz/child_quiz_screens.dart';
@@ -68,7 +69,7 @@ class ParentHomeTab extends StatelessWidget {
                   isDark,
                   bgColor,
                 );
-                final hero = _buildHeroCard(primaryColor, unreadCount);
+                final hero = _buildHeroCard(primaryColor, unreadCount, isDark);
                 final quizCard = ChildQuizCard(children: myChildren);
                 final hasQuiz = quizChildren(myChildren).isNotEmpty;
                 final latest = latestAlert == null
@@ -252,25 +253,13 @@ class ParentHomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildHeroCard(Color primaryColor, int unreadCount) {
+  Widget _buildHeroCard(Color primaryColor, int unreadCount, [bool d = false]) {
     return Container(
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primaryColor.withValues(alpha: 0.88), primaryColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withValues(alpha: 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
+        color: TD.mint(d),
+        borderRadius: BorderRadius.circular(30),),
       child: Stack(
         children: [
           // Faint study illustration (top-right)
@@ -284,8 +273,8 @@ class ParentHomeTab extends StatelessWidget {
                 child: CustomPaint(
                   painter: PScenePainter(
                     scene: PScene.hero,
-                    line: Colors.white.withValues(alpha: 0.4),
-                    tint: Colors.white.withValues(alpha: 0.08),
+                    line: TD.chip(d),
+                    tint: TD.chip(d),
                     paper: primaryColor,
                   ),
                 ),
@@ -293,29 +282,29 @@ class ParentHomeTab extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(22),
+            padding: EdgeInsets.all(22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   "Current Academic Session",
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: TD.muted(d),
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Text(
                   primarySession,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: TD.ink(d),
                     fontSize: 34,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -1,
                   ),
                 ),
-                const SizedBox(height: 26),
+                SizedBox(height: 26),
                 Row(
                   children: [
                     Expanded(
@@ -324,14 +313,14 @@ class ParentHomeTab extends StatelessWidget {
                         myChildren.length.toString(),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: 10),
                     Expanded(
                       child: _buildHeroStat(
                         "Total Alerts",
                         alerts.length.toString(),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: 10),
                     Expanded(
                       child: _buildHeroStat("Unread", unreadCount.toString()),
                     ),

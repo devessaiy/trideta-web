@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AdmissionHeaderWidget extends StatelessWidget {
@@ -76,10 +77,10 @@ class AdmissionHeaderWidget extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF2C2C2C) : Colors.grey.shade100,
+              color: TD.card(isDark),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: isDark ? Colors.white10 : Colors.grey.shade300,
+                color: TD.line(isDark),
               ),
             ),
             child: Row(

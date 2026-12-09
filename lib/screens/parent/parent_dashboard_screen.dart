@@ -1,4 +1,5 @@
 import 'dart:convert'; // 🚨 IMPORTED: For the Smart Shield JSON decoding
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
@@ -280,68 +281,17 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         return Scaffold(
           backgroundColor: bgColor,
           body: IndexedStack(index: _currentIndex, children: mobilePages),
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: PUi.border(isDark))),
-            ),
-            child: NavigationBarTheme(
-              data: NavigationBarThemeData(
-                height: 68,
-                elevation: 0,
-                backgroundColor: navBarColor,
-                surfaceTintColor: Colors.transparent,
-                indicatorColor: primaryColor.withValues(alpha: 0.14),
-                indicatorShape: const StadiumBorder(),
-                labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                  final selected = states.contains(WidgetState.selected);
-                  return TextStyle(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? primaryColor : PUi.muted(isDark),
-                  );
-                }),
-              ),
-              child: NavigationBar(
-                selectedIndex: _currentIndex,
-                onDestinationSelected: (i) {
+          bottomNavigationBar: TFloatingNav(
+            items: const [
+              TFloatingNavItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home'),
+              TFloatingNavItem(icon: Icons.family_restroom_outlined, activeIcon: Icons.family_restroom, label: 'Wards'),
+              TFloatingNavItem(icon: Icons.notifications_none_rounded, activeIcon: Icons.notifications_active_rounded, label: 'Alerts'),
+              TFloatingNavItem(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile'),
+            ],
+            index: _currentIndex,
+            onTap: (i) {
                   setState(() => _currentIndex = i);
                 },
-                destinations: [
-                  NavigationDestination(
-                    icon: Icon(Icons.home_outlined, color: PUi.muted(isDark)),
-                    selectedIcon: Icon(Icons.home_rounded, color: primaryColor),
-                    label: 'Home',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.family_restroom_outlined,
-                      color: PUi.muted(isDark),
-                    ),
-                    selectedIcon: Icon(
-                      Icons.family_restroom,
-                      color: primaryColor,
-                    ),
-                    label: 'Wards',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.notifications_none_rounded,
-                      color: PUi.muted(isDark),
-                    ),
-                    selectedIcon: Icon(
-                      Icons.notifications_active_rounded,
-                      color: primaryColor,
-                    ),
-                    label: 'Alerts',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.person_outline, color: PUi.muted(isDark)),
-                    selectedIcon: Icon(Icons.person, color: primaryColor),
-                    label: 'Profile',
-                  ),
-                ],
-              ),
-            ),
           ),
         );
       },

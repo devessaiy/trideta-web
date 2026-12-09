@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/lock_gate.dart';
@@ -516,100 +518,94 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // ===========================================================================
   Widget _buildHomeContent(bool isDark, Color primaryColor) {
     return Container(
-      color: PUi.bg(isDark),
-      child: PBackdrop(
-        accent: primaryColor,
-        child: SafeArea(
-          bottom: false,
-          child: RefreshIndicator(
-            onRefresh: _fetchSchoolData,
-            color: primaryColor,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final bool wide = constraints.maxWidth >= 820;
+      color: TD.bg(isDark),
+      child: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _fetchSchoolData,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final bool wide = constraints.maxWidth >= 820;
+              _tileIndex = 0;
 
-                final header = _buildAdminHeader(isDark, primaryColor);
-                final session = _buildSessionCard(primaryColor);
-                final carousel = AdminDashboardCarousel(
-                  latestAlert: _latestAlert,
-                  primaryColor: primaryColor,
-                  isDark: isDark,
-                );
-                final modules = _buildModules(isDark, primaryColor);
+              final header = _buildAdminHeader(isDark, primaryColor);
+              final session = _buildSessionCard(primaryColor);
+              final carousel = AdminDashboardCarousel(
+                latestAlert: _latestAlert,
+                primaryColor: primaryColor,
+                isDark: isDark,
+              );
+              final modules = _buildModules(isDark, primaryColor);
 
-                final Widget body = wide
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          header,
-                          const SizedBox(height: 28),
-                          if (_schoolLogoUrl == null)
-                            _buildLogoWarning(isDark, primaryColor),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 5,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    session,
-                                    const SizedBox(height: 24),
-                                    carousel,
-                                  ],
-                                ),
+              final Widget body = wide
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        header,
+                        const SizedBox(height: 24),
+                        if (_schoolLogoUrl == null)
+                          _buildLogoWarning(isDark, primaryColor),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [session, const SizedBox(height: 16), carousel],
                               ),
-                              const SizedBox(width: 28),
-                              Expanded(flex: 6, child: modules),
-                            ],
-                          ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          header,
-                          const SizedBox(height: 24),
-                          if (_schoolLogoUrl == null)
-                            _buildLogoWarning(isDark, primaryColor),
-                          session,
-                          const SizedBox(height: 20),
-                          carousel,
-                          const SizedBox(height: 24),
-                          modules,
-                        ],
-                      );
+                            ),
+                            const SizedBox(width: 24),
+                            Expanded(flex: 6, child: modules),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        header,
+                        const SizedBox(height: 22),
+                        if (_schoolLogoUrl == null)
+                          _buildLogoWarning(isDark, primaryColor),
+                        session,
+                        const SizedBox(height: 8),
+                        carousel,
+                        modules,
+                      ],
+                    );
 
-                return SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: wide ? 40 : 20,
-                    vertical: wide ? 32 : 16,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [const SyncStatusBanner(), body],
-                      ),
+              return SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.symmetric(
+                  horizontal: wide ? 40 : 20,
+                  vertical: wide ? 32 : 14,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1100),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [const SyncStatusBanner(), body],
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),
     );
   }
 
+  /// Pastel order for the module cards, so the list alternates like the design.
+  int _tileIndex = 0;
+
   Widget _buildModules(bool isDark, Color primaryColor) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text("ADMINISTRATIVE & FINANCE", style: PUi.sectionLabel(isDark)),
-        const SizedBox(height: 14),
+        TLabel("ADMINISTRATIVE & FINANCE"),
 
         _buildModuleTile(
           isDark: isDark,
@@ -640,9 +636,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             MaterialPageRoute(builder: (_) => const StaffDirectoryScreen()),
           ),
         ),
-        const SizedBox(height: 14),
-        Text("ACADEMIC & RESULTS", style: PUi.sectionLabel(isDark)),
-        const SizedBox(height: 14),
+        TLabel("ACADEMIC & RESULTS"),
 
         _buildModuleTile(
           isDark: isDark,
@@ -742,8 +736,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             }
           },
         ),
-        // Keeps the last tile clear of the floating navigation bar on phones
-        const SizedBox(height: 100),
+        const SizedBox(height: 110),
       ],
     );
   }
@@ -751,44 +744,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildAdminHeader(bool isDark, Color primaryColor) {
     return Row(
       children: [
-        Container(
-          height: 58,
-          width: 58,
-          decoration: BoxDecoration(
-            color: PUi.surface(isDark),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: primaryColor.withValues(alpha: 0.35),
-              width: 2,
-            ),
-            image: _schoolLogoUrl != null
-                ? DecorationImage(
-                    image: PhotoStore.image(_schoolLogoUrl!),
-                    fit: BoxFit.cover,
-                  )
-                : null,
-          ),
-          child: _schoolLogoUrl == null
-              ? Icon(Icons.school_rounded, color: primaryColor, size: 26)
+        TChip(
+          size: 48,
+          round: true,
+          background: TD.mint(isDark),
+          letter: _schoolName,
+          child: _schoolLogoUrl != null
+              ? Image(image: PhotoStore.image(_schoolLogoUrl!), fit: BoxFit.cover, width: 48, height: 48)
               : null,
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                "System Administrator",
-                style: TextStyle(
-                  fontSize: 13,
-                  color: PUi.muted(isDark),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 2),
+              Text("System Administrator", style: TD.u(isDark)),
               Text(
                 _schoolName,
-                style: PUi.title(isDark, size: 24),
+                style: TD.h(isDark, size: 20),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -800,100 +773,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildSessionCard(Color primaryColor) {
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primaryColor.withValues(alpha: 0.88), primaryColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withValues(alpha: 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Stack(
+    final isDark = TD.dark(context);
+    return TCard(
+      color: TD.mint(isDark),
+      radius: 32,
+      padding: const EdgeInsets.all(20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Positioned(
-            top: 6,
-            right: 8,
-            width: 150,
-            child: IgnorePointer(
-              child: AspectRatio(
-                aspectRatio: 300 / 190,
-                child: CustomPaint(
-                  painter: PScenePainter(
-                    scene: PScene.hero,
-                    line: Colors.white.withValues(alpha: 0.4),
-                    tint: Colors.white.withValues(alpha: 0.08),
-                    paper: primaryColor,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(24),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.security_rounded,
-                      color: Colors.white70,
-                      size: 16,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      "SECURE WORKSPACE",
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _currentSession,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 36,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: const Text(
-                    "All Systems Operational",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                Text("CURRENT SESSION", style: TD.label(isDark).copyWith(color: TD.ink(isDark))),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(_currentSession, style: TD.h(isDark, size: 34)),
                 ),
               ],
             ),
           ),
+          const TPill("Operational", leading: TDot(TD.accent)),
         ],
       ),
     );
@@ -907,97 +809,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: PCard(
-        radius: 26,
-        onTap: onTap,
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            PIconBadge(icon: icon, color: color, size: 52, iconSize: 24),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                      letterSpacing: -0.2,
-                      color: PUi.ink(isDark),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.chevron_right_rounded, size: 24, color: PUi.muted(isDark)),
-          ],
-        ),
-      ),
+    final bg = TD.pastel(_tileIndex++, isDark);
+    return TCard(
+      color: bg,
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      onTap: onTap,
+      trailing: const TPill("Open"),
     );
   }
 
   Widget _buildLogoWarning(bool isDark, Color primaryColor) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
-      child: PCard(
-        radius: 26,
-        padding: const EdgeInsets.all(16),
-        borderColor: primaryColor.withValues(alpha: 0.35),
-        child: Row(
-          children: [
-            PIconBadge(
-              icon: Icons.add_photo_alternate_rounded,
-              color: primaryColor,
-              size: 48,
-              iconSize: 24,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Add School Logo",
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: PUi.ink(isDark),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    "Enhance your documents by adding your school logo.",
-                    style: TextStyle(fontSize: 12.5, color: PUi.muted(isDark)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            FilledButton(
-              style: PUi.filledPill(primaryColor, height: 42).copyWith(
-                padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 20),
-                ),
-              ),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SchoolProfileScreen()),
-              ).then((_) => _fetchSchoolData()),
-              child: const Text("Add"),
-            ),
-          ],
-        ),
+    return TCard(
+      color: TD.yellow(isDark),
+      icon: Icons.add_photo_alternate_outlined,
+      title: "Add school logo",
+      subtitle: "Your logo appears on ID cards, report cards and receipts.",
+      margin: const EdgeInsets.only(bottom: 10),
+      trailing: TPill(
+        "Add",
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SchoolProfileScreen()),
+        ).then((_) => _fetchSchoolData()),
       ),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SchoolProfileScreen()),
+      ).then((_) => _fetchSchoolData()),
     );
   }
 }

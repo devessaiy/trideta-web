@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:flutter/services.dart';
 
 class ParentRoutingWidget extends StatelessWidget {
@@ -85,17 +86,7 @@ class ParentRoutingWidget extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
                       color: !usePhoneAsLogin ? cardColor : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: !usePhoneAsLogin
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : [],
-                    ),
+                      borderRadius: BorderRadius.circular(12),),
                     child: Center(
                       child: Text(
                         "Email Login",
@@ -119,17 +110,7 @@ class ParentRoutingWidget extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
                       color: usePhoneAsLogin ? cardColor : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: usePhoneAsLogin
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : [],
-                    ),
+                      borderRadius: BorderRadius.circular(12),),
                     child: Center(
                       child: Text(
                         "Phone Login",
@@ -345,7 +326,7 @@ class ParentRoutingWidget extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 15,
-                  color: isDark ? Colors.white : Colors.black87,
+                  color: TD.ink(isDark),
                 ),
               ),
             ),
@@ -360,7 +341,7 @@ class ParentRoutingWidget extends StatelessWidget {
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(
-                color: isDark ? Colors.white10 : Colors.grey.shade200,
+                color: TD.line(isDark),
               ),
             ),
             focusedBorder: OutlineInputBorder(
@@ -442,7 +423,7 @@ class ParentRoutingWidget extends StatelessWidget {
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
           ),
         ),
         focusedBorder: OutlineInputBorder(
@@ -497,7 +478,7 @@ class ParentRoutingWidget extends StatelessWidget {
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
           ),
         ),
         focusedBorder: OutlineInputBorder(

@@ -459,10 +459,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Theme.of(context).primaryColor,
-                      foregroundColor: Colors.white,
-                    ),
+                    style: FilledButton.styleFrom(),
                     onPressed: () async {
                       Navigator.pop(ctx);
                       await _pickImage();
@@ -1009,10 +1006,6 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
           title: const Row(
             children: [
               Icon(Icons.person_off_rounded, color: Colors.red),
@@ -1071,11 +1064,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.red,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
+                backgroundColor: Colors.red,),
               onPressed: confirmText == "CONFIRM"
                   ? () {
                       Navigator.pop(ctx);
@@ -1090,8 +1079,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
                 ),
               ),
             ),
-          ],
-        ),
+          ],),
       ),
     );
   }
@@ -1228,25 +1216,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
   TabBar _buildPillTabBar(Color primaryColor, bool isDark) {
     return TabBar(
       controller: _tabController,
-      dividerColor: Colors.transparent,
-      indicatorSize: TabBarIndicatorSize.tab,
       splashBorderRadius: BorderRadius.circular(40),
-      indicator: BoxDecoration(
-        color: primaryColor,
-        borderRadius: BorderRadius.circular(40),
-      ),
-      labelColor: Colors.white,
-      unselectedLabelColor: PUi.muted(isDark),
-      labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
-      unselectedLabelStyle: const TextStyle(
-        fontWeight: FontWeight.w700,
-        fontSize: 13.5,
-      ),
       tabs: const [
         Tab(height: 42, text: "Academics"),
         Tab(height: 42, text: "Records"),
-      ],
-    );
+      ],);
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
@@ -394,8 +395,6 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Row(
           children: [
             Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
@@ -412,7 +411,7 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
           "another class first. For help, contact Trideta IT Support.",
           style: TextStyle(
             fontSize: 14,
-            color: isDark ? Colors.white70 : Colors.black87,
+            color: TD.ink(isDark),
             height: 1.5,
           ),
         ),
@@ -426,13 +425,7 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
           ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),),
             onPressed: () async {
               Navigator.pop(ctx);
               final String message =
@@ -457,19 +450,16 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
             },
             icon: const Icon(
               Icons.support_agent_rounded,
-              color: Colors.white,
               size: 18,
             ),
             label: const Text(
               "Contact IT Support",
               style: TextStyle(
-                color: Colors.white,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
-        ],
-      ),
+        ],),
     );
   }
 
@@ -619,8 +609,6 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         contentPadding: const EdgeInsets.all(24),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -643,7 +631,7 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
-                color: isDark ? Colors.white : Colors.black87,
+                color: TD.ink(isDark),
                 letterSpacing: -0.5,
               ),
             ),
@@ -653,7 +641,7 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
-                color: isDark ? Colors.white70 : Colors.grey.shade600,
+                color: TD.muted(isDark),
                 height: 1.4,
                 fontWeight: FontWeight.w500,
               ),
@@ -664,12 +652,7 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
               height: 50,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.orange.shade800,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
-                ),
+                  backgroundColor: Colors.orange.shade800,),
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text(
                   "OKAY",
@@ -682,8 +665,7 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
               ),
             ),
           ],
-        ),
-      ),
+        ),),
     );
   }
 
@@ -758,7 +740,7 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
   // ===========================================================================
 
   Widget _buildOffDaysSelector(bool isDark, Color primaryColor) {
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color textColor = TD.ink(isDark);
     String summaryText = _selectedOffDays.isEmpty
         ? "Open all 7 days"
         : "Closed: ${_selectedOffDays.map((d) => d.substring(0, 3)).join(', ')}";
@@ -891,9 +873,7 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
                                       fontSize: 12,
                                       color: isSelected
                                           ? Colors.orange
-                                          : (isDark
-                                                ? Colors.white70
-                                                : Colors.black87),
+                                          : (TD.ink(isDark)),
                                       fontWeight: isSelected
                                           ? FontWeight.w900
                                           : FontWeight.w600,
@@ -919,9 +899,8 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
+    Color bgColor = TD.bg(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
 
     if (_isLoading) {
       return Scaffold(
@@ -937,10 +916,6 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
           "System Configuration",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'Result Method',
@@ -950,8 +925,7 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
               MaterialPageRoute(builder: (_) => const ResultMethodScreen()),
             ),
           ),
-        ],
-      ),
+        ],),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 900) {
@@ -1040,28 +1014,13 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: TabBar(
-                            labelColor: Colors.white,
-                            unselectedLabelColor: isDark
-                                ? Colors.white54
-                                : Colors.grey.shade600,
-                            indicatorSize: TabBarIndicatorSize.tab,
-                            dividerColor: Colors.transparent,
-                            labelStyle: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                            indicator: BoxDecoration(
-                              color: primaryColor,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
                             tabs: const [
                               Tab(text: "CLASSES", iconMargin: EdgeInsets.zero),
                               Tab(
                                 text: "SUBJECTS",
                                 iconMargin: EdgeInsets.zero,
                               ),
-                            ],
-                          ),
+                            ],),
                         ),
                       ),
                     ),
@@ -1121,28 +1080,20 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
           width: double.infinity,
           height: 55,
           child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: primaryColor,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
+            style: FilledButton.styleFrom(),
             onPressed: _isSaving ? null : _saveConfig,
             icon: _isSaving
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: TridetaLoader(color: Colors.white),
+                    child: TridetaLoader(),
                   )
                 : const Icon(
                     Icons.security_update_good_rounded,
-                    color: Colors.white,
-                  ),
+                    ),
             label: Text(
               _isSaving ? "SAVING..." : "SECURE SYSTEM CONFIGURATION",
               style: const TextStyle(
-                color: Colors.white,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1.0,
               ),

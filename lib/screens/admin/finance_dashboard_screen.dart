@@ -1,4 +1,6 @@
 import 'package:trideta_v2/screens/staff_attendance/staff_checkin_card.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
@@ -273,9 +275,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                 ),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).primaryColor,
-                ),
+                style: ElevatedButton.styleFrom(),
                 onPressed: isSaving
                     ? null
                     : () async {
@@ -313,11 +313,11 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                     ? const SizedBox(
                         height: 15,
                         width: 15,
-                        child: TridetaLoader(color: Colors.white),
+                        child: TridetaLoader(),
                       )
                     : const Text(
                         "Update",
-                        style: TextStyle(color: Colors.white),
+                        style: TextStyle(),
                       ),
               ),
             ],
@@ -365,8 +365,8 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color navBarColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color bgColor = TD.bg(isDark);
+    Color navBarColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     final List<Widget> pages = [
@@ -458,55 +458,15 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
             body: _isLoading
                 ? Center(child: TridetaLoader(color: primaryColor))
                 : IndexedStack(index: _currentIndex, children: pages),
-            bottomNavigationBar: Container(
-              decoration: BoxDecoration(
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                  ),
-                ],
-              ),
-              child: NavigationBar(
-                selectedIndex: _currentIndex,
-                onDestinationSelected: _onTabTapped,
-                backgroundColor: navBarColor,
-                elevation: 0,
-                indicatorColor: primaryColor.withValues(alpha: 0.1),
-                height: 70,
-                destinations:
-                    [
-                      const NavigationDestination(
-                        icon: Icon(Icons.dashboard_outlined),
-                        selectedIcon: Icon(Icons.dashboard),
-                        label: 'Dashboard',
-                      ),
-                      const NavigationDestination(
-                        icon: Icon(Icons.people_outline),
-                        selectedIcon: Icon(Icons.people),
-                        label: 'Students',
-                      ),
-                      const NavigationDestination(
-                        icon: Icon(Icons.receipt_long_outlined),
-                        selectedIcon: Icon(Icons.receipt_long),
-                        label: 'History',
-                      ),
-                      const NavigationDestination(
-                        icon: Icon(Icons.person_outline),
-                        selectedIcon: Icon(Icons.person),
-                        label: 'Profile',
-                      ),
-                    ].map((dest) {
-                      return NavigationDestination(
-                        icon: dest.icon,
-                        selectedIcon: Icon(
-                          (dest.selectedIcon as Icon).icon,
-                          color: primaryColor,
-                        ),
-                        label: dest.label,
-                      );
-                    }).toList(),
-              ),
+            bottomNavigationBar: TFloatingNav(
+              items: const [
+                TFloatingNavItem(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard, label: 'Dashboard'),
+                TFloatingNavItem(icon: Icons.people_outline, activeIcon: Icons.people, label: 'Students'),
+                TFloatingNavItem(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'History'),
+                TFloatingNavItem(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile'),
+              ],
+              index: _currentIndex,
+              onTap: _onTabTapped,
             ),
           );
         }
@@ -517,8 +477,8 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
   // --- SLEEK TABS ---
 
   Widget _buildDashboardTab(bool isDark, Color primaryColor) {
-    Color textColor = isDark ? Colors.white : Colors.black87;
-    Color subTextColor = isDark ? Colors.white70 : Colors.grey[600]!;
+    Color textColor = TD.ink(isDark);
+    Color subTextColor = TD.muted(isDark);
 
     return SafeArea(
       child: RefreshIndicator(
@@ -536,12 +496,6 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                   decoration: BoxDecoration(
                     color: Colors.white,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 8,
-                      ),
-                    ],
                     border: Border.all(
                       color: primaryColor.withValues(alpha: 0.2),
                       width: 2,
@@ -551,8 +505,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                             image: PhotoStore.image(_schoolLogoUrl!),
                             fit: BoxFit.cover,
                           )
-                        : null,
-                  ),
+                        : null,),
                   child: _schoolLogoUrl == null
                       ? Icon(
                           Icons.account_balance_rounded,
@@ -663,7 +616,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
   }
 
   Widget _buildStudentsTab(bool isDark, Color primaryColor) {
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color cardColor = TD.card(isDark);
 
     return SafeArea(
       child: DefaultTabController(
@@ -678,7 +631,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Colors.black,
+                  color: TD.ink(isDark),
                 ),
               ),
             ),
@@ -690,7 +643,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                 color: cardColor,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isDark ? Colors.white10 : Colors.grey.shade300,
+                  color: TD.line(isDark),
                 ),
               ),
               child: DropdownButtonHideUnderline(
@@ -718,16 +671,11 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
             const SizedBox(height: 10),
             // Payment Status Tabs
             TabBar(
-              labelColor: primaryColor,
-              unselectedLabelColor: Colors.grey,
-              indicatorColor: primaryColor,
-              indicatorWeight: 3,
               tabs: const [
                 Tab(text: "Unpaid"),
                 Tab(text: "Partly Paid"),
                 Tab(text: "Cleared"),
-              ],
-            ),
+              ],),
             Expanded(
               child: TabBarView(
                 children: [
@@ -793,12 +741,11 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
 
         return Card(
           color: cardColor,
-          elevation: 0,
           margin: const EdgeInsets.only(bottom: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
             side: BorderSide(
-              color: isDark ? Colors.white10 : Colors.grey.shade200,
+              color: TD.line(isDark),
             ),
           ),
           child: ListTile(
@@ -851,8 +798,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                 ),
               ],
             ),
-          ),
-        );
+          ),);
       },
     );
   }
@@ -872,7 +818,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
               children: [
                 CircleAvatar(
                   radius: 50,
-                  backgroundColor: isDark ? Colors.white10 : Colors.grey[200],
+                  backgroundColor: TD.line(isDark),
                   backgroundImage: _newAvatarBytes != null
                       ? MemoryImage(_newAvatarBytes!) as ImageProvider
                       : (_bursarAvatar != null
@@ -920,21 +866,20 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
             const SizedBox(height: 15),
             Center(
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                style: ElevatedButton.styleFrom(),
                 onPressed: _isUploadingAvatar ? null : _uploadAvatar,
                 icon: _isUploadingAvatar
                     ? const SizedBox(
                         width: 15,
                         height: 15,
                         child: TridetaLoader(
-                          color: Colors.white,
                           size: 15,
                         ),
                       )
-                    : const Icon(Icons.check, color: Colors.white),
+                    : const Icon(Icons.check),
                 label: Text(
                   _isUploadingAvatar ? "Saving..." : "Save Profile Picture",
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(),
                 ),
               ),
             ),
@@ -1020,17 +965,9 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: TD.card(isDark),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isDark ? Colors.white10 : Colors.transparent),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
+        border: Border.all(color: isDark ? Colors.white10 : Colors.transparent),),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1077,8 +1014,8 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
     bool isDark,
     VoidCallback onTap,
   ) {
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black87;
+    Color cardColor = TD.card(isDark);
+    Color textColor = TD.ink(isDark);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 15),
@@ -1089,15 +1026,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
           color: isDark
               ? Colors.white.withValues(alpha: 0.05)
               : Colors.transparent,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+        ),),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -1133,7 +1062,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                         subtitle,
                         style: TextStyle(
                           fontSize: 13,
-                          color: isDark ? Colors.white54 : Colors.grey[600],
+                          color: TD.muted(isDark),
                         ),
                       ),
                     ],
@@ -1142,7 +1071,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 24,
-                  color: isDark ? Colors.white24 : Colors.grey[300],
+                  color: TD.line(isDark),
                 ),
               ],
             ),

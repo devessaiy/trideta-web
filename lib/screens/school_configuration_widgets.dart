@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 
 // ===========================================================================
 // 🚨 SHARED INPUT STYLING
@@ -24,7 +25,7 @@ InputDecoration buildConfigInputStyle(
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide(
-        color: isDark ? Colors.white10 : Colors.grey.shade200,
+        color: TD.line(isDark),
       ),
     ),
     focusedBorder: OutlineInputBorder(
@@ -64,7 +65,7 @@ class ClassesPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color cardColor = TD.card(isDark);
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -72,17 +73,9 @@ class ClassesPanel extends StatelessWidget {
         color: cardColor,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade200,
+          color: TD.line(isDark),
           width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+        ),),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -130,14 +123,9 @@ class ClassesPanel extends StatelessWidget {
               const SizedBox(width: 12),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  padding: const EdgeInsets.all(16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
+                  padding: const EdgeInsets.all(16),),
                 onPressed: onAddClass,
-                child: const Icon(Icons.add_rounded, color: Colors.white),
+                child: const Icon(Icons.add_rounded),
               ),
             ],
           ),
@@ -171,9 +159,7 @@ class ClassesPanel extends StatelessWidget {
                               : Colors.grey.shade50,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isDark
-                                ? Colors.white10
-                                : Colors.grey.shade200,
+                            color: TD.line(isDark),
                           ),
                         ),
                         child: ListTile(
@@ -296,7 +282,7 @@ class SubjectsPanel extends StatelessWidget {
       );
     }
 
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color cardColor = TD.card(isDark);
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -304,17 +290,9 @@ class SubjectsPanel extends StatelessWidget {
         color: cardColor,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade200,
+          color: TD.line(isDark),
           width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+        ),),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -348,9 +326,7 @@ class SubjectsPanel extends StatelessWidget {
                   icon: const Icon(Icons.copy_all_rounded, size: 18),
                   label: const Text("Copy to..."),
                   style: TextButton.styleFrom(
-                    foregroundColor: primaryColor,
-                    textStyle: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
+                    textStyle: const TextStyle(fontWeight: FontWeight.bold),),
                 ),
             ],
           ),
@@ -358,10 +334,10 @@ class SubjectsPanel extends StatelessWidget {
 
           DropdownButtonFormField<String>(
             initialValue: selectedClassName,
-            dropdownColor: isDark ? const Color(0xFF2C2C2C) : Colors.white,
+            dropdownColor: TD.card(isDark),
             style: TextStyle(
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : Colors.black87,
+              color: TD.ink(isDark),
               fontSize: 14,
             ),
             decoration: buildConfigInputStyle(
@@ -406,12 +382,10 @@ class SubjectsPanel extends StatelessWidget {
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: subjectType,
-                      dropdownColor: isDark
-                          ? const Color(0xFF2C2C2C)
-                          : Colors.white,
+                      dropdownColor: TD.card(isDark),
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white : Colors.black87,
+                        color: TD.ink(isDark),
                         fontSize: 13,
                       ),
                       isExpanded: true,
@@ -432,14 +406,9 @@ class SubjectsPanel extends StatelessWidget {
                   const SizedBox(width: 12),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      padding: const EdgeInsets.all(16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
+                      padding: const EdgeInsets.all(16),),
                     onPressed: onAddSubject,
-                    child: const Icon(Icons.add_rounded, color: Colors.white),
+                    child: const Icon(Icons.add_rounded),
                   ),
                 ],
               ),
@@ -532,7 +501,7 @@ class SubjectsPanel extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : Colors.black87,
+                          color: TD.ink(isDark),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -611,11 +580,8 @@ class _EditClassDialogState extends State<EditClassDialog> {
 
   @override
   Widget build(BuildContext context) {
-    Color cardColor = widget.isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
     return AlertDialog(
-      backgroundColor: cardColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       title: const Text(
         "Edit Class Configuration",
         style: TextStyle(fontWeight: FontWeight.bold),
@@ -650,7 +616,7 @@ class _EditClassDialogState extends State<EditClassDialog> {
                     : Colors.grey.shade50,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: widget.isDark ? Colors.white10 : Colors.grey.shade200,
+                  color: TD.line(widget.isDark),
                 ),
               ),
               child: Column(
@@ -724,17 +690,13 @@ class _EditClassDialogState extends State<EditClassDialog> {
                                   : FontWeight.normal,
                               color: isCore
                                   ? Colors.white
-                                  : (widget.isDark
-                                        ? Colors.white70
-                                        : Colors.black87),
+                                  : (TD.ink(widget.isDark)),
                             ),
                           ),
                           selected: isCore,
                           showCheckmark: false,
                           selectedColor: Colors.redAccent,
-                          backgroundColor: widget.isDark
-                              ? Colors.white10
-                              : Colors.grey.shade200,
+                          backgroundColor: TD.line(widget.isDark),
                           onSelected: (selected) {
                             setState(() {
                               if (selected) {
@@ -762,12 +724,7 @@ class _EditClassDialogState extends State<EditClassDialog> {
           ),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: widget.primaryColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+          style: FilledButton.styleFrom(),
           onPressed: () {
             Navigator.pop(context, {
               'newName': editController.text.trim().toUpperCase(),
@@ -781,11 +738,10 @@ class _EditClassDialogState extends State<EditClassDialog> {
           },
           child: const Text(
             "Save Config",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            style: TextStyle(fontWeight: FontWeight.bold),
           ),
         ),
-      ],
-    );
+      ],);
   }
 }
 
@@ -826,8 +782,6 @@ class _EditSubjectDialogState extends State<EditSubjectDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: widget.isDark ? const Color(0xFF1E1E1E) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Text(
         "Rename Subject",
         style: TextStyle(fontWeight: FontWeight.bold),
@@ -852,21 +806,15 @@ class _EditSubjectDialogState extends State<EditSubjectDialog> {
           ),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: widget.primaryColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
+          style: FilledButton.styleFrom(),
           onPressed: () =>
               Navigator.pop(context, editController.text.trim().toUpperCase()),
           child: const Text(
             "Save",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            style: TextStyle(fontWeight: FontWeight.bold),
           ),
         ),
-      ],
-    );
+      ],);
   }
 }
 
@@ -897,8 +845,6 @@ class _CopySubjectsDialogState extends State<CopySubjectsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: widget.isDark ? const Color(0xFF1E1E1E) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(
         "Copy Subjects to...",
         style: TextStyle(
@@ -924,9 +870,7 @@ class _CopySubjectsDialogState extends State<CopySubjectsDialog> {
               child: Container(
                 decoration: BoxDecoration(
                   border: Border.all(
-                    color: widget.isDark
-                        ? Colors.white10
-                        : Colors.grey.shade300,
+                    color: TD.line(widget.isDark),
                   ),
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -968,19 +912,13 @@ class _CopySubjectsDialogState extends State<CopySubjectsDialog> {
           ),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: widget.primaryColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
+          style: FilledButton.styleFrom(),
           onPressed: () => Navigator.pop(context, selectedTargets),
           child: const Text(
             "Apply",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            style: TextStyle(fontWeight: FontWeight.bold),
           ),
         ),
-      ],
-    );
+      ],);
   }
 }

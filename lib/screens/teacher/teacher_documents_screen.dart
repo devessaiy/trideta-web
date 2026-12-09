@@ -167,9 +167,6 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
         floatingActionButton: Builder(
           builder: (ctx) => FloatingActionButton.extended(
             onPressed: _loading ? null : _newNote,
-            backgroundColor: primaryColor,
-            elevation: 3,
-            shape: const StadiumBorder(),
             icon: const Icon(Icons.note_add_rounded, color: Colors.white),
             label: const Text(
               'New Lesson Note',
@@ -178,8 +175,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                 fontWeight: FontWeight.w800,
                 fontSize: 15,
               ),
-            ),
-          ),
+            ),),
         ),
         body: PBackdrop(
           accent: primaryColor,
@@ -245,23 +241,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                         borderRadius: BorderRadius.circular(40),
                       ),
                       child: TabBar(
-                        dividerColor: Colors.transparent,
-                        indicatorSize: TabBarIndicatorSize.tab,
                         splashBorderRadius: BorderRadius.circular(40),
-                        indicator: BoxDecoration(
-                          color: primaryColor,
-                          borderRadius: BorderRadius.circular(40),
-                        ),
-                        labelColor: Colors.white,
-                        unselectedLabelColor: PUi.muted(isDark),
-                        labelStyle: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
-                        ),
-                        unselectedLabelStyle: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                        ),
                         tabs: const [
                           Tab(
                             height: 42,
@@ -273,8 +253,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                             text: 'My Notes',
                             iconMargin: EdgeInsets.zero,
                           ),
-                        ],
-                      ),
+                        ],),
                     ),
 
                     Expanded(
@@ -803,12 +782,9 @@ class _NoteSheetState extends State<_NoteSheet> {
   }
 
   Future<void> _remove() async {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
           'Remove this lesson note?',
           style: TextStyle(
@@ -827,19 +803,14 @@ class _NoteSheetState extends State<_NoteSheet> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+              backgroundColor: Colors.redAccent,),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
               'Remove',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
-        ],
-      ),
+        ],),
     );
     if (ok != true) return;
     await _run(() async {

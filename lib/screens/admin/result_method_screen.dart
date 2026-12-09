@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
@@ -220,9 +221,9 @@ class _ResultMethodScreenState extends State<ResultMethodScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    final bgColor = TD.bg(isDark);
+    final cardColor = TD.card(isDark);
+    final textColor = TD.ink(isDark);
     final primaryColor = Theme.of(context).primaryColor;
 
     return Scaffold(
@@ -231,12 +232,7 @@ class _ResultMethodScreenState extends State<ResultMethodScreen>
         title: const Text(
           'Result Method',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: _isLoading
           ? Center(child: TridetaLoader(color: primaryColor))
           : _loadError != null
@@ -312,24 +308,18 @@ class _ResultMethodScreenState extends State<ResultMethodScreen>
                       SizedBox(
                         height: 50,
                         child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
+                          style: ElevatedButton.styleFrom(),
                           onPressed: _canEdit && !_isSaving ? _save : null,
                           child: _isSaving
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 22,
                                   height: 22,
                                   child: CircularProgressIndicator(
-                                    color: Colors.white,
+                                    color: Theme.of(context).colorScheme.onPrimary,
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Text(
+                              : Text(
                                   'SAVE RESULT METHOD',
                                   style: TextStyle(fontWeight: FontWeight.bold),
                                 ),

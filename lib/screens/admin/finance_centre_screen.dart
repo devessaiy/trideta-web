@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -161,8 +162,7 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color bgColor = TD.bg(isDark);
     final currencyFormat = NumberFormat.currency(symbol: '₦', decimalDigits: 2);
 
     Color primaryColor = Theme.of(context).primaryColor;
@@ -292,12 +292,7 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
         title: const Text(
           "Finance Centre",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800) {
@@ -309,11 +304,11 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
                     color: bgColor,
                     border: Border(
                       left: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                       right: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.grey.shade200,
+                        color: TD.line(isDark),
                         width: 1,
                       ),
                     ),
@@ -339,11 +334,7 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primaryColor.withValues(alpha: 0.85), primaryColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: TD.mint(TD.dark(context)),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Stack(
@@ -353,7 +344,7 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
             top: -30,
             child: CircleAvatar(
               radius: 70,
-              backgroundColor: Colors.white.withValues(alpha: 0.1),
+              backgroundColor: TD.chip(TD.dark(context)),
             ),
           ),
           Positioned(
@@ -361,12 +352,12 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
             bottom: -40,
             child: CircleAvatar(
               radius: 60,
-              backgroundColor: Colors.white.withValues(alpha: 0.05),
+              backgroundColor: TD.chip(TD.dark(context)),
             ),
           ),
 
           Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -375,33 +366,33 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
                   children: [
                     Text(
                       "TOTAL COLLECTED ($_activeSessionLabel)",
-                      style: const TextStyle(
-                        color: Colors.white70,
+                      style: TextStyle(
+                        color: TD.muted(TD.dark(context)),
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.2,
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.account_balance_rounded,
-                      color: Colors.white54,
+                      color: TD.muted(TD.dark(context)),
                       size: 18,
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 FittedBox(
                   child: Text(
                     f.format(_rawCollected),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: TD.ink(TD.dark(context)),
                       fontSize: 36,
                       fontWeight: FontWeight.w900,
                       letterSpacing: -0.5,
                     ),
                   ),
                 ),
-                const SizedBox(height: 25),
+                SizedBox(height: 25),
                 Row(
                   children: [
                     _snapshotMiniItem(
@@ -409,7 +400,7 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
                       f.format(_rawDebt),
                       Icons.arrow_downward_rounded,
                     ),
-                    const SizedBox(width: 30),
+                    SizedBox(width: 30),
                     _snapshotMiniItem(
                       "Transactions",
                       _invoiceCount.toString(),
@@ -471,7 +462,7 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
     bool isLocked = false,
     required bool isDark,
   }) {
-    Color textColor = isDark ? Colors.white : const Color(0xFF1A1A2E);
+    Color textColor = TD.ink(isDark);
 
     return InkWell(
       onTap: isLocked ? null : onTap,
@@ -523,7 +514,7 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
             padding: const EdgeInsets.only(left: 88, right: 24),
             child: Divider(
               height: 1,
-              color: isDark ? Colors.white10 : Colors.grey.shade200,
+              color: TD.line(isDark),
             ),
           ),
         ],
@@ -558,7 +549,7 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
               "Bursary inactive. Add items to the Fee Structure to begin receiving payments.",
               style: TextStyle(
                 fontSize: 13,
-                color: isDark ? Colors.white70 : Colors.grey.shade600,
+                color: TD.muted(isDark),
               ),
             ),
           ),
@@ -567,7 +558,7 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
           padding: const EdgeInsets.only(left: 88, right: 24),
           child: Divider(
             height: 1,
-            color: isDark ? Colors.white10 : Colors.grey.shade200,
+            color: TD.line(isDark),
           ),
         ),
         const SizedBox(height: 15),

@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb and Uint8List
@@ -168,10 +169,7 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("School Profile Updated!"),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-          ),
+            content: Text("School Profile Updated!"),),
         );
         Navigator.pop(context); // Return to settings menu
       }
@@ -186,8 +184,8 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color bgColor = TD.bg(isDark);
+    Color cardColor = TD.card(isDark);
 
     // 🚨 DYNAMIC COLOR INJECTION
     Color tridetaBlue = Theme.of(context).primaryColor;
@@ -205,12 +203,7 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
         title: const Text(
           "School Profile",
           style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: tridetaBlue,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-      ),
+        ),),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -226,14 +219,7 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: cardColor,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.1),
-                            blurRadius: 15,
-                          ),
-                        ],
-                      ),
+                        shape: BoxShape.circle,),
                       child: CircleAvatar(
                         radius: 60,
                         backgroundColor: tridetaBlue.withValues(alpha: 0.05),
@@ -284,7 +270,7 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
                 color: cardColor,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isDark ? Colors.white10 : Colors.grey.shade200,
+                  color: TD.line(isDark),
                 ),
               ),
               child: Column(
@@ -353,25 +339,18 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
               width: double.infinity,
               height: 60,
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: tridetaBlue,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
+                style: ElevatedButton.styleFrom(),
                 onPressed: _isSaving ? null : _saveProfile,
                 icon: _isSaving
                     ? const SizedBox()
                     : const Icon(
                         Icons.cloud_upload_rounded,
-                        color: Colors.white,
-                      ),
+                        ),
                 label: _isSaving
-                    ? const TridetaLoader(color: Colors.white)
+                    ? const TridetaLoader()
                     : const Text(
                         "SAVE PROFILE CHANGES",
                         style: TextStyle(
-                          color: Colors.white,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1.0,
                         ),

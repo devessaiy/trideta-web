@@ -60,10 +60,7 @@ class _QrScanPageState extends State<QrScanPage> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: Text(widget.title),
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-      ),
+        title: Text(widget.title),),
       body: Stack(
         children: [
           MobileScanner(controller: _controller, onDetect: _onDetect),

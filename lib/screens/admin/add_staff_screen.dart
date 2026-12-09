@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:flutter/services.dart';
@@ -217,10 +218,10 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFC);
-    Color textColor = isDark ? Colors.white : Colors.black87;
-    Color subTextColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    Color fieldBgColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    Color bgColor = TD.bg(isDark);
+    Color textColor = TD.ink(isDark);
+    Color subTextColor = TD.muted(isDark);
+    Color fieldBgColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     return Scaffold(
@@ -229,12 +230,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
         title: const Text(
           "Register Staff",
           style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-        elevation: 0,
-      ),
+        ),),
       body: LayoutBuilder(
         builder: (context, constraints) {
           bool isDesktop = constraints.maxWidth > 800;
@@ -249,16 +245,8 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
                     color: fieldBgColor,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isDark ? Colors.white10 : Colors.grey.shade200,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 15,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
+                      color: TD.line(isDark),
+                    ),),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: _buildFormContent(
@@ -463,7 +451,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
                   borderSide: BorderSide(
-                    color: isDark ? Colors.white10 : Colors.grey.shade300,
+                    color: TD.line(isDark),
                   ),
                 ),
               ),
@@ -509,7 +497,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
                   borderSide: BorderSide(
-                    color: isDark ? Colors.white10 : Colors.grey.shade300,
+                    color: TD.line(isDark),
                   ),
                 ),
               ),
@@ -534,21 +522,15 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
               width: double.infinity,
               height: 55,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
+                style: ElevatedButton.styleFrom(),
                 onPressed: _isLoading ? null : _saveStaff,
                 child: _isLoading
-                    ? const TridetaLoader(color: Colors.white)
+                    ? const TridetaLoader()
                     : const Text(
                         "REGISTER STAFF",
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
                           letterSpacing: 1.5,
                         ),
                       ),
@@ -615,7 +597,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide(
-            color: isDark ? Colors.white10 : Colors.grey.shade300,
+            color: TD.line(isDark),
           ),
         ),
       ),
@@ -635,7 +617,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
         color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50],
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade300,
+          color: TD.line(isDark),
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -662,7 +644,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
               )
               .toList(),
           onChanged: onChanged,
-          dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          dropdownColor: TD.card(isDark),
         ),
       ),
     );

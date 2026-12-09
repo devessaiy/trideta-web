@@ -1,4 +1,6 @@
 import 'package:trideta_v2/screens/staff_attendance/staff_checkin_card.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/services/notification_service.dart';
@@ -273,9 +275,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("Profile picture updated!"),
-            backgroundColor: Colors.green,
-          ),
+            content: Text("Profile picture updated!"),),
         );
       }
     } catch (e) {
@@ -339,74 +339,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         return Scaffold(
           backgroundColor: bgColor,
           body: IndexedStack(index: _selectedIndex, children: pages),
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: PUi.border(isDark))),
-            ),
-            child: NavigationBarTheme(
-              data: NavigationBarThemeData(
-                height: 68,
-                elevation: 0,
-                backgroundColor: navBarColor,
-                surfaceTintColor: Colors.transparent,
-                indicatorColor: primaryColor.withValues(alpha: 0.14),
-                indicatorShape: const StadiumBorder(),
-                labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                  final selected = states.contains(WidgetState.selected);
-                  return TextStyle(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? primaryColor : PUi.muted(isDark),
-                  );
-                }),
-              ),
-              child: NavigationBar(
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: _onItemTapped,
-                destinations: [
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.dashboard_outlined,
-                      color: PUi.muted(isDark),
-                    ),
-                    selectedIcon: Icon(
-                      Icons.dashboard_rounded,
-                      color: primaryColor,
-                    ),
-                    label: 'Home',
-                  ),
-                  NavigationDestination(
-                    icon: Badge(
-                      isLabelVisible: _unreadAlertsCount > 0,
-                      label: Text(_unreadAlertsCount.toString()),
-                      backgroundColor: Colors.redAccent,
-                      child: Icon(
-                        Icons.notifications_none_rounded,
-                        color: PUi.muted(isDark),
-                      ),
-                    ),
-                    selectedIcon: Badge(
-                      isLabelVisible: _unreadAlertsCount > 0,
-                      label: Text(_unreadAlertsCount.toString()),
-                      backgroundColor: Colors.redAccent,
-                      child: Icon(
-                        Icons.notifications_active_rounded,
-                        color: primaryColor,
-                      ),
-                    ),
-                    label: 'Alerts',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.person_outline,
-                      color: PUi.muted(isDark),
-                    ),
-                    selectedIcon: Icon(Icons.person, color: primaryColor),
-                    label: 'Profile',
-                  ),
-                ],
-              ),
-            ),
+          bottomNavigationBar: TFloatingNav(
+            items: [
+              TFloatingNavItem(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'Home'),
+              TFloatingNavItem(icon: Icons.notifications_none_rounded, activeIcon: Icons.notifications_active_rounded, label: 'Alerts', badge: _unreadAlertsCount),
+              TFloatingNavItem(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile'),
+            ],
+            index: _selectedIndex,
+            onTap: _onItemTapped,
           ),
         );
       },
@@ -886,20 +826,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primaryColor.withValues(alpha: 0.88), primaryColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withValues(alpha: 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
+        color: TD.mint(TD.dark(context)),
+        borderRadius: BorderRadius.circular(30),),
       child: Stack(
         children: [
           Positioned(
@@ -912,8 +840,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 child: CustomPaint(
                   painter: PScenePainter(
                     scene: PScene.hero,
-                    line: Colors.white.withValues(alpha: 0.4),
-                    tint: Colors.white.withValues(alpha: 0.08),
+                    line: TD.chip(TD.dark(context)),
+                    tint: TD.chip(TD.dark(context)),
                     paper: primaryColor,
                   ),
                 ),
@@ -921,22 +849,22 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(
                       Icons.calendar_month_rounded,
-                      color: Colors.white70,
+                      color: TD.muted(TD.dark(context)),
                       size: 16,
                     ),
                     SizedBox(width: 8),
                     Text(
                       "CURRENT TIMELINE",
                       style: TextStyle(
-                        color: Colors.white70,
+                        color: TD.muted(TD.dark(context)),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.3,
@@ -944,30 +872,30 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 Text(
                   _currentSession,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: TD.ink(TD.dark(context)),
                     fontSize: 36,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -1,
                   ),
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(
+                  padding: EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: TD.chip(TD.dark(context)),
                     borderRadius: BorderRadius.circular(30),
                   ),
                   child: Text(
                     _currentTerm,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: TD.ink(TD.dark(context)),
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1032,7 +960,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   // PROFILE TAB
   // ===========================================================================
   Widget _buildProfileTab(bool isDark, Color primaryColor) {
-    Color cardColor = PUi.surface(isDark);
     String email =
         Supabase.instance.client.auth.currentUser?.email ?? "No email provided";
 
@@ -1294,11 +1221,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         bool? confirm = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
-                            backgroundColor: cardColor,
-                            surfaceTintColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(28),
-                            ),
                             title: Row(
                               children: [
                                 const PIconBadge(
@@ -1360,8 +1282,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                                   style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
                               ),
-                            ],
-                          ),
+                            ],),
                         );
                         if (confirm == true) {
                           await NotificationService.removeThisDeviceToken();

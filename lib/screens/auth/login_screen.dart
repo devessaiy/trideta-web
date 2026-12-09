@@ -1,4 +1,5 @@
-import 'dart:math' as math;
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/theme/t.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -189,14 +190,12 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: Text(
           "Choose Appearance",
           textAlign: TextAlign.center,
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : Colors.black,
+            color: TD.ink(isDark),
           ),
         ),
         content: Column(
@@ -232,8 +231,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
               primaryColor,
             ),
           ],
-        ),
-      ),
+        ),),
     );
   }
 
@@ -251,7 +249,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       title: Text(
         title,
         style: TextStyle(
-          color: isDark ? Colors.white : Colors.black87,
+          color: TD.ink(isDark),
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -372,8 +370,6 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: Column(
           children: [
             Icon(Icons.fingerprint, color: primaryColor, size: 50),
@@ -384,7 +380,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
-                color: isDark ? Colors.white : Colors.black,
+                color: TD.ink(isDark),
               ),
             ),
           ],
@@ -394,7 +390,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 14,
-            color: isDark ? Colors.white70 : Colors.black87,
+            color: TD.ink(isDark),
           ),
         ),
         actions: [
@@ -406,23 +402,16 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
             ),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+            style: ElevatedButton.styleFrom(),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
               "Enable",
               style: TextStyle(
-                color: Colors.white,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
-        ],
-      ),
+        ],),
     );
   }
 
@@ -756,7 +745,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       builder: (ctx) => Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          color: TD.card(isDark),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
@@ -844,8 +833,6 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   // 🖼️ NEW UI BUILDER — presentation only. No authentication/routing logic
   // lives below this line; every button calls the original handlers above.
   // ============================================================================
-  static const Color _brandGreen = Color(0xFF0B6B3A);
-  static const Color _brandGreenLight = Color(0xFF4CC38A);
   static const double _desktopBreakpoint = 900;
 
   // Welcome (landing) view vs login form. Starts on the welcome view only when
@@ -855,8 +842,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? const Color(0xFF0F1512) : const Color(0xFFF8FAF8);
-    Color primaryColor = Theme.of(context).primaryColor;
+    Color bgColor = TD.bg(isDark);
 
     // 🚨 SESSION RESUME: a valid session already exists, so skip the login
     // form entirely while _checkAndNavigate() (triggered in initState) routes
@@ -864,7 +850,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
     if (_isResumingSession) {
       return Scaffold(
         backgroundColor: bgColor,
-        body: Center(child: CircularProgressIndicator(color: primaryColor)),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -902,101 +888,23 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   // 📱 MOBILE + TABLET (content is capped at 480px wide and centred on tablets)
   // ---------------------------------------------------------------------------
   Widget _buildMobile(BoxConstraints c, bool isDark) {
-    if (_showWelcome) return _buildWelcomeMobile(c, isDark);
-    final w = c.maxWidth;
-    final compactHeight = c.maxHeight < 700;
-    final tint = isDark
-        ? _brandGreen.withValues(alpha: 0.18)
-        : const Color(0xFFE3F0E8);
-    final decorW = math.min(w * 0.62, 280.0);
-    final heroW = compactHeight ? 210.0 : 290.0;
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // Soft corner circle (top-left)
-        Positioned(
-          top: -110,
-          left: -110,
-          child: IgnorePointer(
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: tint.withValues(alpha: 0.6),
-              ),
-            ),
+    return SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: _showWelcome
+                ? _buildWelcomeMobile(c, isDark)
+                : _buildForm(isDark),
           ),
         ),
-        // Books / pencils / plant decoration (bottom-right), behind the form
-        Positioned(
-          right: 0,
-          bottom: 36,
-          width: decorW,
-          child: IgnorePointer(
-            child: AspectRatio(
-              aspectRatio: 300 / 190,
-              child: CustomPaint(
-                painter: _StudyScenePainter(
-                  scene: _Scene.corner,
-                  line: (isDark ? _brandGreenLight : _brandGreen).withValues(
-                    alpha: 0.45,
-                  ),
-                  tint: tint,
-                  paper: isDark
-                      ? const Color(0xFF0F1512)
-                      : const Color(0xFFF8FAF8),
-                ),
-              ),
-            ),
-          ),
-        ),
-        SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: w < 380 ? 20.0 : 28.0,
-                vertical: 16.0,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: SizedBox(
-                        width: heroW,
-                        child: AspectRatio(
-                          aspectRatio: 300 / 190,
-                          child: CustomPaint(
-                            painter: _StudyScenePainter(
-                              scene: _Scene.hero,
-                              line: isDark ? _brandGreenLight : _brandGreen,
-                              tint: tint,
-                              paper: isDark
-                                  ? const Color(0xFF0F1512)
-                                  : Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildForm(isDark),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   // ---------------------------------------------------------------------------
-  // 🖥️ DESKTOP (>= 900px): illustration panel + form column
+  // 🖥️ DESKTOP (>= 900px): feature panel + form column
   // ---------------------------------------------------------------------------
   Widget _buildDesktop(bool isDark) {
     return Row(
@@ -1021,112 +929,72 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   }
 
   Widget _buildDesktopPanel(bool isDark) {
-    final tint = isDark
-        ? _brandGreen.withValues(alpha: 0.2)
-        : const Color(0xFFD9ECE0);
-    final ink = isDark ? Colors.white : const Color(0xFF0B1B14);
-    final muted = isDark ? Colors.grey[400]! : const Color(0xFF5F7396);
-
     return Container(
+      margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? const [Color(0xFF13211A), Color(0xFF0F1512)]
-              : const [Color(0xFFE6F2EB), Color(0xFFF6FAF7)],
-        ),
+        color: TD.mint(isDark),
+        borderRadius: BorderRadius.circular(40),
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            top: -120,
-            left: -120,
-            child: Container(
-              width: 340,
-              height: 340,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: tint.withValues(alpha: 0.55),
-              ),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(48),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _logoChip(isDark, 64),
+                const SizedBox(height: 28),
+                Text("Manage your school with ease", style: TD.h(isDark, size: 40)),
+                const SizedBox(height: 12),
+                Text(
+                  "Everything your school needs, in one place.",
+                  style: TD.u(isDark, size: 17),
+                ),
+                const SizedBox(height: 28),
+                ..._featureCards(isDark, onWhite: true),
+              ],
             ),
           ),
-          Positioned(
-            bottom: -150,
-            right: -130,
-            child: Container(
-              width: 380,
-              height: 380,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: tint.withValues(alpha: 0.45),
-              ),
-            ),
-          ),
-          Center(
-            child: LayoutBuilder(
-              builder: (context, pc) {
-                final illoW = math.min(pc.maxWidth * 0.72, 480.0);
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 48,
-                    vertical: 32,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: illoW,
-                          child: AspectRatio(
-                            aspectRatio: 300 / 190,
-                            child: CustomPaint(
-                              painter: _StudyScenePainter(
-                                scene: _Scene.globe,
-                                line: isDark ? _brandGreenLight : _brandGreen,
-                                tint: tint,
-                                paper: isDark
-                                    ? const Color(0xFF13211A)
-                                    : Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 40),
-                        Text(
-                          "Manage your school\nwith ease",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: illoW > 380 ? 40 : 32,
-                            fontWeight: FontWeight.w800,
-                            height: 1.15,
-                            letterSpacing: -1,
-                            color: ink,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          "Everything your school needs,\nin one place.",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 18,
-                            height: 1.4,
-                            color: muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _logoChip(bool isDark, double size) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: const BoxDecoration(color: TD.accent, shape: BoxShape.circle),
+    child: Text("T", style: TD.h(isDark, size: size * 0.42, color: Colors.white)),
+  );
+
+  List<Widget> _featureCards(bool isDark, {bool onWhite = false}) => [
+    TCard(
+      color: onWhite ? TD.chip(isDark) : TD.mint(isDark),
+      icon: Icons.assignment_outlined,
+      title: "Results",
+      subtitle: "Reports, ready to publish",
+      leading: onWhite ? TChip(icon: Icons.assignment_outlined, background: TD.mint(isDark)) : null,
+    ),
+    TCard(
+      color: onWhite ? TD.chip(isDark) : TD.yellow(isDark),
+      icon: Icons.account_balance_wallet_outlined,
+      title: "Fees",
+      subtitle: "Payments and receipts",
+      leading: onWhite
+          ? TChip(icon: Icons.account_balance_wallet_outlined, background: TD.yellow(isDark))
+          : null,
+    ),
+    TCard(
+      color: onWhite ? TD.chip(isDark) : TD.purple(isDark),
+      icon: Icons.groups_outlined,
+      title: "Staff and classes",
+      subtitle: "Roles and attendance",
+      leading: onWhite ? TChip(icon: Icons.groups_outlined, background: TD.purple(isDark)) : null,
+    ),
+  ];
 
   // ---------------------------------------------------------------------------
   // 👋 WELCOME VIEW ("Manage your school with ease")
@@ -1139,269 +1007,107 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   }
 
   Widget _buildWelcomeMobile(BoxConstraints c, bool isDark) {
-    final w = c.maxWidth;
-    final compactHeight = c.maxHeight < 700;
-    final tint = isDark
-        ? _brandGreen.withValues(alpha: 0.18)
-        : const Color(0xFFE3F0E8);
-    final ink = isDark ? Colors.white : const Color(0xFF0B1B14);
-    final muted = isDark ? Colors.grey[400]! : const Color(0xFF5F7396);
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned(
-          top: -110,
-          left: -110,
-          child: IgnorePointer(
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: tint.withValues(alpha: 0.6),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: -130,
-          right: -130,
-          child: IgnorePointer(
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: tint.withValues(alpha: 0.6),
-              ),
-            ),
-          ),
-        ),
-        SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: w < 380 ? 20.0 : 28.0,
-                vertical: 16.0,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: SizedBox(
-                        width: compactHeight ? 240 : 320,
-                        child: AspectRatio(
-                          aspectRatio: 300 / 190,
-                          child: CustomPaint(
-                            painter: _StudyScenePainter(
-                              scene: _Scene.globe,
-                              line: isDark ? _brandGreenLight : _brandGreen,
-                              tint: tint,
-                              paper: isDark
-                                  ? const Color(0xFF0F1512)
-                                  : Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: compactHeight ? 20 : 40),
-                    Text(
-                      "Manage your school\nwith ease",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                        height: 1.15,
-                        letterSpacing: -1,
-                        color: ink,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      "Everything your school needs,\nin one place.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 17, height: 1.4, color: muted),
-                    ),
-                    const SizedBox(height: 32),
-                    _buildWelcomeActions(isDark),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // Desktop: the left panel already carries the headline and illustration,
-  // so the right column only shows a short title plus the same actions.
-  Widget _buildDesktopWelcome(bool isDark) {
-    final ink = isDark ? Colors.white : const Color(0xFF0B1B14);
-    final muted = isDark ? Colors.grey[400]! : const Color(0xFF5F7396);
-
+    final compact = c.maxHeight < 700;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          "Get started",
-          style: TextStyle(
-            fontSize: 38,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1,
-            height: 1.1,
-            color: ink,
-          ),
-        ),
+        ..._featureCards(isDark),
+        SizedBox(height: compact ? 16 : 26),
+        Text("Manage your school with ease", style: TD.h(isDark, size: 34)),
         const SizedBox(height: 8),
         Text(
-          "Choose how you'd like to continue.",
-          style: TextStyle(fontSize: 17, color: muted),
+          "Everything your school needs, in one place.",
+          style: TD.u(isDark, size: 15),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 22),
         _buildWelcomeActions(isDark),
       ],
     );
   }
 
-  Widget _buildWelcomeActions(bool isDark) {
-    final muted = isDark ? Colors.grey[400]! : const Color(0xFF5F7396);
-    final accent = isDark ? _brandGreenLight : _brandGreen;
-
+  // Desktop: the left panel already carries the headline, so the right
+  // column only shows a short title plus the same actions.
+  Widget _buildDesktopWelcome(bool isDark) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 🚨 GOOGLE → existing "Coming Soon" dialog
-        SizedBox(
-          height: 58,
-          child: ElevatedButton(
-            onPressed: _loginWithGoogle,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _brandGreen,
-              foregroundColor: Colors.white,
-              shape: const StadiumBorder(),
-              elevation: 0,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CustomPaint(painter: _GoogleLogoPainter()),
-                ),
-                const SizedBox(width: 12),
-                const Flexible(
-                  child: Text(
-                    "Continue with Google",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
+        Text("Get started", style: TD.h(isDark, size: 36)),
+        const SizedBox(height: 8),
+        Text("Choose how you'd like to continue.", style: TD.u(isDark, size: 15)),
+        const SizedBox(height: 28),
+        _buildWelcomeActions(isDark),
+      ],
+    );
+  }
 
-        // REGISTER WITH EMAIL → same screen as the old "Sign up" link
+  Widget _googleLabel(bool isDark, String text) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      SizedBox(width: 22, height: 22, child: CustomPaint(painter: _GoogleLogoPainter())),
+      const SizedBox(width: 10),
+      Flexible(
+        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.button()),
+      ),
+    ],
+  );
+
+  void _openRegistration() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WebGate.guestOnly
+            ? const UseTheAppScreen(forRegistration: true)
+            : const SchoolRegistrationScreen(),
+      ),
+    );
+  }
+
+  Widget _buildWelcomeActions(bool isDark) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 🚨 GOOGLE → existing handler
         SizedBox(
           height: 56,
-          child: OutlinedButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => WebGate.guestOnly
-                    ? const UseTheAppScreen(forRegistration: true)
-                    : const SchoolRegistrationScreen(),
-                ),
-              );
-            },
-            style: OutlinedButton.styleFrom(
-              backgroundColor: isDark ? Colors.transparent : Colors.white,
-              side: BorderSide(color: accent, width: 1.2),
-              shape: const StadiumBorder(),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.mail_outline_rounded, color: accent, size: 24),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    "Register with email",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          child: FilledButton(
+            onPressed: _loginWithGoogle,
+            child: _googleLabel(isDark, "Continue with Google"),
           ),
         ),
-        const SizedBox(height: 6),
-
+        const SizedBox(height: 10),
+        // REGISTER WITH EMAIL → same screen as the old "Sign up" link
+        TButton("Register with email", secondary: true, onPressed: _openRegistration),
+        const SizedBox(height: 10),
         // 🚨 GUEST → guest mode (find schools, read news)
-        TextButton.icon(
+        TextButton(
           onPressed: _continueAsGuest,
-          style: TextButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: const StadiumBorder(),
-          ),
-          icon: Icon(Icons.person_outline_rounded, color: accent),
-          label: Text(
-            "Continue as Guest",
-            style: TextStyle(
-              color: accent,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          child: const Text("Continue as guest"),
         ),
-        // Staff check-in screen (a spare device; no login). Shows a message
-        // until the school's admin pairs it.
+        // Staff check-in screen (a spare device; no login).
         TextButton.icon(
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const CheckinScreenKiosk()),
           ),
-          icon: Icon(Icons.qr_code_2_rounded, color: accent, size: 18),
+          icon: Icon(Icons.qr_code_2_rounded, color: TD.muted(isDark), size: 18),
           label: Text(
             "Staff check-in screen",
-            style: TextStyle(color: accent, fontSize: 13),
+            style: TextStyle(color: TD.muted(isDark), fontSize: 13, fontWeight: FontWeight.w500),
           ),
         ),
-        const SizedBox(height: 18),
-
+        const SizedBox(height: 8),
         // ALREADY HAVE AN ACCOUNT? → show the login form
         Center(
           child: Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                "Already have an account? ",
-                style: TextStyle(color: muted, fontSize: 14),
-              ),
+              Text("Already have an account? ", style: TD.u(isDark)),
               GestureDetector(
                 onTap: () => setState(() => _showWelcome = false),
                 child: Padding(
@@ -1409,11 +1115,9 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
                   child: Text(
                     "Log in",
                     style: TextStyle(
-                      color: accent,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                      decoration: TextDecoration.underline,
-                      decorationColor: accent,
+                      color: TD.ink(isDark),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
                     ),
                   ),
                 ),
@@ -1430,31 +1134,17 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   // controllers and handlers, no duplicated logic)
   // ---------------------------------------------------------------------------
   Widget _buildForm(bool isDark) {
-    final ink = isDark ? Colors.white : const Color(0xFF0B1B14);
-    final muted = isDark ? Colors.grey[400]! : const Color(0xFF5F7396);
-    final accent = isDark ? _brandGreenLight : _brandGreen;
-    final borderColor = isDark ? Colors.white24 : const Color(0xFFD3E0EF);
-
+    final muted = TD.muted(isDark);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          "Welcome back",
-          style: TextStyle(
-            fontSize: 38,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1,
-            height: 1.1,
-            color: ink,
-          ),
-        ),
+        Align(alignment: Alignment.centerLeft, child: _logoChip(isDark, 56)),
+        const SizedBox(height: 22),
+        Text("Welcome back", style: TD.h(isDark, size: 36)),
         const SizedBox(height: 8),
-        Text(
-          "Sign in to continue to your school.",
-          style: TextStyle(fontSize: 17, color: muted),
-        ),
-        const SizedBox(height: 32),
+        Text("Sign in to continue to your school.", style: TD.u(isDark, size: 15)),
+        const SizedBox(height: 22),
 
         // LOGIN ID (email or phone — same controller as before)
         _buildPillField(
@@ -1465,7 +1155,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
           action: TextInputAction.next,
           onSubmitted: (_) => FocusScope.of(context).nextFocus(),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
 
         // PASSWORD
         _buildPillField(
@@ -1478,16 +1168,12 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
           onSubmitted: (_) => _handleLogin(),
           suffix: IconButton(
             icon: Icon(
-              _obscurePassword
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
+              _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
               color: muted,
             ),
-            onPressed: () =>
-                setState(() => _obscurePassword = !_obscurePassword),
+            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
           ),
         ),
-        const SizedBox(height: 8),
 
         // 🚨 PASSWORD RECOVERY (same navigation as before)
         Align(
@@ -1504,129 +1190,67 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
               );
             },
             style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
-              minimumSize: const Size(50, 32),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              minimumSize: const Size(50, 40),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             child: Text(
               "Forgot password?",
-              style: TextStyle(
-                color: accent,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                decoration: TextDecoration.underline,
-                decorationColor: accent,
-              ),
+              style: TextStyle(color: TD.ink(isDark), fontSize: 14, fontWeight: FontWeight.w500),
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
         // LOG IN BUTTON
-        SizedBox(
-          height: 58,
-          child: ElevatedButton(
-            onPressed: _isLoading ? null : _handleLogin,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _brandGreen,
-              disabledBackgroundColor: _brandGreen.withValues(alpha: 0.6),
-              foregroundColor: Colors.white,
-              disabledForegroundColor: Colors.white,
-              shape: const StadiumBorder(),
-              elevation: 0,
-            ),
-            child: _isLoading
-                ? const SizedBox(
-                    height: 22,
-                    width: 22,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2.5,
-                    ),
-                  )
-                : const Text(
-                    "Log in",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 24),
+        TButton("Log in", loading: _isLoading, onPressed: _handleLogin),
+        const SizedBox(height: 14),
 
         // OR CONTINUE WITH
         Row(
           children: [
-            Expanded(child: Divider(color: borderColor)),
+            Expanded(child: Divider(color: TD.line(isDark))),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                "or continue with",
-                style: TextStyle(color: muted, fontSize: 14),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text("or continue with", style: TD.u(isDark, size: 13)),
             ),
-            Expanded(child: Divider(color: borderColor)),
+            Expanded(child: Divider(color: TD.line(isDark))),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
 
         // 🚨 GOOGLE (same handler as before)
         SizedBox(
           height: 56,
-          child: OutlinedButton(
+          child: FilledButton(
             onPressed: _loginWithGoogle,
-            style: OutlinedButton.styleFrom(
-              backgroundColor: isDark ? Colors.transparent : Colors.white,
-              side: BorderSide(color: accent, width: 1.2),
-              shape: const StadiumBorder(),
+            style: FilledButton.styleFrom(
+              backgroundColor: TD.card(isDark),
+              foregroundColor: TD.ink(isDark),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CustomPaint(painter: _GoogleLogoPainter()),
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    "Continue with Google",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: _googleLabel(isDark, "Continue with Google"),
           ),
         ),
 
         // 🚨 BIOMETRICS (only shown when available, same handler as before)
         if (_canCheckBiometrics) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Center(
             child: InkWell(
               onTap: _handleBiometricLogin,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(20),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.fingerprint_rounded, size: 44, color: accent),
+                    Icon(Icons.fingerprint_rounded, size: 40, color: TD.ink(isDark)),
                     const SizedBox(height: 4),
                     Text(
                       "Login with biometrics",
                       style: TextStyle(
-                        color: accent,
-                        fontSize: 13,
+                        color: TD.ink(isDark),
+                        fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -1636,14 +1260,13 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
             ),
           ),
         ],
-        const SizedBox(height: 24),
-
-        _buildSignUpText(isDark, accent),
+        const SizedBox(height: 22),
+        _buildSignUpText(isDark, TD.ink(isDark)),
       ],
     );
   }
 
-  // Pill-shaped text field used for both Login ID and Password
+  // Grey pill text field used for both Login ID and Password
   Widget _buildPillField({
     required bool isDark,
     required TextEditingController controller,
@@ -1654,34 +1277,20 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
     TextInputAction? action,
     ValueChanged<String>? onSubmitted,
   }) {
-    final muted = isDark ? Colors.white54 : const Color(0xFF5F7396);
-    final borderColor = isDark ? Colors.white24 : const Color(0xFFD3E0EF);
-    final accent = isDark ? _brandGreenLight : _brandGreen;
-
-    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(32),
-      borderSide: BorderSide(color: color, width: width),
-    );
-
     return TextFormField(
       controller: controller,
       obscureText: obscure,
       textInputAction: action,
-      style: TextStyle(
-        fontSize: 16,
-        color: isDark ? Colors.white : const Color(0xFF0B1B14),
-      ),
+      style: TextStyle(fontSize: 16, color: TD.ink(isDark)),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: muted, fontSize: 16),
-        filled: true,
-        fillColor: isDark ? const Color(0xFF1A211D) : Colors.white,
-        prefixIcon: Icon(icon, color: muted),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 18, right: 10),
+          child: Icon(icon, color: TD.muted(isDark)),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         suffixIcon: suffix,
-        contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-        border: border(borderColor, 1),
-        enabledBorder: border(borderColor, 1),
-        focusedBorder: border(accent, 1.8),
+        contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
       ),
       onFieldSubmitted: onSubmitted,
     );
@@ -1694,35 +1303,14 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(
-            "New to Trideta? ",
-            style: TextStyle(
-              color: isDark ? Colors.grey[400] : const Color(0xFF5F7396),
-              fontSize: 14,
-            ),
-          ),
+          Text("New to Trideta? ", style: TD.u(isDark)),
           GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => WebGate.guestOnly
-                    ? const UseTheAppScreen(forRegistration: true)
-                    : const SchoolRegistrationScreen(),
-                ),
-              );
-            },
+            onTap: _openRegistration,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 "Create account",
-                style: TextStyle(
-                  color: accent,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 14,
-                  decoration: TextDecoration.underline,
-                  decorationColor: accent,
-                ),
+                style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 14),
               ),
             ),
           ),
@@ -1730,238 +1318,6 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       ),
     );
   }
-}
-
-// =============================================================================
-// 🎨 DECORATIVE PAINTERS (pure drawing — no assets or packages required)
-// =============================================================================
-enum _Scene { hero, globe, corner }
-
-class _StudyScenePainter extends CustomPainter {
-  final _Scene scene;
-  final Color line;
-  final Color tint;
-  final Color paper;
-
-  const _StudyScenePainter({
-    required this.scene,
-    required this.line,
-    required this.tint,
-    required this.paper,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 300, size.height / 190);
-
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = line;
-    final thin = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1
-      ..strokeCap = StrokeCap.round
-      ..color = line.withValues(alpha: 0.5);
-    final fill = Paint()
-      ..style = PaintingStyle.fill
-      ..color = paper;
-    final tintPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..color = tint;
-    final solid = Paint()
-      ..style = PaintingStyle.fill
-      ..color = line;
-
-    void shape(Path p) {
-      canvas.drawPath(p, fill);
-      canvas.drawPath(p, stroke);
-    }
-
-    void rrect(Rect r, double rad) {
-      final rr = RRect.fromRectAndRadius(r, Radius.circular(rad));
-      canvas.drawRRect(rr, fill);
-      canvas.drawRRect(rr, stroke);
-    }
-
-    void book(Rect r) {
-      rrect(r, 3);
-      for (final t in [0.35, 0.65]) {
-        final y = r.top + r.height * t;
-        canvas.drawLine(
-          Offset(r.left + r.width * 0.55, y),
-          Offset(r.right - 5, y),
-          thin,
-        );
-      }
-    }
-
-    void pencil(Offset base, Offset tip) {
-      final d = tip - base;
-      final n = Offset(-d.dy, d.dx) / d.distance * 2.8;
-      final mid = base + d * 0.78;
-      shape(
-        Path()
-          ..moveTo(base.dx + n.dx, base.dy + n.dy)
-          ..lineTo(mid.dx + n.dx, mid.dy + n.dy)
-          ..lineTo(tip.dx, tip.dy)
-          ..lineTo(mid.dx - n.dx, mid.dy - n.dy)
-          ..lineTo(base.dx - n.dx, base.dy - n.dy)
-          ..close(),
-      );
-    }
-
-    void cupWithPencils(double x) {
-      pencil(Offset(x + 10, 134), Offset(x + 6, 90));
-      pencil(Offset(x + 18, 134), Offset(x + 23, 84));
-      pencil(Offset(x + 26, 134), Offset(x + 36, 98));
-      rrect(Rect.fromLTWH(x, 128, 36, 47), 5);
-      canvas.drawLine(Offset(x + 3, 138), Offset(x + 33, 138), thin);
-    }
-
-    void leaf(Offset b, double a, double len) {
-      final dir = Offset(math.cos(a), math.sin(a));
-      final nr = Offset(-dir.dy, dir.dx);
-      final tip = b + dir * len;
-      final m = b + dir * (len * 0.5);
-      final c1 = m + nr * (len * 0.4);
-      final c2 = m - nr * (len * 0.4);
-      shape(
-        Path()
-          ..moveTo(b.dx, b.dy)
-          ..quadraticBezierTo(c1.dx, c1.dy, tip.dx, tip.dy)
-          ..quadraticBezierTo(c2.dx, c2.dy, b.dx, b.dy),
-      );
-    }
-
-    void plantInVase(double cx, double baseY) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(cx, baseY - 50)
-          ..quadraticBezierTo(cx + 3, baseY - 78, cx - 2, baseY - 106),
-        stroke,
-      );
-      leaf(Offset(cx, baseY - 62), -0.7, 20);
-      leaf(Offset(cx, baseY - 72), -2.4, 20);
-      leaf(Offset(cx + 1, baseY - 84), -0.6, 20);
-      leaf(Offset(cx, baseY - 94), -2.5, 18);
-      leaf(Offset(cx - 2, baseY - 105), -1.6, 20);
-      shape(
-        Path()
-          ..moveTo(cx - 6, baseY - 50)
-          ..lineTo(cx - 6, baseY - 38)
-          ..quadraticBezierTo(cx - 24, baseY - 26, cx - 18, baseY - 10)
-          ..quadraticBezierTo(cx - 16, baseY, cx, baseY)
-          ..quadraticBezierTo(cx + 16, baseY, cx + 18, baseY - 10)
-          ..quadraticBezierTo(cx + 24, baseY - 26, cx + 6, baseY - 38)
-          ..lineTo(cx + 6, baseY - 50)
-          ..close(),
-      );
-    }
-
-    void sparkles() {
-      const ticks = [
-        [150.0, 30.0, 150.0, 41.0],
-        [172.0, 38.0, 166.0, 47.0],
-        [128.0, 38.0, 134.0, 47.0],
-        [100.0, 52.0, 108.0, 57.0],
-      ];
-      for (final t in ticks) {
-        canvas.drawLine(Offset(t[0], t[1]), Offset(t[2], t[3]), stroke);
-      }
-    }
-
-    // Cloud-like soft background shape
-    if (scene != _Scene.corner) {
-      canvas.drawCircle(const Offset(105, 112), 58, tintPaint);
-      canvas.drawCircle(const Offset(175, 98), 54, tintPaint);
-      canvas.drawCircle(const Offset(232, 128), 44, tintPaint);
-      canvas.drawRect(const Rect.fromLTWH(48, 118, 224, 57), tintPaint);
-    }
-
-    // Ground line
-    canvas.drawLine(const Offset(4, 175), const Offset(296, 175), stroke);
-
-    if (scene == _Scene.corner) {
-      book(const Rect.fromLTWH(6, 163, 116, 12));
-      book(const Rect.fromLTWH(26, 151, 104, 12));
-      book(const Rect.fromLTWH(16, 139, 110, 12));
-      cupWithPencils(150);
-      plantInVase(240, 175);
-      canvas.restore();
-      return;
-    }
-
-    // Stack of books + graduation cap
-    book(const Rect.fromLTWH(10, 160, 140, 15));
-    book(const Rect.fromLTWH(22, 144, 116, 16));
-    book(const Rect.fromLTWH(16, 128, 128, 16));
-
-    shape(
-      Path()
-        ..moveTo(52, 108)
-        ..lineTo(52, 122)
-        ..quadraticBezierTo(80, 134, 108, 122)
-        ..lineTo(108, 108),
-    );
-    shape(
-      Path()
-        ..moveTo(80, 80)
-        ..lineTo(132, 98)
-        ..lineTo(80, 116)
-        ..lineTo(28, 98)
-        ..close(),
-    );
-    canvas.drawLine(const Offset(34, 100), const Offset(34, 119), stroke);
-    canvas.drawCircle(const Offset(34, 122), 2.6, solid);
-
-    // Standing books and pencil cup
-    rrect(const Rect.fromLTWH(152, 108, 13, 67), 2);
-    rrect(const Rect.fromLTWH(167, 118, 11, 57), 2);
-    cupWithPencils(184);
-
-    if (scene == _Scene.hero) {
-      plantInVase(252, 175);
-    } else {
-      // Globe
-      const c = Offset(252, 92);
-      const r = 34.0;
-      canvas.drawCircle(c, r, fill);
-      canvas.drawCircle(c - const Offset(10, 8), 9, tintPaint);
-      canvas.drawCircle(c + const Offset(12, 10), 10, tintPaint);
-      canvas.drawCircle(c, r, stroke);
-      canvas.drawOval(Rect.fromCenter(center: c, width: 34, height: 68), thin);
-      canvas.drawLine(c - const Offset(r, 0), c + const Offset(r, 0), thin);
-      canvas.drawArc(
-        Rect.fromCircle(center: c, radius: r + 5),
-        0.2,
-        2.8,
-        false,
-        stroke,
-      );
-      canvas.drawLine(const Offset(252, 126), const Offset(252, 168), stroke);
-      final baseRect = Rect.fromCenter(
-        center: const Offset(252, 171),
-        width: 44,
-        height: 8,
-      );
-      canvas.drawOval(baseRect, fill);
-      canvas.drawOval(baseRect, stroke);
-    }
-
-    sparkles();
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _StudyScenePainter old) =>
-      old.scene != scene ||
-      old.line != line ||
-      old.tint != tint ||
-      old.paper != paper;
 }
 
 // Multi-colour Google "G" drawn with arcs (no image asset needed)

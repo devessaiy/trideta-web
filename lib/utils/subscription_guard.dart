@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 
@@ -83,8 +84,6 @@ class SubscriptionGuard {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: const Row(
           children: [
             Icon(Icons.block_rounded, color: Colors.orange, size: 28),
@@ -103,18 +102,14 @@ class SubscriptionGuard {
           "Your school's Trideta subscription is currently paused due to an outstanding balance. Please contact your administrator to restore write access.",
           style: TextStyle(
             fontSize: 14,
-            color: isDark ? Colors.white70 : Colors.black87,
+            color: TD.ink(isDark),
             height: 1.5,
           ),
         ),
         actions: [
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.orange,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+              backgroundColor: Colors.orange,),
             onPressed: () => Navigator.pop(ctx),
             child: const Text(
               "Understood",
@@ -124,8 +119,7 @@ class SubscriptionGuard {
               ),
             ),
           ),
-        ],
-      ),
+        ],),
     );
   }
 }

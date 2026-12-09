@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
@@ -35,6 +36,7 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
   String _schName = "SCHOOL";
   String _schAddr = "Address";
   String? _logo;
+  Color? _brand; // school brand colour: receipts only
   double _currBal = 0.0;
   double _prevBal = 0.0;
   ReceiptFinance?
@@ -55,7 +57,7 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
       if (sId != null) {
         final s = await _supabase
             .from('schools')
-            .select('name, address, logo_url, current_session')
+            .select('name, address, logo_url, current_session, brand_color')
             .eq('id', sId)
             .single();
         if (targetSession.isEmpty) targetSession = s['current_session'] ?? "";
@@ -64,6 +66,7 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
           _schName = s['name'] ?? "SCHOOL";
           _schAddr = s['address'] ?? "Address Unavailable";
           _logo = s['logo_url'];
+          _brand = TD.parseHex(s['brand_color'], fallback: schoolBrand.value);
         });
 
         // What was owed before this payment, what was paid, and what is left,
@@ -149,16 +152,10 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
             color: PUi.ink(isDark),
           ),
         ),
-        backgroundColor: PUi.surface(isDark),
-        foregroundColor: PUi.ink(isDark),
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: PUi.border(isDark)),
-        ),
-      ),
+        ),),
       body: Column(
         children: [
           Expanded(
@@ -171,15 +168,7 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
                     width: 340,
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(4),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 15,
-                          offset: const Offset(0, 5),
-                        ),
-                      ],
-                    ),
+                      borderRadius: BorderRadius.circular(4),),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
@@ -207,7 +196,7 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
                             Container(
                               height: 6,
                               width: double.infinity,
-                              color: primaryColor,
+                              color: _brand ?? schoolBrand.value,
                             ),
                             Padding(
                               padding: const EdgeInsets.symmetric(

@@ -12,7 +12,12 @@
           "package_name": "com.example.trideta_v2"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "774050799627-hjo6ns514osi7k6iiikgrp3f27skejat.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDBXji-OUwsdLiGYiBAnupZ1CDnaGw2hV0"
@@ -20,7 +25,41 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "774050799627-hjo6ns514osi7k6iiikgrp3f27skejat.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:774050799627:android:0e421e638af624705d270e",
+        "android_client_info": {
+          "package_name": "com.skynex.trideta"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "774050799627-hjo6ns514osi7k6iiikgrp3f27skejat.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBXji-OUwsdLiGYiBAnupZ1CDnaGw2hV0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "774050799627-hjo6ns514osi7k6iiikgrp3f27skejat.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

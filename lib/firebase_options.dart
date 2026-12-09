@@ -57,7 +57,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDBXji-OUwsdLiGYiBAnupZ1CDnaGw2hV0',
-    appId: '1:774050799627:android:5e5673fe917ccde75d270e',
+    appId: '1:774050799627:android:0e421e638af624705d270e',
     messagingSenderId: '774050799627',
     projectId: 'trideta-school-app-2026',
     storageBucket: 'trideta-school-app-2026.firebasestorage.app',

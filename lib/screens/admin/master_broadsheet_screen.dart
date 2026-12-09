@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/holiday_gate.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -407,21 +408,25 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       );
 
       final students = await retryRead(
-        () async => await _supabase
-            .from('students')
-            .select('class_id')
-            .eq('school_id', _schoolId!)
-            .eq('is_active', true),
+        () async => await fetchAllRows(
+          () => _supabase
+              .from('students')
+              .select('class_id')
+              .eq('school_id', _schoolId!)
+              .eq('is_active', true),
+        ),
         maxAttempts: 2,
         timeout: const Duration(seconds: 15),
       );
       final published = await retryRead(
-        () async => await _supabase
-            .from('term_results')
-            .select('class_id')
-            .eq('school_id', _schoolId!)
-            .eq('academic_session', _globalSession!)
-            .eq('term', _globalTerm!),
+        () async => await fetchAllRows(
+          () => _supabase
+              .from('term_results')
+              .select('class_id')
+              .eq('school_id', _schoolId!)
+              .eq('academic_session', _globalSession!)
+              .eq('term', _globalTerm!),
+        ),
         maxAttempts: 2,
         timeout: const Duration(seconds: 15),
       );

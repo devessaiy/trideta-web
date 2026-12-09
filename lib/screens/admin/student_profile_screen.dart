@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'dart:ui' as ui;
 
@@ -159,6 +160,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
   String? _admissionNo;
   String? _schoolId;
   String? _classId;
+  String? _classLevel;
 
   String? _dbParentEmail;
   String? _dbParentPhone;
@@ -275,7 +277,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
       final data = await _supabase
           .from('students')
           .select(
-            'school_id, class_id, parent_account_created, admission_no, parent_email, parent_phone, first_name, middle_name, last_name, passport_url, dob, gender, department, category, address, wallet_balance, schools(current_session, current_term)',
+            'school_id, class_id, class_level, parent_account_created, admission_no, parent_email, parent_phone, first_name, middle_name, last_name, passport_url, dob, gender, department, category, address, wallet_balance, schools(current_session, current_term)',
           )
           .eq('id', widget.id)
           .single();
@@ -284,6 +286,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
         setState(() {
           _schoolId = data['school_id'];
           _classId = data['class_id'];
+          _classLevel = data['class_level']?.toString();
           _admissionNo = data['admission_no']?.toString();
           _dbParentEmail = data['parent_email']?.toString();
           _dbParentPhone = data['parent_phone']?.toString();
@@ -338,12 +341,20 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
   Future<void> _fetchAcademicData() async {
     if (_schoolId == null || _currentSession.isEmpty) return;
     try {
-      final schoolAttRes = await _supabase
-          .from('attendance')
-          .select('date')
-          .eq('school_id', _schoolId!)
-          .eq('academic_session', _currentSession)
-          .eq('term', _currentTerm);
+      // School days = days attendance was taken for this student's class (the
+      // parent app counts the same way), read page by page.
+      final schoolAttRes = await fetchAllRows(() {
+        var q = _supabase
+            .from('attendance')
+            .select('date')
+            .eq('school_id', _schoolId!)
+            .eq('academic_session', _currentSession)
+            .eq('term', _currentTerm);
+        if ((_classLevel ?? '').isNotEmpty) {
+          q = q.eq('class_level', _classLevel!);
+        }
+        return q;
+      });
 
       int totalSchoolDays = schoolAttRes
           .map((r) => r['date'].toString())

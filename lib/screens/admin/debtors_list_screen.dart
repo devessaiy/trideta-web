@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,11 +95,13 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
       );
 
       // 4. Names and phone numbers of active students
-      final studentsData = await _supabase
+      final studentsData = await fetchAllRows(
+        () => _supabase
           .from('students')
           .select('id, first_name, last_name, class_level, parent_phone')
           .eq('school_id', schoolId)
-          .eq('is_active', true);
+          .eq('is_active', true),
+      );
 
       List<Map<String, dynamic>> tempDebtors = [];
 

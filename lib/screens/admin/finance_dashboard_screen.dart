@@ -1,4 +1,5 @@
 import 'package:trideta_v2/screens/staff_attendance/staff_checkin_card.dart';
+import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -93,10 +94,12 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
       _activeClasses = ['All Classes', ...fetchedClasses];
 
       // 3. Fetch from the dedicated tables
-      final studentsRes = await _supabase
+      final studentsRes = await fetchAllRows(
+        () => _supabase
           .from('students')
           .select()
-          .eq('school_id', _schoolId!);
+          .eq('school_id', _schoolId!),
+      );
 
       final feesRes = await _supabase
           .from('fee_structures')
@@ -104,11 +107,13 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
           .eq('school_id', _schoolId!)
           .eq('academic_session', _currentSession);
 
-      final paymentsRes = await _supabase
+      final paymentsRes = await fetchAllRows(
+        () => _supabase
           .from('transactions')
           .select('student_id, amount')
           .eq('school_id', _schoolId!)
-          .eq('academic_session', _currentSession);
+          .eq('academic_session', _currentSession),
+      );
 
       // 4. PROCESS THE DYNAMIC CALCULATIONS
       double totalCollected = 0.0;

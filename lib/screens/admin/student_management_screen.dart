@@ -1,4 +1,5 @@
 import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -119,10 +120,12 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
-      final response = await _supabase
+      final response = await fetchAllRows(
+        () => _supabase
           .from('students')
           .select('*')
-          .eq('school_id', _schoolId!);
+          .eq('school_id', _schoolId!),
+      );
       final List<dynamic> loadedStudents = List.from(response);
 
       Set<String> classSet = {'All Classes'};

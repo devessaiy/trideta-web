@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/term_balances.dart';
+import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/holiday_gate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -206,12 +207,14 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
 
     try {
       // 1. Fetch Shared Dependencies
-      final studentsData = await _supabase
+      final studentsData = await fetchAllRows(
+        () => _supabase
           .from('students')
           .select(
             'id, first_name, last_name, category, class_id, wallet_balance',
           )
-          .eq('school_id', _schoolId!);
+          .eq('school_id', _schoolId!),
+      );
       // 3rd Term fees still unpaid per student, from the database (End of
       // Year itself uses the same figures; the app no longer sends amounts).
       final thirdTerm = await TermBalances.forSchool(
@@ -349,11 +352,13 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
     String classId,
     String targetSession,
   ) async {
-    final response = await _supabase
-        .from('exam_scores')
-        .select('student_id, subject_name, total_score')
-        .eq('class_id', classId)
-        .eq('academic_session', targetSession);
+    final response = await fetchAllRows(
+      () => _supabase
+          .from('exam_scores')
+          .select('student_id, subject_name, total_score')
+          .eq('class_id', classId)
+          .eq('academic_session', targetSession),
+    );
 
     Map<String, Map<String, List<double>>> rawScores = {};
 

@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -173,12 +174,14 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
   Future<void> _fetchStudents() async {
     if (!mounted) return;
     try {
-      final response = await _supabase
+      final response = await fetchAllRows(
+        () => _supabase
           .from('students')
           .select(
             'id, first_name, last_name, admission_no, passport_url, class_level, created_at, gender',
           )
-          .eq('school_id', _schoolId!);
+          .eq('school_id', _schoolId!),
+      );
 
       final List<dynamic> loadedStudents = List.from(response);
 

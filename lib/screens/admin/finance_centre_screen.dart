@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
@@ -125,11 +126,13 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
         session: _currentSession,
         term: _currentTerm,
       );
-      final studentsData = await _supabase
+      final studentsData = await fetchAllRows(
+        () => _supabase
           .from('students')
           .select('id')
           .eq('school_id', schoolId)
-          .eq('is_active', true);
+          .eq('is_active', true),
+      );
       double totalDebt = 0.0;
       for (var student in studentsData) {
         totalDebt += balances[student['id'].toString()]?.termOwed ?? 0.0;

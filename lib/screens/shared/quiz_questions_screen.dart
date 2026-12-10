@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/widgets/docs_widgets.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 /// Shows the quiz questions made from one approved lesson note. The teacher
 /// (or the admin) approves, removes or restores each question. Students will
@@ -129,20 +129,15 @@ class _QuizQuestionsScreenState extends State<QuizQuestionsScreen> {
   }
 
   Future<void> _regenerate() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Make a new set of questions?'),
-        content: const Text(
-          'The current questions for this note will be removed and a new set will be made. You can do this up to 3 times for each note.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Make new set')),
-        ],
-      ),
+    final ok = await showTConfirm(
+      context,
+      icon: Icons.autorenew_rounded,
+      title: 'Make a new set of questions?',
+      message: 'The current questions for this note will be removed and a new set made. You can do this up to 3 times for each note.',
+      confirmLabel: 'Make new set',
+      cancelLabel: 'Back',
     );
-    if (ok != true) return;
+    if (!ok) return;
     setState(() => _busy = true);
     try {
       await _supabase.rpc('request_quiz_regeneration', params: {'p_note_id': widget.noteId});
@@ -154,338 +149,158 @@ class _QuizQuestionsScreenState extends State<QuizQuestionsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  // ===========================================================================
-  // 🖼️ UI ONLY — presentation below. Loading, approve/remove/restore,
-  // "approve all" and "make a new set" above are unchanged.
-  // ===========================================================================
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color primaryColor = Theme.of(context).primaryColor;
+    final bool d = TD.dark(context);
     final pending = _questions.where((q) => q['status'] == 'pending').length;
     final active = _questions.where((q) => q['status'] == 'active').length;
     final jobStatus = _job?['status']?.toString();
+    if (_loading) return const TLoading(title: 'Quiz questions');
 
-    return Scaffold(
-      backgroundColor: PUi.bg(isDark),
-      body: PBackdrop(
-        accent: primaryColor,
-        child: SafeArea(
+    return TPage(
+      title: 'Quiz questions',
+      onRefresh: _load,
+      children: [
+        TMaxWidth(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ─── TOP BAR ───
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 20, 0),
+              Text(widget.title, style: TD.t(d).copyWith(fontSize: 15, height: 1.35)),
+              const SizedBox(height: 12),
+              _statusCard(jobStatus, pending, active, d),
+              if (_questions.isNotEmpty && pending > 0) ...[
+                const SizedBox(height: 12),
+                TButton('Approve all waiting ($pending)', icon: Icons.done_all_rounded, loading: _busy, onPressed: _busy ? null : _approveAll),
+              ],
+              if (_aiEnabled && (jobStatus == 'done' || jobStatus == 'failed')) ...[
+                const SizedBox(height: 10),
+                TButton('Make a new set', icon: Icons.autorenew_rounded, secondary: true, onPressed: _busy ? null : _regenerate),
+              ],
+              if (_questions.isNotEmpty) const TLabel('Questions'),
+              for (var i = 0; i < _questions.length; i++) _questionCard(i, _questions[i], d),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _statusCard(String? jobStatus, int pending, int active, bool d) {
+    if (_questions.isNotEmpty) {
+      return THero(
+        color: TD.purple(d),
+        label: 'Questions',
+        value: '$active of ${_questions.length} approved',
+        caption: pending > 0 ? '$pending waiting for your review. Students see only approved questions.' : 'Students see only approved questions.',
+        trailing: const TChip(icon: Icons.quiz_rounded, size: 48),
+      );
+    }
+    if (jobStatus == 'pending' || jobStatus == 'processing') {
+      return const TNotice('The questions are being made. Pull down to refresh in a minute.', tone: TTone.warning, icon: Icons.hourglass_top_rounded);
+    }
+    if (jobStatus == 'failed') {
+      final err = (_job?['last_error'] ?? '').toString();
+      return TNotice('The questions could not be made${err.isNotEmpty ? ': $err' : '.'}', tone: TTone.danger, icon: Icons.error_outline_rounded);
+    }
+    if (!_aiEnabled) {
+      return const TNotice(
+        'AI quiz generation is switched off for your school. The admin can switch it on in Lesson note approvals.',
+        tone: TTone.info,
+        icon: Icons.info_outline_rounded,
+      );
+    }
+    return const TEmpty(icon: Icons.quiz_outlined, title: 'No questions yet for this note');
+  }
+
+  Widget _questionCard(int index, Map<String, dynamic> q, bool d) {
+    final status = q['status'].toString();
+    final options = List<String>.from((q['options'] as List).map((o) => o.toString()));
+    final correct = (q['correct_index'] as num).toInt();
+    final removed = status == 'removed';
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+    return Opacity(
+      opacity: removed ? 0.55 : 1,
+      child: TCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text('Question ${index + 1}', style: TD.u(d, size: 12.5)),
+                const Spacer(),
+                _chip(status),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(q['question'].toString(), style: TD.t(d).copyWith(fontSize: 15.5, height: 1.4)),
+            const SizedBox(height: 10),
+            for (var i = 0; i < options.length; i++)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(color: i == correct ? TD.mint(d) : TD.bg(d), borderRadius: BorderRadius.circular(14)),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconButton(
-                      onPressed: () => Navigator.maybePop(context),
-                      style: IconButton.styleFrom(
-                        backgroundColor: PUi.surface(isDark),
-                        side: BorderSide(color: PUi.border(isDark)),
-                        minimumSize: const Size(44, 44),
-                      ),
-                      icon: Icon(
-                        Icons.arrow_back_rounded,
-                        color: PUi.ink(isDark),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
+                    Text('${letters[i % letters.length]}.', style: TextStyle(fontWeight: FontWeight.w800, color: TD.ink(d))),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Quiz questions',
-                        style: PUi.title(isDark, size: 24),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        options[i],
+                        style: TextStyle(color: TD.ink(d), fontWeight: i == correct ? FontWeight.w700 : FontWeight.w500, height: 1.35),
                       ),
                     ),
+                    if (i == correct) Icon(Icons.check_circle_rounded, size: 18, color: TD.success(d)),
                   ],
                 ),
               ),
-              Expanded(
-                child: _loading
-                    ? Center(child: TridetaLoader(color: primaryColor))
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          // Keeps the list a comfortable reading width on desktop
-                          final double side = constraints.maxWidth > 800
-                              ? (constraints.maxWidth - 760) / 2
-                              : 20.0;
-                          return RefreshIndicator(
-                            onRefresh: _load,
-                            color: primaryColor,
-                            child: ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: EdgeInsets.fromLTRB(side, 16, side, 40),
-                              children: [
-                                Text(
-                                  widget.title,
-                                  style: TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.35,
-                                    color: PUi.ink(isDark),
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                _statusCard(jobStatus, pending, active, isDark),
-                                if (_questions.isNotEmpty && pending > 0) ...[
-                                  const SizedBox(height: 14),
-                                  FilledButton.icon(
-                                    style: PUi.filledPill(
-                                      primaryColor,
-                                      height: 52,
-                                    ),
-                                    onPressed: _busy ? null : _approveAll,
-                                    icon: const Icon(Icons.done_all_rounded),
-                                    label: Text(
-                                      'Approve all waiting ($pending)',
-                                    ),
-                                  ),
-                                ],
-                                if (_aiEnabled &&
-                                    (jobStatus == 'done' ||
-                                        jobStatus == 'failed')) ...[
-                                  const SizedBox(height: 10),
-                                  OutlinedButton.icon(
-                                    style: PUi.outlinedPill(
-                                      primaryColor,
-                                      height: 52,
-                                    ),
-                                    onPressed: _busy ? null : _regenerate,
-                                    icon: const Icon(Icons.autorenew_rounded),
-                                    label: const Text('Make a new set'),
-                                  ),
-                                ],
-                                const SizedBox(height: 18),
-                                for (var i = 0; i < _questions.length; i++)
-                                  _questionCard(i, _questions[i], isDark),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-              ),
+            if (q['explanation'] != null && q['explanation'].toString().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(q['explanation'].toString(), style: TD.u(d, size: 12.5).copyWith(fontStyle: FontStyle.italic, height: 1.4)),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _statusCard(
-    String? jobStatus,
-    int pending,
-    int active,
-    bool isDark,
-  ) {
-    IconData icon = Icons.info_outline_rounded;
-    Color color = PUi.muted(isDark);
-    String text;
-
-    if (_questions.isNotEmpty) {
-      icon = Icons.quiz_rounded;
-      color = Colors.indigo;
-      text =
-          '${_questions.length} questions. $active approved, $pending waiting for your review. Students will see only approved questions.';
-    } else if (jobStatus == 'pending' || jobStatus == 'processing') {
-      icon = Icons.hourglass_top_rounded;
-      color = Colors.orange.shade800;
-      text = 'The questions are being made. Pull down to refresh in a minute.';
-    } else if (jobStatus == 'failed') {
-      icon = Icons.error_outline_rounded;
-      color = Colors.red.shade700;
-      text =
-          'The questions could not be made${(_job?['last_error'] ?? '').toString().isNotEmpty ? ': ${_job!['last_error']}' : '.'}';
-    } else if (!_aiEnabled) {
-      text =
-          'AI quiz generation is switched off for your school. The admin can switch it on in Lesson Note Approvals.';
-    } else {
-      text = 'No questions yet for this note.';
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: PUi.tint(color, isDark, 0.08),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: color,
-                height: 1.45,
-                fontWeight: FontWeight.w600,
-                fontSize: 13.5,
-              ),
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (status != 'active' && !removed)
+                  TPill(
+                    'Approve',
+                    small: true,
+                    background: TD.ink(d),
+                    color: TD.onInk(d),
+                    leading: Icon(Icons.check_rounded, size: 15, color: TD.onInk(d)),
+                    onTap: _busy ? null : () => _setStatus(q['id'] as String, 'active'),
+                  ),
+                if (!removed)
+                  TPill(
+                    'Remove',
+                    small: true,
+                    background: TD.red(d),
+                    color: TD.danger(d),
+                    leading: Icon(Icons.delete_outline_rounded, size: 15, color: TD.danger(d)),
+                    onTap: _busy ? null : () => _setStatus(q['id'] as String, 'removed'),
+                  )
+                else
+                  TPill(
+                    'Restore',
+                    small: true,
+                    leading: const Icon(Icons.undo_rounded, size: 15),
+                    onTap: _busy ? null : () => _setStatus(q['id'] as String, 'pending'),
+                  ),
+              ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _questionCard(int index, Map<String, dynamic> q, bool isDark) {
-    final status = q['status'].toString();
-    final options = List<String>.from(
-      (q['options'] as List).map((o) => o.toString()),
-    );
-    final correct = (q['correct_index'] as num).toInt();
-    final removed = status == 'removed';
-    const letters = ['A', 'B', 'C', 'D'];
-
-    return Opacity(
-      opacity: removed ? 0.5 : 1,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: PCard(
-          radius: 26,
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'QUESTION ${index + 1}',
-                    style: PUi.sectionLabel(isDark),
-                  ),
-                  const Spacer(),
-                  _chip(status),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                q['question'].toString(),
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  height: 1.4,
-                  color: PUi.ink(isDark),
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (var i = 0; i < options.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        i == correct
-                            ? Icons.check_circle_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                        size: 19,
-                        color: i == correct
-                            ? Colors.green.shade600
-                            : PUi.muted(isDark),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          '${letters[i]}. ${options[i]}',
-                          style: TextStyle(
-                            color: i == correct
-                                ? Colors.green.shade600
-                                : PUi.ink(isDark),
-                            fontWeight: i == correct
-                                ? FontWeight.w800
-                                : FontWeight.w500,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 10),
-              Text(
-                q['explanation'].toString(),
-                style: TextStyle(
-                  color: PUi.muted(isDark),
-                  fontSize: 12.5,
-                  fontStyle: FontStyle.italic,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 4,
-                children: [
-                  if (status != 'active' && !removed)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        shape: const StadiumBorder(),
-                      ),
-                      onPressed: _busy
-                          ? null
-                          : () => _setStatus(q['id'] as String, 'active'),
-                      icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text('Approve'),
-                    ),
-                  if (!removed)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        shape: const StadiumBorder(),
-                      ),
-                      onPressed: _busy
-                          ? null
-                          : () => _setStatus(q['id'] as String, 'removed'),
-                      icon: Icon(
-                        Icons.delete_outline_rounded,
-                        size: 18,
-                        color: Colors.red.shade700,
-                      ),
-                      label: Text(
-                        'Remove',
-                        style: TextStyle(color: Colors.red.shade700),
-                      ),
-                    )
-                  else
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        shape: const StadiumBorder(),
-                      ),
-                      onPressed: _busy
-                          ? null
-                          : () => _setStatus(q['id'] as String, 'pending'),
-                      icon: const Icon(Icons.undo_rounded, size: 18),
-                      label: const Text('Restore'),
-                    ),
-                ],
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _chip(String status) {
-    late final Color color;
-    late final String label;
-    switch (status) {
-      case 'active':
-        color = Colors.green.shade700;
-        label = 'Approved';
-        break;
-      case 'removed':
-        color = Colors.red.shade700;
-        label = 'Removed';
-        break;
-      default:
-        color = Colors.orange.shade800;
-        label = 'Waiting for review';
-    }
-    return PPill(text: label, color: color);
-  }
+  Widget _chip(String status) => switch (status) {
+    'active' => const TTag('Approved', tone: TTone.success),
+    'removed' => const TTag('Removed', tone: TTone.danger),
+    _ => const TTag('Waiting for review', tone: TTone.warning),
+  };
 }

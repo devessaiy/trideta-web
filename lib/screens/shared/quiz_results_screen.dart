@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 /// Staff: how students did in the practice quizzes they take in the parent
 /// app. Per lesson note: who tried, best score, number of tries, and who in
@@ -16,7 +17,6 @@ class QuizResultsScreen extends StatefulWidget {
   State<QuizResultsScreen> createState() => _QuizResultsScreenState();
 }
 
-const _accent = Color(0xFF6D28D9);
 
 class _NoteSummary {
   final String noteId;
@@ -122,80 +122,65 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
     final classes = _notes.map((n) => n.note['class_name']?.toString() ?? '').toSet().toList()..sort();
     final shown = _class == null ? _notes : _notes.where((n) => n.note['class_name'] == _class).toList();
-    return Scaffold(
-      backgroundColor: PUi.bg(d),
-      appBar: AppBar(title: const Text('Quiz results')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(_error!),
-                    const SizedBox(height: 8),
-                    OutlinedButton(onPressed: _load, child: const Text('Try again')),
-                  ]),
+    if (_loading) return const TLoading(title: 'Quiz results');
+    return TPage(
+      title: 'Quiz results',
+      onRefresh: _load,
+      children: [
+        TMaxWidth(
+          maxWidth: 860,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_error != null)
+                TEmpty(
+                  icon: Icons.cloud_off_rounded,
+                  title: 'Could not load results',
+                  message: _error,
+                  action: TButton('Try again', secondary: true, expand: false, onPressed: _load),
                 )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 860),
-                      child: ListView(
-                        padding: const EdgeInsets.all(16),
-                        children: [
-                          Text(
-                            'Students take these practice quizzes on their parent\'s phone. '
-                            'The best score of each student is shown.',
-                            style: TextStyle(color: PUi.muted(d), fontSize: 13),
-                          ),
-                          if (classes.length > 1) ...[
-                            const SizedBox(height: 12),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(children: [
-                                _chip('All classes', _class == null, () => setState(() => _class = null)),
-                                for (final c in classes) _chip(c, _class == c, () => setState(() => _class = c)),
-                              ]),
-                            ),
-                          ],
-                          const SizedBox(height: 16),
-                          if (shown.isEmpty)
-                            const PEmptyState(
-                              title: 'No quiz results yet',
-                              message: 'Results appear when students take quizzes made from approved lesson notes.',
-                              accent: _accent,
-                            )
-                          else
-                            for (final n in shown) ...[
-                              _NoteCard(
-                                summary: n,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => _QuizNoteResultsScreen(summary: n, schoolId: _schoolId!),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                        ],
+              else ...[
+                const TNotice(
+                  "Students take these practice quizzes on their parent's phone. Each student's best score is shown.",
+                  tone: TTone.info,
+                  icon: Icons.info_outline_rounded,
+                ),
+                if (classes.length > 1) ...[
+                  const SizedBox(height: 12),
+                  TChoiceRow(
+                    options: ['All classes', ...classes],
+                    selected: _class ?? 'All classes',
+                    onSelected: (c) => setState(() => _class = c == 'All classes' ? null : c),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                if (shown.isEmpty)
+                  const TEmpty(
+                    icon: Icons.quiz_outlined,
+                    title: 'No quiz results yet',
+                    message: 'Results appear when students take quizzes made from approved lesson notes.',
+                  )
+                else
+                  for (final n in shown)
+                    _NoteCard(
+                      summary: n,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => _QuizNoteResultsScreen(summary: n, schoolId: _schoolId!)),
                       ),
                     ),
-                  ),
-                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
-
-  Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(label: Text(label), selected: selected, onSelected: (_) => onTap()),
-      );
 }
 
-Color _pctColor(double p) => p >= 0.7 ? Colors.green : (p >= 0.5 ? Colors.orange : Colors.red);
+TTone _pctTone(double p) => p >= 0.7 ? TTone.success : (p >= 0.5 ? TTone.warning : TTone.danger);
 
 String _date(DateTime? t) {
   if (t == null) return '';
@@ -210,40 +195,44 @@ class _NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
+    final d = TD.dark(context);
     final n = summary.note;
     final avg = summary.averageBest;
-    return PCard(
-      padding: const EdgeInsets.all(14),
-      radius: 18,
+    return TCard(
       onTap: onTap,
-      child: Row(children: [
-        PIconBadge(icon: Icons.quiz_outlined, color: _pctColor(avg)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${n['subject_name'] ?? ''} · ${n['class_name'] ?? ''}',
-                style: TextStyle(fontWeight: FontWeight.w800, color: PUi.ink(d))),
-            Text(n['topic'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: PUi.ink(d), fontSize: 13.5)),
-            const SizedBox(height: 4),
-            Text(
-              [
-                if (n['week_no'] != null) 'Week ${n['week_no']}',
-                n['term'],
-                '${summary.students.length} student${summary.students.length == 1 ? '' : 's'} tried',
-              ].where((x) => x != null && x.toString().isNotEmpty).join(' · '),
-              style: TextStyle(color: PUi.muted(d), fontSize: 12),
+      child: Row(
+        children: [
+          TChip(icon: Icons.quiz_outlined, background: TD.toneBg(_pctTone(avg), d)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${n['subject_name'] ?? ''} · ${n['class_name'] ?? ''}', style: TD.t(d).copyWith(fontSize: 15)),
+                Text(n['topic'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: TD.ink(d), fontSize: 13.5)),
+                const SizedBox(height: 3),
+                Text(
+                  [
+                    if (n['week_no'] != null) 'Week ${n['week_no']}',
+                    n['term'],
+                    '${summary.students.length} student${summary.students.length == 1 ? '' : 's'} tried',
+                  ].where((x) => x != null && x.toString().isNotEmpty).join(' · '),
+                  style: TD.u(d, size: 12),
+                ),
+              ],
             ),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          PPill(text: 'AVG ${(avg * 100).round()}%', color: _pctColor(avg)),
-          const SizedBox(height: 4),
-          Text(_date(summary.lastTaken), style: TextStyle(fontSize: 11, color: PUi.muted(d))),
-        ]),
-      ]),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              TTag('Avg ${(avg * 100).round()}%', tone: _pctTone(avg)),
+              const SizedBox(height: 4),
+              Text(_date(summary.lastTaken), style: TD.u(d, size: 11.5)),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -292,64 +281,55 @@ class _QuizNoteResultsScreenState extends State<_QuizNoteResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
+    final d = TD.dark(context);
     final n = widget.summary.note;
     final list = widget.summary.students.values.toList()
       ..sort((a, b) => b.bestPct.compareTo(a.bestPct) != 0 ? b.bestPct.compareTo(a.bestPct) : a.name.compareTo(b.name));
-    return Scaffold(
-      backgroundColor: PUi.bg(d),
-      appBar: AppBar(title: Text('${n['subject_name'] ?? ''} · ${n['class_name'] ?? ''}')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+    final avg = widget.summary.averageBest;
+    return TPage(
+      title: '${n['subject_name'] ?? ''} · ${n['class_name'] ?? ''}',
+      children: [
+        TMaxWidth(
+          maxWidth: 860,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(n['topic'] ?? '', style: PUi.title(d, size: 20)),
-              const SizedBox(height: 4),
-              Text(
-                [if (n['week_no'] != null) 'Week ${n['week_no']}', n['term'], n['session']]
+              THero(
+                color: TD.purple(d),
+                label: n['topic']?.toString() ?? 'Quiz',
+                value: 'Avg ${(avg * 100).round()}%',
+                caption: [if (n['week_no'] != null) 'Week ${n['week_no']}', n['term'], n['session']]
                     .where((x) => x != null && x.toString().isNotEmpty)
                     .join(' · '),
-                style: TextStyle(color: PUi.muted(d)),
+                trailing: const TChip(icon: Icons.quiz_rounded, size: 48),
               ),
-              const SizedBox(height: 16),
-              Text('TRIED (${list.length})', style: PUi.sectionLabel(d)),
-              const SizedBox(height: 8),
-              PCard(
-                padding: EdgeInsets.zero,
-                child: Column(children: [
-                  for (var i = 0; i < list.length; i++) ...[
-                    if (i > 0) Divider(height: 1, color: PUi.border(d)),
-                    ListTile(
-                      title: Text(list[i].name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text('${list[i].tries} ${list[i].tries == 1 ? 'try' : 'tries'} · last ${_date(list[i].last)}'),
-                      trailing: PPill(
-                        text: '${list[i].best}/${list[i].bestTotal}',
-                        color: _pctColor(list[i].bestPct),
-                      ),
-                    ),
-                  ],
-                ]),
-              ),
-              const SizedBox(height: 20),
-              Text(_notTried == null ? 'NOT TRIED YET' : 'NOT TRIED YET (${_notTried!.length})',
-                  style: PUi.sectionLabel(d)),
-              const SizedBox(height: 8),
-              if (_notTried == null)
-                const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
-              else if (_notTried!.isEmpty)
-                Text('Everyone in the class has tried this quiz.', style: TextStyle(color: PUi.muted(d)))
+              TLabel('Tried (${list.length})'),
+              if (list.isEmpty)
+                const TEmpty(icon: Icons.hourglass_empty_rounded, title: 'No one has tried this quiz yet')
               else
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [for (final s in _notTried!) Chip(label: Text(s))],
+                TGroup(
+                  children: [
+                    for (final s in list)
+                      TRow(
+                        leading: TAvatar(name: s.name, size: 40),
+                        title: s.name,
+                        subtitle: '${s.tries} ${s.tries == 1 ? 'try' : 'tries'} · last ${_date(s.last)}',
+                        trailing: TTag('${s.best}/${s.bestTotal}', tone: _pctTone(s.bestPct)),
+                        chevron: false,
+                      ),
+                  ],
                 ),
+              TLabel(_notTried == null ? 'Not tried yet' : 'Not tried yet (${_notTried!.length})'),
+              if (_notTried == null)
+                Padding(padding: const EdgeInsets.all(12), child: Center(child: CircularProgressIndicator(color: TD.ink(d))))
+              else if (_notTried!.isEmpty)
+                const TNotice('Everyone in the class has tried this quiz.', tone: TTone.success, icon: Icons.check_circle_rounded)
+              else
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final s in _notTried!) TPill(s, small: true)]),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

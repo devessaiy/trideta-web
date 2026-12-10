@@ -227,8 +227,7 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
                             ? MemoryImage(_webImage!)
                             : (_currentLogoUrl != null
                                       ? PhotoStore.image(_currentLogoUrl!)
-                                      : null)
-                                  as ImageProvider?,
+                                      : null),
                         child: (_webImage == null && _currentLogoUrl == null)
                             ? Icon(
                                 Icons.school_rounded,

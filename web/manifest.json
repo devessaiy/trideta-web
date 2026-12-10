@@ -1,11 +1,11 @@
 {
-    "name": "trideta_v2",
-    "short_name": "trideta_v2",
+    "name": "Trideta",
+    "short_name": "Trideta",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFFFF",
+    "theme_color": "#FFFFFF",
+    "description": "School management, made simple.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

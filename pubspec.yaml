@@ -70,22 +70,35 @@ flutter:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-
+  # Sources for the icon are in design/logo (SVG + rendered PNGs).
   image_path: "assets/icon/trideta_icon.png"
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"
 
   min_sdk_android: 21
 
-  adaptive_icon_background: "#4CAF00"
-  adaptive_icon_foreground: "assets/icon/trideta_icon.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "design/logo/launcher_foreground.png"
+  adaptive_icon_monochrome: "design/logo/launcher_monochrome.png"
+
+  windows:
+    generate: true
+    image_path: "assets/icon/trideta_icon.png"
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: "assets/icon/trideta_icon.png"
 
 flutter_native_splash:
-  color: "#F8F9FA" # Trideta Blue
-  color_dark: "#007ACC" # Keeps it blue even in dark mode
+  color: "#FFFFFF"
+  color_dark: "#0B0B0C"
+  image: "design/logo/splash_mark.png"
 
   android: true
   ios: true
   web: false
 
   android_12:
-    color: "#007ACC"
-    color_dark: "#007ACC"
+    image: "design/logo/splash_android12.png"
+    color: "#FFFFFF"
+    color_dark: "#0B0B0C"

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="75 89 376 376">
+  <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+    <!-- solid parts -->
+    <path d="M214 214 H298 V392 a42 42 0 0 1 -84 0 Z" fill="#fff"/>
+    <path d="M256 200 L120 162 Q96 156 96 180 L96 214 Q96 232 118 238 L256 276 Z" fill="#fff"/>
+    <path d="M256 200 L392 162 Q416 156 416 180 L416 214 Q416 232 394 238 L256 276 Z" fill="#fff"/>
+    <!-- gap between book and stem -->
+    <path d="M214 270 L256 282 L298 270" fill="none" stroke="#000" stroke-width="20" stroke-linejoin="round"/>
+    <!-- fold of the book -->
+    <path d="M256 214 V268" stroke="#000" stroke-width="14" stroke-linecap="round"/>
+    <!-- cord cut into the right page -->
+    <path d="M266 211 Q330 194 392 182" fill="none" stroke="#000" stroke-width="18" stroke-linecap="round"/>
+    <!-- hanging cord and tassel, outside the page -->
+    <path d="M408 248 V272" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+    <path d="M392 268 H424 L436 338 Q437 350 425 350 H391 Q379 350 380 338 Z" fill="#fff"/>
+  </mask>
+  <rect width="512" height="512" fill="#fff" mask="url(#m)"/>
+</svg>

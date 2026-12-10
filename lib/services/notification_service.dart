@@ -52,7 +52,7 @@ class NotificationService {
           ?.createNotificationChannel(_androidChannel);
 
       const AndroidInitializationSettings androidInit =
-          AndroidInitializationSettings('@mipmap/ic_launcher');
+          AndroidInitializationSettings('@drawable/ic_stat_trideta');
       const InitializationSettings initSettings = InitializationSettings(
         android: androidInit,
       );
@@ -185,7 +185,8 @@ class NotificationService {
             channelDescription: _androidChannel.description,
             importance: Importance.max,
             priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
+            icon: '@drawable/ic_stat_trideta',
+            color: const Color(0xFF2FBF0B),
           ),
         ),
       );

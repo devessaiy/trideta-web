@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#4CAF00</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Tint of the small Trideta icon in the notification bar and panel. -->
+    <color name="notification_accent">#2FBF0B</color>
 </resources>

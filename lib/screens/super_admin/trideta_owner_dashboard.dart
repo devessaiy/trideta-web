@@ -7,7 +7,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 // 🚨 MODULAR VIEW IMPORTS
 import 'package:trideta_v2/screens/super_admin/owner_views/owner_metrics_view.dart';
 import 'package:trideta_v2/screens/super_admin/owner_views/owner_schools_view.dart';
-import 'package:trideta_v2/screens/super_admin/owner_views/owner_profiles_view.dart';
 import 'package:trideta_v2/screens/super_admin/owner_views/owner_social_view.dart';
 import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
@@ -52,12 +51,11 @@ class _TridetaOwnerDashboardState extends State<TridetaOwnerDashboard> {
     Color bgColor = PUi.bg(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
-    // 🚨 UI FIX: Exactly 4 modules! Settings removed.
+    // Three modules: Home, Schools, Social (people, blocks, appeals).
     final List<Widget> pages = [
       OwnerMetricsView(onNavigate: _onItemTapped),
       OwnerSchoolsManagementView(),
-      OwnerProfilesManagementView(),
-      OwnerSocialModerationView(),
+      OwnerSocialView(),
     ];
 
     return LayoutBuilder(
@@ -103,12 +101,11 @@ class _TridetaOwnerDashboardState extends State<TridetaOwnerDashboard> {
   // 📱 FLOATING NAVIGATION (phones and tablets)
   // ---------------------------------------------------------------------------
   Widget _buildFloatingNav(bool isDark, Color primaryColor) {
-    // Exactly 4 bottom tabs, in the shared floating pill nav.
+    // Three bottom tabs, in the shared floating pill nav.
     return TFloatingNav(
       items: const [
         TFloatingNavItem(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'Home'),
         TFloatingNavItem(icon: Icons.domain_outlined, activeIcon: Icons.domain_rounded, label: 'Schools'),
-        TFloatingNavItem(icon: Icons.people_outline_rounded, activeIcon: Icons.people_alt_rounded, label: 'Users'),
         TFloatingNavItem(icon: Icons.forum_outlined, activeIcon: Icons.forum_rounded, label: 'Social'),
       ],
       index: _selectedIndex,
@@ -214,17 +211,9 @@ class _TridetaOwnerDashboardState extends State<TridetaOwnerDashboard> {
                         expanded,
                       ),
                       _buildDesktopNavItem(
-                        Icons.people_alt_rounded,
-                        "User Directory",
-                        2,
-                        primaryColor,
-                        isDark,
-                        expanded,
-                      ),
-                      _buildDesktopNavItem(
                         Icons.forum_rounded,
-                        "Social Space",
-                        3,
+                        "Social",
+                        2,
                         primaryColor,
                         isDark,
                         expanded,

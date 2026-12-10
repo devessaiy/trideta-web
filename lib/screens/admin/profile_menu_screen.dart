@@ -11,8 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trideta_v2/screens/admin/school_data_export_screen.dart';
 import 'package:trideta_v2/widgets/color_picker_sheet.dart';
-import 'package:trideta_v2/screens/social/school_feed_screen.dart';
-import 'package:trideta_v2/screens/admin/alumni_admin_screen.dart';
 import 'package:trideta_v2/screens/admin/family_reset_admin_screen.dart';
 
 import 'package:trideta_v2/screens/auth/login_screen.dart';
@@ -468,8 +466,6 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
                   TRow(icon: Icons.how_to_reg_rounded, title: "Staff attendance", subtitle: "Daily check-in and check-out (Premium)", chevron: true, onTap: () => _go(const StaffAttendanceAdminScreen())),
                 ],
               ),
-              const StaffSchoolFeedCard(),
-              const AdminAlumniRow(),
               const AdminProfileResetRow(),
               const TLabel("Term and year"),
               TGroup(

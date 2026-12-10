@@ -3,6 +3,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/screens/admin/admin_social_tab.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -454,7 +455,7 @@ class _AlertsScreenState extends State<AlertsScreen>
                   onChanged: (i) => setState(() => _tabController.index = i),
                 ),
               ),
-              Expanded(child: tab == 0 ? _buildAlertsTab(d) : _buildSocialFeedsPlaceholderTab(d)),
+              Expanded(child: tab == 0 ? _buildAlertsTab(d) : const AdminSocialTab()),
             ],
           ),
         ),
@@ -562,20 +563,6 @@ class _AlertsScreenState extends State<AlertsScreen>
     );
   }
 
-  Widget _buildSocialFeedsPlaceholderTab(bool d) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-      children: [
-        THero(
-          color: TD.purple(d),
-          label: "Coming soon",
-          value: "Social feed",
-          caption: "Share pictures, events and school highlights with parents and students, right here.",
-          trailing: const TChip(icon: Icons.dynamic_feed_rounded, size: 48),
-        ),
-      ],
-    );
-  }
 }
 
 class _CollapsibleAlertCard extends StatefulWidget {

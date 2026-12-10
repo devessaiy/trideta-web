@@ -199,7 +199,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _PostEditor(schoolId: _schoolId!, post: post),
+      builder: (_) => SchoolPostEditor(schoolId: _schoolId!, post: post),
     );
     if (saved == true) {
       await _loadPosts();
@@ -490,16 +490,27 @@ String _date(dynamic v) {
   return '${t.day} ${m[t.month - 1]} ${t.year}';
 }
 
-class _PostEditor extends StatefulWidget {
-  final String schoolId;
-  final Map<String, dynamic>? post;
-  const _PostEditor({required this.schoolId, this.post});
-
-  @override
-  State<_PostEditor> createState() => _PostEditorState();
+/// Opens the school post editor (new post when [post] is null). True when saved.
+Future<bool> openSchoolPostEditor(BuildContext context, {required String schoolId, Map<String, dynamic>? post}) async {
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => SchoolPostEditor(schoolId: schoolId, post: post),
+  );
+  return saved == true;
 }
 
-class _PostEditorState extends State<_PostEditor> {
+class SchoolPostEditor extends StatefulWidget {
+  final String schoolId;
+  final Map<String, dynamic>? post;
+  const SchoolPostEditor({super.key, required this.schoolId, this.post});
+
+  @override
+  State<SchoolPostEditor> createState() => SchoolPostEditorState();
+}
+
+class SchoolPostEditorState extends State<SchoolPostEditor> {
   final _db = Supabase.instance.client;
   late final _title = TextEditingController(text: widget.post?['title'] ?? '');
   late final _body = TextEditingController(text: widget.post?['body'] ?? '');

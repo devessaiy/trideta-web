@@ -28,6 +28,7 @@ import 'package:trideta_v2/screens/auth/pending_verification_screen.dart';
 import 'package:trideta_v2/screens/guest/guest_home_screen.dart';
 import 'package:trideta_v2/screens/guest/web_gate.dart';
 import 'package:trideta_v2/screens/alumni/alumni_screens.dart';
+import 'package:trideta_v2/screens/auth/blocked_account_screen.dart';
 import 'package:trideta_v2/screens/family/family_gate_screen.dart';
 import 'package:trideta_v2/screens/staff_attendance/checkin_screen_kiosk.dart';
 
@@ -355,6 +356,14 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
           await _biometricService.setBiometricEnabled(true);
         }
         await _checkAndNavigate();
+      } else if (error.toLowerCase().contains('banned')) {
+        // Blocked by Trideta: show the reason and let them appeal.
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => BlockedAccountScreen(email: loginId, password: password)),
+        );
       } else {
         setState(() => _isLoading = false);
         showAuthErrorDialog(error);

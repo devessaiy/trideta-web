@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:intl/intl.dart';
 
 class EndOfYearProcessingScreen extends StatefulWidget {
   const EndOfYearProcessingScreen({super.key});
@@ -101,40 +102,25 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
           showDialog(
             context: context,
             barrierDismissible: false,
-            builder: (ctx) => AlertDialog(
-              title: const Row(
-                children: [
-                  Icon(Icons.block_rounded, color: Colors.redAccent, size: 28),
-                  SizedBox(width: 10),
-                  Text(
-                    "Action Locked",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.redAccent,
-                    ),
-                  ),
-                ],
-              ),
-              content: Text(
-                "You cannot run End of Year Proceedings during the $currentTerm.\n\nPlease use the 'End of Term Proceedings' module to advance the term first.",
-                style: const TextStyle(height: 1.5, fontSize: 14),
-              ),
+            builder: (ctx) => TDialog(
+              icon: Icons.block_rounded,
+              danger: true,
+              title: "Not available yet",
+              message:
+                  "End of Year can only run in the 3rd term. The school is in the $currentTerm.\n\nUse End of Term to move to the next term first.",
               actions: [
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.redAccent,),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    Navigator.pop(
-                      context,
-                    ); // Kick admin completely off the screen
-                  },
-                  child: const Text(
-                    "Go Back",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                Expanded(
+                  child: TButton(
+                    "Go back",
+                    height: 52,
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Navigator.pop(context); // Leave the screen too.
+                    },
                   ),
                 ),
-              ],),
+              ],
+            ),
           );
         }
         return;
@@ -392,59 +378,41 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
   // ===========================================================================
   Future<void> _executeUnifiedTrigger() async {
     final confirmController = TextEditingController();
-    bool isConfirmed =
-        await showDialog(
+    final bool isConfirmed = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
-            title: const Text(
-              "IRREVERSIBLE SCHOOL-WIDE ACTION",
-              style: TextStyle(
-                color: Colors.redAccent,
-                fontWeight: FontWeight.bold,
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setD) => TDialog(
+              icon: Icons.warning_rounded,
+              danger: true,
+              title: "Close the year?",
+              message:
+                  "The whole school moves to $_nextSession. Unpaid fees move to wallets, students are promoted or kept back, and the final class is handled as you chose. This cannot be undone. Type CONFIRM to continue.",
+              content: TextField(
+                controller: confirmController,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                onChanged: (_) => setD(() {}),
+                decoration: const InputDecoration(hintText: "Type CONFIRM"),
               ),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "You are about to safely advance the entire school to the next academic session. Debts will be locked to wallets, students will be promoted/retained, and seniors will be processed. To proceed, type CONFIRM below.",
+              actions: [
+                Expanded(
+                  child: TButton("Cancel", secondary: true, height: 52, onPressed: () => Navigator.pop(ctx, false)),
                 ),
-                const SizedBox(height: 15),
-                TextField(
-                  controller: confirmController,
-                  textCapitalization: TextCapitalization.characters,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none,
-                    ),
-                    hintText: "Type CONFIRM",
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TButton(
+                    "Close year",
+                    danger: true,
+                    height: 52,
+                    onPressed: confirmController.text.trim().toUpperCase() == "CONFIRM"
+                        ? () => Navigator.pop(ctx, true)
+                        : null,
                   ),
                 ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text("CANCEL"),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                ),
-                onPressed: () {
-                  if (confirmController.text.trim().toUpperCase() ==
-                      "CONFIRM") {
-                    Navigator.pop(ctx, true);
-                  }
-                },
-                child: const Text("EXECUTE PIPELINE"),
-              ),
-            ],),
+          ),
         ) ??
         false;
 
@@ -505,515 +473,145 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
   // ===========================================================================
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-
-    Color bgColor = TD.bg(isDark);
-    Color thickDividerColor = isDark ? Colors.black : Colors.grey.shade100;
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
-      );
-    }
+    final bool isDark = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "End of year");
 
     if (_allClasses.isEmpty) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        appBar: AppBar(
-          title: const Text("End of Year Processing"),),
-        body: const Center(
-          child: Text(
-            "No classes configured. Please setup your school structure first.",
+      return const TPage(
+        title: "End of year",
+        children: [
+          TEmpty(
+            icon: Icons.class_rounded,
+            title: "No classes yet",
+            message: "Set up your school's classes first.",
           ),
-        ),
+        ],
       );
     }
 
-    String terminalClassName = _allClasses.last['name'];
+    final String terminalClassName = _allClasses.last['name'];
+    final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
 
-    Widget mainContent = SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
+    Widget metric(String label, String value, Color bg) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.u(isDark, size: 12)),
+                const SizedBox(height: 4),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: TD.h(isDark, size: 20))),
+              ],
+            ),
+          ),
+        );
+
+    Widget choice(String value, String title, String subtitle, IconData icon) {
+      final bool sel = _terminalAction == value;
+      return TRow(
+        leading: TChip(icon: icon, size: 44, background: sel ? TD.mint(isDark) : TD.chip(isDark)),
+        title: title,
+        subtitle: subtitle,
+        trailing: Icon(
+          sel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+          color: sel ? TD.ink(isDark) : TD.muted(isDark),
+        ),
+        onTap: () => setState(() => _terminalAction = value),
+      );
+    }
+
+    return TPage(
+      title: "End of year",
+      children: [
+        TMaxWidth(
+          maxWidth: 800,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Text(
+                "Moves the school to the next session and promotes every class at once, in class order.",
+                style: TD.u(isDark, size: 14),
+              ),
+              const SizedBox(height: 14),
+              THero(
+                color: TD.blue(isDark),
+                label: "Closing $_currentSession",
+                value: _nextSession,
+                caption: "Opens in $_nextTerm",
+                trailing: TChip(icon: Icons.event_repeat_rounded, size: 44),
+              ),
+              TLabel("Final class · $terminalClassName"),
+              TGroup(
+                children: [
+                  choice('graduate', "Graduate them", "Move this class to alumni", Icons.school_rounded),
+                  choice('create_class', "Create the next class", "Add a new class above it", Icons.add_box_rounded),
+                ],
+              ),
+              if (_terminalAction == 'create_class') ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _newClassNameController,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(labelText: "Name of the new class (e.g. SS 2)"),
+                ),
+              ],
+              const SizedBox(height: 16),
+              TButton(
+                _isAnalyzing ? "Checking every class…" : "Preview the changes",
+                icon: Icons.analytics_rounded,
+                secondary: _classSummaries.isNotEmpty,
+                loading: _isAnalyzing,
+                onPressed: _isAnalyzing ? null : _runUnifiedAnalytics,
+              ),
+              if (_classSummaries.isNotEmpty) ...[
+                const TLabel("Preview"),
+                Row(
                   children: [
-                    const Text(
-                      "STEP 1: UNIFIED PROGRESSION PIPELINE",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 12,
-                        color: Colors.grey,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      "The system will automatically advance the school calendar and process all classes simultaneously based on their hierarchy.",
-                      style: TextStyle(
-                        color: TD.muted(isDark),
-                        fontSize: 13,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 25),
-
-                    // Calendar Advance UI
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildInfoField(
-                            "Closing Session",
-                            _currentSession,
-                            isDark,
-                          ),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16),
-                          child: Icon(
-                            Icons.arrow_forward_rounded,
-                            color: Colors.grey,
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildInfoField(
-                            "Opening Session",
-                            _nextSession,
-                            isDark,
-                            highlight: true,
-                            color: primaryColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 25),
-
-                    // Terminal Class Config
-                    Text(
-                      "TERMINAL CLASS ACTION: ${terminalClassName.toUpperCase()}",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 12,
-                        color: Colors.orange,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        "Graduate Seniors",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      subtitle: const Text(
-                        "Move to Alumni",
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      leading: Radio<String>(
-                        value: 'graduate',
-                        groupValue: _terminalAction,
-                        activeColor: Colors.orange,
-                        onChanged: (val) =>
-                            setState(() => _terminalAction = val!),
-                      ),
-                      onTap: () => setState(() => _terminalAction = 'graduate'),
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        "Create Next Class",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      subtitle: const Text(
-                        "Expand hierarchy",
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      leading: Radio<String>(
-                        value: 'create_class',
-                        groupValue: _terminalAction,
-                        activeColor: Colors.orange,
-                        onChanged: (val) =>
-                            setState(() => _terminalAction = val!),
-                      ),
-                      onTap: () =>
-                          setState(() => _terminalAction = 'create_class'),
-                    ),
-
-                    if (_terminalAction == 'create_class') ...[
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _newClassNameController,
-                        textCapitalization: TextCapitalization.characters,
-                        decoration: InputDecoration(
-                          labelText: "Name of new class (e.g. SS 2)",
-                          filled: true,
-                          fillColor: isDark
-                              ? Colors.white.withValues(alpha: 0.05)
-                              : Colors.grey.shade100,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                    ],
-
-                    const SizedBox(height: 25),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 55,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(),
-                        onPressed: _isAnalyzing ? null : _runUnifiedAnalytics,
-                        icon: _isAnalyzing
-                            ? SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  color: Theme.of(context).colorScheme.onPrimary,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Icon(Icons.analytics_rounded),
-                        label: Text(
-                          _isAnalyzing
-                              ? "ANALYZING ENTIRE SCHOOL..."
-                              : "GENERATE PIPELINE PREVIEW",
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
+                    metric("Promoted", "$_totalPromoted", TD.mint(isDark)),
+                    const SizedBox(width: 8),
+                    metric("Kept back", "$_totalRetained", TD.yellow(isDark)),
+                    const SizedBox(width: 8),
+                    metric("Graduating", "$_totalGraduating", TD.purple(isDark)),
                   ],
                 ),
-              ),
-
-              if (_classSummaries.isNotEmpty) ...[
-                const SizedBox(height: 30),
-                Container(height: 8, color: thickDividerColor),
-                const SizedBox(height: 20),
-
-                // STEP 2: ANALYTICS RESULTS
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
-                    children: [
-                      _buildMetricCard(
-                        "PROMOTED",
-                        "$_totalPromoted",
-                        Colors.green,
-                        isDark,
-                      ),
-                      const SizedBox(width: 8),
-                      _buildMetricCard(
-                        "RETAINED",
-                        "$_totalRetained",
-                        Colors.orange,
-                        isDark,
-                      ),
-                      const SizedBox(width: 8),
-                      _buildMetricCard(
-                        "GRADUATING",
-                        "$_totalGraduating",
-                        Colors.purple,
-                        isDark,
-                      ),
-                      const SizedBox(width: 8),
-                      _buildMetricCard(
-                        "DEBT LOCKED",
-                        "₦${_totalDebtToLock.toStringAsFixed(0)}",
-                        Colors.redAccent,
-                        isDark,
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 8),
+                Row(children: [metric("Unpaid fees moved to wallets", f.format(_totalDebtToLock), TD.red(isDark))]),
+                const SizedBox(height: 10),
+                const TNotice(
+                  "Only this term's (3rd term) unpaid fees are counted. They are added to each student's wallet as money owed.",
+                  icon: Icons.info_outline_rounded,
                 ),
-
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.redAccent.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: Colors.redAccent.withValues(alpha: 0.3),
+                const TLabel("Classes"),
+                TGroup(
+                  children: [
+                    for (final sum in _classSummaries)
+                      TRow(
+                        leading: TChip(
+                          icon: sum['destination'] == 'GRADUATION' ? Icons.school_rounded : Icons.arrow_upward_rounded,
+                          size: 44,
+                          background: sum['destination'] == 'GRADUATION' ? TD.purple(isDark) : TD.mint(isDark),
+                        ),
+                        title: "${sum['class_name']}  →  ${sum['destination']}",
+                        subtitle:
+                            "${sum['promoted']} promoted · ${sum['retained']} kept back${sum['destination'] == 'GRADUATION' ? " · ${sum['graduating']} graduating" : ""}",
                       ),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 18,
-                          color: Colors.redAccent,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            "The debt is calculated only for the current term (3rd term). This amount will be added as a negative value to the respective students’ perpetual wallets.",
-                            style: TextStyle(
-                              color: Colors.redAccent,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
-
-                const SizedBox(height: 30),
-
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _classSummaries.length,
-                  itemBuilder: (ctx, i) {
-                    var sum = _classSummaries[i];
-                    bool isGrad = sum['destination'] == 'GRADUATION';
-                    return Column(
-                      children: [
-                        ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 8,
-                          ),
-                          title: Row(
-                            children: [
-                              Text(
-                                sum['class_name'],
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 8),
-                                child: Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 16,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isGrad
-                                      ? Colors.purple.withValues(alpha: 0.1)
-                                      : primaryColor.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  sum['destination'],
-                                  style: TextStyle(
-                                    color: isGrad
-                                        ? Colors.purple
-                                        : primaryColor,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              "${sum['promoted']} Promoted • ${sum['retained']} Retained${isGrad ? " • ${sum['graduating']} Graduating" : ""}",
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 24, right: 24),
-                          child: Divider(
-                            height: 1,
-                            color: TD.line(isDark),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                const SizedBox(height: 16),
+                if (_gate != null && !_gate!.canRun) HolidayGateBanner(gate: _gate!),
+                TButton(
+                  _isExecuting ? "Working…" : "Close the year",
+                  icon: Icons.warning_rounded,
+                  danger: true,
+                  loading: _isExecuting,
+                  onPressed: (_isExecuting || !(_gate?.canRun ?? true)) ? null : _executeUnifiedTrigger,
                 ),
-
-                const SizedBox(height: 30),
-                if (_gate != null && !_gate!.canRun)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: HolidayGateBanner(gate: _gate!),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 60,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.redAccent,),
-                      onPressed: (_isExecuting || !(_gate?.canRun ?? true))
-                          ? null
-                          : _executeUnifiedTrigger,
-                      icon: _isExecuting
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.warning_rounded,
-                              color: Colors.white,
-                            ),
-                      label: Text(
-                        _isExecuting
-                            ? "EXECUTING ATOMIC TRANSACTION..."
-                            : "EXECUTE SCHOOL-WIDE PROCEEDING",
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 40),
               ],
             ],
           ),
         ),
-      ),
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "End of Year Processing",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
-                ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
-    );
-  }
-
-  Widget _buildInfoField(
-    String label,
-    String value,
-    bool isDark, {
-    bool highlight = false,
-    Color? color,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: highlight ? color : Colors.grey.shade500,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            color: highlight ? color : (TD.ink(isDark)),
-          ),
-        ),
       ],
-    );
-  }
-
-  Widget _buildMetricCard(
-    String label,
-    String value,
-    Color color,
-    bool isDark,
-  ) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 9,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 8),
-            FittedBox(
-              child: Text(
-                value,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

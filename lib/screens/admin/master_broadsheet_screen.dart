@@ -3,7 +3,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/holiday_gate.dart';
 import 'package:trideta_v2/services/read_through.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/services/app_activity_logger.dart'; // 🚨 INJECTED LOGGER
@@ -478,28 +478,17 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
       if (date == null || !mounted) return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(onHoliday ? "Declare school holiday?" : "Cancel holiday?"),
-        content: Text(
-          onHoliday
+    final confirmed = await showTConfirm(
+      context,
+      icon: Icons.beach_access_rounded,
+      title: onHoliday ? "Declare school holiday?" : "Cancel holiday?",
+      message: onHoliday
               ? "The school will be on holiday until ${HolidayGate.formatDate(date!)}. Teachers cannot record attendance. On that date, run End of Term or End of Year to move the school to the new term and reopen attendance. Results can still be viewed and edited."
               : "Attendance will open again for teachers right away. Use this only if the holiday was declared by mistake.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Back"),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(onHoliday ? "Declare holiday" : "Cancel holiday"),
-          ),
-        ],
-      ),
+      confirmLabel: onHoliday ? "Declare holiday" : "Cancel holiday",
+      cancelLabel: "Back",
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     await _saveHoliday(
       {
@@ -557,599 +546,242 @@ class _MasterBroadsheetScreenState extends State<MasterBroadsheetScreen>
   }
 
   Widget _buildHolidayCard(bool isDark, Color primaryColor) {
-    final allPublished =
-        _classesWithStudents > 0 && _classesPublished >= _classesWithStudents;
+    final allPublished = _classesWithStudents > 0 && _classesPublished >= _classesWithStudents;
 
-    Color accent;
+    Color bg;
     IconData icon;
     String title;
     String body;
     Widget? action;
 
     if (_onHoliday) {
-      accent = Colors.orange.shade700;
+      bg = TD.yellow(isDark);
       icon = Icons.beach_access_rounded;
-      title = _resumesOn == null
-          ? "School is on holiday"
-          : "On holiday until ${HolidayGate.formatDate(_resumesOn!)}";
+      title = _resumesOn == null ? "School is on holiday" : "On holiday until ${HolidayGate.formatDate(_resumesOn!)}";
       body = _resumesOn == null
-          ? "Set the date the school resumes. End of Term / End of Year can only be run on that date."
-          : "Attendance is closed. On the resumption date, run End of Term or End of Year. That moves the school to the new term and reopens attendance.";
+          ? "Set the date the school resumes. End of Term or End of Year can only run on that date."
+          : "Attendance is closed. On the resumption date, run End of Term or End of Year to move to the new term and reopen attendance.";
       action = Wrap(
-        alignment: WrapAlignment.end,
+        spacing: 8,
+        runSpacing: 8,
         children: [
-          TextButton(
-            onPressed: _holidayBusy ? null : _changeResumptionDate,
-            child: Text(_resumesOn == null ? "Set date" : "Change date"),
+          TPill(
+            _resumesOn == null ? "Set date" : "Change date",
+            leading: const Icon(Icons.event_rounded, size: 16),
+            onTap: _holidayBusy ? null : _changeResumptionDate,
           ),
-          TextButton(
-            onPressed: _holidayBusy ? null : () => _setHoliday(false),
-            child: const Text("Cancel holiday"),
+          TPill(
+            "Cancel holiday",
+            leading: const Icon(Icons.close_rounded, size: 16),
+            onTap: _holidayBusy ? null : () => _setHoliday(false),
           ),
         ],
       );
     } else if (allPublished) {
-      accent = Colors.green.shade700;
+      bg = TD.mint(isDark);
       icon = Icons.check_circle_rounded;
       title = "All report cards are published";
-      body =
-          "$_classesPublished of $_classesWithStudents classes published. You can now declare the school on holiday and choose the resumption date.";
-      action = ElevatedButton.icon(
-        style: ElevatedButton.styleFrom(),
-        onPressed: _holidayBusy ? null : () => _setHoliday(true),
-        icon: const Icon(Icons.beach_access_rounded, size: 18),
-        label: const Text("Declare School Holiday"),
+      body = "$_classesPublished of $_classesWithStudents classes published. You can now declare the holiday and choose the resumption date.";
+      action = TPill(
+        "Declare school holiday",
+        leading: const Icon(Icons.beach_access_rounded, size: 16),
+        onTap: _holidayBusy ? null : () => _setHoliday(true),
       );
     } else {
-      accent = Colors.grey.shade600;
+      bg = TD.card(isDark);
       icon = Icons.hourglass_empty_rounded;
       title = "Holiday not available yet";
       body = _classesWithStudents == 0
           ? "There are no classes with students yet."
-          : "Publish results for every class to unlock the holiday option ($_classesPublished of $_classesWithStudents classes published this term).";
+          : "Publish results for every class to unlock the holiday ($_classesPublished of $_classesWithStudents published this term).";
     }
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: TD.card(isDark),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: accent.withValues(alpha: 0.4)),
-      ),
+    return TCard(
+      color: bg,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: accent, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: accent,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
+              TChip(icon: icon, size: 40),
+              const SizedBox(width: 12),
+              Expanded(child: Text(title, style: TD.t(isDark).copyWith(fontSize: 15))),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            style: TextStyle(
-              fontSize: 12.5,
-              height: 1.4,
-              color: TD.muted(isDark),
-            ),
-          ),
-          if (action != null) ...[
-            const SizedBox(height: 8),
-            Align(alignment: Alignment.centerRight, child: action),
-          ],
+          const SizedBox(height: 8),
+          Text(body, style: TD.u(isDark, size: 13).copyWith(color: TD.ink(isDark).withValues(alpha: 0.72), height: 1.4)),
+          if (action != null) ...[const SizedBox(height: 12), action],
         ],
       ),
     );
   }
 
-  Future<bool> _showConfirmDialog() async {
-    bool? res = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Compute & Publish?"),
-        content: const Text(
-          "This works out each student's total, average and class position (ranked by average) from the saved scores and publishes the results to report cards and parents.\n\nAfter publishing, nobody can change this class's scores or affective-domain ratings for this term. Make sure every subject is complete. Continue?",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              "Yes, Compute",
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
+  Future<bool> _showConfirmDialog() {
+    return showTConfirm(
+      context,
+      icon: Icons.calculate_rounded,
+      title: "Compute and publish?",
+      message:
+          "This works out each student's total, average and class position (ranked by average) from the saved scores, then publishes the results to report cards and parents.\n\nAfter publishing, nobody can change this class's scores or behaviour ratings for this term. Make sure every subject is complete.",
+      confirmLabel: "Compute and publish",
+      danger: true,
     );
-    return res ?? false;
   }
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color cardColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = TD.ink(isDark);
+    final bool isDark = TD.dark(context);
+    final bool isAdmin = _userRole == 'admin';
 
-    bool isAdmin = _userRole == 'admin';
-
-    Widget mainContent = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: 10,
-              top: 16,
-              bottom: 16,
-              right: 24,
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(title: "Broadsheet"),
             ),
-            child: Row(
-              children: [
-                BackButton(color: textColor),
-                const SizedBox(width: 4),
-                Text(
-                  "Master Broadsheet",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: textColor,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        if (_userRole == 'admin') _buildHolidayCard(isDark, primaryColor),
-
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          decoration: BoxDecoration(
-            color: cardColor,
-            border: Border(
-              bottom: BorderSide(
-                color: TD.line(isDark),
-                width: 1,
-              ),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
-                  Expanded(
-                    child: _buildInfoField(
-                      "Academic Session",
-                      _selectedSession ?? "--",
-                      isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildInfoField(
-                      "Current Term",
-                      _selectedTerm ?? "--",
-                      isDark,
+                  TMaxWidth(
+                    maxWidth: 1200,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (isAdmin) _buildHolidayCard(isDark, TD.ink(isDark)),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            TTag(_selectedSession ?? "No session", tone: TTone.info, icon: Icons.event_rounded),
+                            TTag(_selectedTerm ?? "No term", tone: TTone.info, icon: Icons.schedule_rounded),
+                            if (_isPublished) const TTag("Published", tone: TTone.success, icon: Icons.lock_rounded),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        TDropdown<String>(
+                          label: "Class",
+                          icon: Icons.class_rounded,
+                          items: _activeClasses,
+                          value: _selectedClass,
+                          onChanged: (val) {
+                            setState(() {
+                              _selectedClass = val;
+                              if (val != null) {
+                                _selectedSession = _globalSession;
+                                _selectedTerm = _globalTerm;
+                              }
+                            });
+                            _generateBroadsheet();
+                          },
+                        ),
+                        if (_isLoading)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 60),
+                            child: Center(child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(isDark))),
+                          )
+                        else if (_students.isEmpty)
+                          const TEmpty(
+                            icon: Icons.table_chart_rounded,
+                            title: "Pick a class",
+                            message: "Every student's subject scores, total, average and position show here.",
+                          )
+                        else ...[
+                          TLabel("${_students.length} students · ${_classSubjects.length} subjects"),
+                          _buildBroadsheetGrid(isDark, TD.ink(isDark), TD.card(isDark)),
+                        ],
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              _buildFilterDropdown(
-                "Select Class to View Broadsheet",
-                _activeClasses,
-                _selectedClass,
-                (val) {
-                  setState(() {
-                    _selectedClass = val;
-                    if (val != null) {
-                      _selectedSession = _globalSession;
-                      _selectedTerm = _globalTerm;
-                    }
-                  });
-                  _generateBroadsheet();
-                },
-                isDark,
-                primaryColor,
-              ),
-            ],
-          ),
-        ),
-
-        Expanded(
-          child: _isLoading
-              ? Center(child: TridetaLoader(color: primaryColor))
-              : _students.isEmpty
-              ? _buildPlaceholderState(isDark)
-              : _buildBroadsheetGrid(isDark, primaryColor, cardColor),
-        ),
-      ],
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 1000) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1200),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
+            ),
+            if (_students.isNotEmpty && isAdmin)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: TMaxWidth(
+                    maxWidth: 1200,
+                    child: TButton(
+                      _isComputing ? "Computing…" : (_isPublished ? "Published and locked" : "Compute and publish"),
+                      icon: _isPublished ? Icons.lock_rounded : Icons.calculate_rounded,
+                      loading: _isComputing,
+                      onPressed: (_isComputing || _isPublished) ? null : _computeAndSaveMasterBroadsheet,
                     ),
                   ),
-                  child: mainContent,
                 ),
               ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
+          ],
+        ),
       ),
-      bottomNavigationBar: (_students.isNotEmpty && isAdmin)
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1200),
-                  child: Container(
-                    width: MediaQuery.of(context).size.width > 1200
-                        ? 1200
-                        : MediaQuery.of(context).size.width,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      border: Border(
-                        top: BorderSide(
-                          color: TD.line(isDark),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    child: SafeArea(
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 55,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(),
-                          onPressed: (_isComputing || _isPublished)
-                              ? null
-                              : _computeAndSaveMasterBroadsheet,
-                          icon: _isComputing
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: TridetaLoader(),
-                                )
-                              : const Icon(
-                                  Icons.calculate,
-                                  ),
-                          label: Text(
-                            _isComputing
-                                ? "COMPUTING..."
-                                : (_isPublished
-                                      ? "PUBLISHED & LOCKED"
-                                      : "COMPUTE & PUBLISH"),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.0,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : null,
     );
   }
 
-  Widget _buildBroadsheetGrid(
-    bool isDark,
-    Color primaryColor,
-    Color cardColor,
-  ) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.vertical,
+  Widget _buildBroadsheetGrid(bool isDark, Color primaryColor, Color cardColor) {
+    final head = TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: TD.muted(isDark));
+    final strong = TextStyle(fontWeight: FontWeight.w700, color: TD.ink(isDark));
+    return Container(
+      decoration: BoxDecoration(color: cardColor, borderRadius: BorderRadius.circular(24)),
+      clipBehavior: Clip.antiAlias,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
-          headingRowColor: WidgetStateProperty.all(
-            TD.line(isDark),
-          ),
-          dataRowColor: WidgetStateProperty.resolveWith<Color>((
-            Set<WidgetState> states,
-          ) {
-            if (states.contains(WidgetState.selected)) {
-              return primaryColor.withValues(alpha: 0.1);
-            }
-            return cardColor;
-          }),
-          border: TableBorder.all(
-            color: TD.line(isDark),
-            width: 1,
-          ),
-          columnSpacing: 25,
-          horizontalMargin: 20,
+          headingRowColor: WidgetStateProperty.all(TD.chip(isDark)),
+          dividerThickness: 0.6,
+          columnSpacing: 22,
+          horizontalMargin: 16,
           columns: [
-            const DataColumn(
-              label: Text("SN", style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-            const DataColumn(
-              label: Text(
-                "Name",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-
+            DataColumn(label: Text("#", style: head)),
+            DataColumn(label: Text("Name", style: head)),
             ..._classSubjects.map((sub) {
-              String compactTitle = sub.length > 5
-                  ? sub.substring(0, 5).toUpperCase()
-                  : sub.toUpperCase();
-              return DataColumn(
-                label: Text(
-                  compactTitle,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: primaryColor,
-                  ),
-                ),
-                tooltip: sub,
-              );
+              final compact = sub.length > 5 ? sub.substring(0, 5).toUpperCase() : sub.toUpperCase();
+              return DataColumn(label: Text(compact, style: head), tooltip: sub, numeric: true);
             }),
-
-            const DataColumn(
-              label: Text(
-                "TOTAL",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue,
-                ),
-              ),
-            ),
-            const DataColumn(
-              label: Text(
-                "AVG",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.purple,
-                ),
-              ),
-            ),
-            const DataColumn(
-              label: Text(
-                "POS",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.red,
-                ),
-              ),
-            ),
+            DataColumn(label: Text("Total", style: head), numeric: true),
+            DataColumn(label: Text("Avg", style: head), numeric: true),
+            DataColumn(label: Text("Pos", style: head), numeric: true),
           ],
           rows: List<DataRow>.generate(_students.length, (index) {
-            String sId = _students[index]['id'].toString();
-            var rowData = _broadsheetData[sId]!;
-
+            final sId = _students[index]['id'].toString();
+            final rowData = _broadsheetData[sId]!;
             return DataRow(
               cells: [
-                DataCell(Text("${index + 1}")),
+                DataCell(Text("${index + 1}", style: TD.u(isDark))),
                 DataCell(
                   SizedBox(
                     width: 150,
-                    child: Text(
-                      rowData['name'],
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: Text(rowData['name'], style: strong.copyWith(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
                   ),
                 ),
-
                 ..._classSubjects.map((sub) {
-                  var score = rowData[sub];
+                  final score = rowData[sub];
                   return DataCell(
-                    Center(
-                      child: Text(
-                        score != null ? score.toStringAsFixed(0) : "-",
-                        style: TextStyle(
-                          color: score == null ? Colors.grey : null,
-                          fontWeight: score != null
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
+                    Text(
+                      score != null ? score.toStringAsFixed(0) : "–",
+                      style: score != null ? strong.copyWith(fontWeight: FontWeight.w500) : TD.u(isDark),
                     ),
                   );
                 }),
-
+                DataCell(Text((rowData['Total'] as double).toStringAsFixed(1), style: strong)),
+                DataCell(Text((rowData['Average'] as double).toStringAsFixed(1), style: strong.copyWith(color: TD.info(isDark)))),
                 DataCell(
-                  Text(
-                    (rowData['Total'] as double).toStringAsFixed(1),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blue,
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: "${rowData['Position']}", style: strong.copyWith(fontSize: 15)),
+                        TextSpan(text: "${rowData['PositionSuffix']}", style: TD.u(isDark, size: 11)),
+                      ],
                     ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    (rowData['Average'] as double).toStringAsFixed(1),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.purple,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        rowData['Position'],
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red,
-                          fontSize: 16,
-                        ),
-                      ),
-                      Text(
-                        rowData['PositionSuffix'],
-                        style: const TextStyle(color: Colors.red, fontSize: 10),
-                      ),
-                    ],
                   ),
                 ),
               ],
             );
           }),
         ),
-      ),
-    );
-  }
-
-  Widget _buildInfoField(String label, String value, bool isDark) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: Colors.grey.shade500,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            color: TD.ink(isDark),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFilterDropdown(
-    String hint,
-    List<String> items,
-    String? value,
-    Function(String?)? onChanged,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    bool isLocked = onChanged == null;
-    return Container(
-      decoration: BoxDecoration(
-        color: isLocked
-            ? (isDark ? Colors.white.withValues(alpha: 0.02) : Colors.grey[200])
-            : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50]),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: TD.line(isDark),
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          hint: Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: Text(
-              hint,
-              style: const TextStyle(color: Colors.grey, fontSize: 13),
-            ),
-          ),
-          icon: Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Icon(
-              isLocked ? Icons.lock_outline : Icons.arrow_drop_down,
-              color: isLocked ? Colors.grey : primaryColor,
-              size: isLocked ? 16 : 24,
-            ),
-          ),
-          items: items
-              .map(
-                (e) => DropdownMenuItem(
-                  value: e,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 12),
-                    child: Text(
-                      e,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: isLocked ? Colors.grey : null,
-                      ),
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
-          dropdownColor: TD.card(isDark),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPlaceholderState(bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.table_chart_rounded,
-            size: 80,
-            color: TD.line(isDark),
-          ),
-          const SizedBox(height: 15),
-          Text(
-            "Select a class to generate\nthe master broadsheet.",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: TD.faint(isDark),
-              fontSize: 15,
-            ),
-          ),
-        ],
       ),
     );
   }

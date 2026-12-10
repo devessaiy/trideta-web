@@ -5,7 +5,6 @@ import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/utils/subscription_guard.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:trideta_v2/widgets/sync_status_banner.dart';
@@ -708,404 +707,151 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color cardColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = TD.ink(isDark);
+    final bool isDark = TD.dark(context);
 
-    Widget mainContent = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final picker = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: 10,
-              top: 16,
-              bottom: 16,
-              right: 24,
-            ),
-            child: Row(
-              children: [
-                BackButton(color: textColor),
-                const SizedBox(width: 4),
-                Text(
-                  "Result Computation",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: textColor,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ],
-            ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            TTag(_selectedSession ?? "No session", tone: TTone.info, icon: Icons.event_rounded),
+            TTag(_selectedTerm ?? "No term", tone: TTone.info, icon: Icons.schedule_rounded),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TFieldPair(
+          minFieldWidth: 200,
+          first: TDropdown<String>(
+            label: "Class",
+            icon: Icons.class_rounded,
+            items: _activeClasses.map((c) => c['id'].toString()).toList(),
+            itemLabel: (id) => (_activeClasses.firstWhere(
+              (c) => c['id'].toString() == id,
+              orElse: () => {'name': id},
+            )['name'] ?? id).toString(),
+            value: _selectedClassId,
+            onChanged: (val) {
+              if (val != null) {
+                final cls = _activeClasses.firstWhere((c) => c['id'].toString() == val);
+                setState(() {
+                  _selectedClassId = val;
+                  _selectedClassName = cls['name'];
+                  _selectedSession = _globalSession;
+                  _selectedTerm = _globalTerm;
+                });
+                _fetchSubjectsForClass(val);
+              }
+            },
           ),
-        ),
-
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          decoration: BoxDecoration(
-            color: cardColor,
-            border: Border(
-              bottom: BorderSide(
-                color: TD.line(isDark),
-                width: 1,
-              ),
-            ),
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildInfoField(
-                      "Academic Session",
-                      _selectedSession ?? "--",
-                      isDark,
-                      primaryColor,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildInfoField(
-                      "Current Term",
-                      _selectedTerm ?? "--",
-                      isDark,
-                      primaryColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              TFieldPair(
-                minFieldWidth: 200,
-                gap: 10,
-                first: _buildClassDropdown(
-                      hint: "Select Class",
-                      value: _selectedClassId,
-                      items: _activeClasses,
-                      isDark: isDark,
-                      primaryColor: primaryColor,
-                      onChanged: (val) {
-                        if (val != null) {
-                          final cls = _activeClasses.firstWhere(
-                            (c) => c['id'].toString() == val,
-                          );
-                          setState(() {
-                            _selectedClassId = val;
-                            _selectedClassName = cls['name'];
-                            _selectedSession = _globalSession;
-                            _selectedTerm = _globalTerm;
-                          });
-                          _fetchSubjectsForClass(val);
-                        }
-                      },
-                    ),
-                second: _buildSubjectDropdown(
-                      hint: "Select Subject",
-                      value: _selectedSubjectId,
-                      items: _classSubjects,
-                      isDark: isDark,
-                      primaryColor: primaryColor,
-                      onChanged: (val) {
-                        if (val != null) {
-                          final subName = _classSubjects.firstWhere(
-                            (s) => s['id'].toString() == val,
-                          )['subject_name'];
-                          setState(() {
-                            _selectedSubjectId = val;
-                            _selectedSubjectName = subName;
-                          });
-                          _fetchStudentsAndScores();
-                        }
-                      },
-                    ),
-              ),
-            ],
-          ),
-        ),
-
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: SyncStatusBanner(),
-        ),
-        Expanded(
-          child: _isLoading
-              ? Center(child: TridetaLoader(color: primaryColor))
-              : _selectedClassId == null || _selectedSubjectId == null
-              ? const Center(
-                  child: Text(
-                    "Select a class and subject to begin grading.",
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                )
-              : _students.isEmpty
-              ? const Center(
-                  child: Text(
-                    "No students found in this class.",
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                )
-              : ListView.separated(
-                  padding: EdgeInsets.zero,
-                  itemCount: _students.length,
-                  separatorBuilder: (ctx, i) => Divider(
-                    height: 1,
-                    color: TD.line(isDark),
-                  ),
-                  itemBuilder: (ctx, i) {
-                    return _buildStudentGradeCard(
-                      _students[i],
-                      i,
-                      isDark,
-                      primaryColor,
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
-                ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
-      bottomNavigationBar: _students.isNotEmpty
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
-                  child: Container(
-                    width: MediaQuery.of(context).size.width > 800
-                        ? 800
-                        : MediaQuery.of(context).size.width,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      border: Border(
-                        top: BorderSide(
-                          color: TD.line(isDark),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    child: SafeArea(
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 55,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(),
-                          onPressed: (_isSaving || _isLocked)
-                              ? null
-                              : _saveAllScores,
-                          child: _isSaving
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: TridetaLoader(),
-                                )
-                              : Text(
-                                  _isLocked
-                                      ? "PUBLISHED & LOCKED"
-                                      : "SAVE SCORES",
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 1.0,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : null,
-    );
-  }
-
-  Widget _buildInfoField(
-    String label,
-    String value,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: Colors.grey.shade500,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
+          second: TDropdown<String>(
+            label: "Subject",
+            icon: Icons.menu_book_rounded,
+            items: _classSubjects.map((s) => s['id'].toString()).toList(),
+            itemLabel: (id) => (_classSubjects.firstWhere(
+              (s) => s['id'].toString() == id,
+              orElse: () => {'subject_name': id},
+            )['subject_name'] ?? id).toString(),
+            value: _selectedSubjectId,
+            onChanged: (val) {
+              if (val != null) {
+                final subName = _classSubjects.firstWhere((s) => s['id'].toString() == val)['subject_name'];
+                setState(() {
+                  _selectedSubjectId = val;
+                  _selectedSubjectName = subName;
+                });
+                _fetchStudentsAndScores();
+              }
+            },
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            color: TD.ink(isDark),
-          ),
-        ),
+        const SyncStatusBanner(),
       ],
     );
-  }
 
-  Widget _buildClassDropdown({
-    required String hint,
-    required String? value,
-    required List<Map<String, dynamic>> items,
-    required bool isDark,
-    required Color primaryColor,
-    required Function(String?)? onChanged,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50],
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: TD.line(isDark),
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          hint: Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              hint,
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
+    Widget content;
+    final bool showCards = !_isLoading && _selectedClassId != null && _selectedSubjectId != null && _students.isNotEmpty;
+    if (_isLoading) {
+      content = Padding(
+        padding: const EdgeInsets.only(top: 60),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(isDark))),
+      );
+    } else if (_selectedClassId == null || _selectedSubjectId == null) {
+      content = const TEmpty(
+        icon: Icons.edit_note_rounded,
+        title: "Pick a class and subject",
+        message: "The students appear here so you can enter their scores.",
+      );
+    } else if (_students.isEmpty) {
+      content = const TEmpty(icon: Icons.groups_rounded, title: "No students in this class");
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_isLocked)
+            const TNotice(
+              "Results for this term are published, so scores are locked.",
+              title: "Published and locked",
+              tone: TTone.warning,
+              icon: Icons.lock_rounded,
             ),
+          TLabel(
+            "${_selectedSubjectName ?? 'Scores'} · ${_students.length} students",
           ),
-          icon: Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Icon(Icons.arrow_drop_down, color: primaryColor),
-          ),
-          items: items
-              .map(
-                (c) => DropdownMenuItem<String>(
-                  value: c['id'].toString(),
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 10),
-                    child: Text(
-                      c['name'],
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+        ],
+      );
+    }
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(title: "Enter scores"),
+            ),
+            Expanded(
+              // Lazy list: only the student cards on screen are built.
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                itemCount: 1 + (showCards ? _students.length : 0),
+                itemBuilder: (context, i) => TMaxWidth(
+                  maxWidth: 800,
+                  child: i == 0
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [picker, content],
+                        )
+                      : _buildStudentGradeCard(_students[i - 1], i - 1, isDark, TD.ink(isDark)),
+                ),
+              ),
+            ),
+            if (_students.isNotEmpty)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: TMaxWidth(
+                    maxWidth: 800,
+                    child: TButton(
+                      _isLocked ? "Published and locked" : "Save scores",
+                      icon: _isLocked ? Icons.lock_rounded : Icons.save_rounded,
+                      loading: _isSaving,
+                      onPressed: (_isSaving || _isLocked) ? null : _saveAllScores,
                     ),
                   ),
                 ),
-              )
-              .toList(),
-          onChanged: onChanged,
-          dropdownColor: TD.card(isDark),
+              ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildSubjectDropdown({
-    required String hint,
-    required String? value,
-    required List<Map<String, dynamic>> items,
-    required bool isDark,
-    required Color primaryColor,
-    required Function(String?)? onChanged,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: items.isEmpty
-            ? (isDark ? Colors.white.withValues(alpha: 0.02) : Colors.grey[200])
-            : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50]),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: TD.line(isDark),
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          hint: Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              hint,
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
-            ),
-          ),
-          icon: Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Icon(
-              items.isEmpty ? Icons.lock_outline : Icons.arrow_drop_down,
-              color: items.isEmpty ? Colors.grey : primaryColor,
-              size: items.isEmpty ? 16 : 24,
-            ),
-          ),
-          items: items
-              .map(
-                (s) => DropdownMenuItem<String>(
-                  value: s['id'].toString(),
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 10),
-                    child: Text(
-                      s['subject_name'],
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: items.isEmpty ? null : onChanged,
-          dropdownColor: TD.card(isDark),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStudentGradeCard(
-    StudentScore s,
-    int index,
-    bool isDark,
-    Color primaryColor,
-  ) {
+  Widget _buildStudentGradeCard(StudentScore s, int index, bool isDark, Color primaryColor) {
     if (!_controllers.containsKey(s.id)) {
       String fmt(double val) {
         if (val == 0) return "";
@@ -1120,76 +866,54 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
         TextEditingController(text: fmt(s.examScore)),
       ];
     }
-
     if (!_focusNodes.containsKey(s.id)) {
       _focusNodes[s.id] = List.generate(4, (_) => FocusNode());
     }
 
     final ctrls = _controllers[s.id]!;
     final nodes = _focusNodes[s.id]!;
+    final tone = _gradeTone(s.grade);
 
-    return Container(
-      color: TD.bg(isDark),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+    return TCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              TChip(letter: "${index + 1}", size: 38, child: Text("${index + 1}", style: TD.h(isDark, size: 14))),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "${index + 1}. ${s.name.toUpperCase()}",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      s.admissionNo,
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
+                    Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.t(isDark).copyWith(fontSize: 15)),
+                    Text(s.admissionNo, style: TD.u(isDark, size: 12.5)),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: _getGradeColor(s.grade).withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  color: TD.toneBg(tone, isDark) == TD.card(isDark) ? TD.chip(isDark) : TD.toneBg(tone, isDark),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      "${s.total.toStringAsFixed(1)} ",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: s.total.toStringAsFixed(1), style: TD.h(isDark, size: 15)),
+                      TextSpan(
+                        text: "  ${s.grade}",
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: TD.toneFg(tone, isDark)),
                       ),
-                    ),
-                    Text(
-                      "(${s.grade})",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: _getGradeColor(s.grade),
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 15),
-
-          // One box per part of the school's result method.
+          const SizedBox(height: 14),
           Row(
             children: [
               for (int i = 0; i < _parts.length; i++) ...[
@@ -1203,9 +927,7 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
                     maxVal: _parts[i].max,
                     isDark: isDark,
                     enabled: !_isLocked,
-                    onChanged: (val) {
-                      setState(() => s.setValue(_parts[i].key, val));
-                    },
+                    onChanged: (val) => setState(() => s.setValue(_parts[i].key, val)),
                   ),
                 ),
               ],
@@ -1228,33 +950,26 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            color: Colors.grey,
-          ),
-        ),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.u(isDark, size: 11.5)),
         const SizedBox(height: 4),
         SizedBox(
-          height: 40,
+          height: 44,
           child: TextField(
             controller: ctrl,
             focusNode: focusNode,
             enabled: enabled,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: TD.ink(isDark)),
             decoration: InputDecoration(
-              filled: true,
-              fillColor: isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.grey.shade100,
+              fillColor: TD.bg(isDark),
               contentPadding: EdgeInsets.zero,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide.none,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: TD.ink(isDark), width: 1.4),
               ),
             ),
             onChanged: (val) {
@@ -1262,9 +977,7 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
               if (num > maxVal) {
                 num = maxVal;
                 ctrl.text = maxVal.toStringAsFixed(0);
-                ctrl.selection = TextSelection.fromPosition(
-                  TextPosition(offset: ctrl.text.length),
-                );
+                ctrl.selection = TextSelection.fromPosition(TextPosition(offset: ctrl.text.length));
               }
               onChanged(num);
             },
@@ -1288,22 +1001,20 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
     }
   }
 
-  Color _getGradeColor(String grade) {
+  TTone _gradeTone(String grade) {
     switch (grade) {
       case 'A':
-        return Colors.green;
+        return TTone.success;
       case 'B':
-        return Colors.blue;
+        return TTone.info;
       case 'C':
-        return Colors.orange;
       case 'D':
-        return Colors.deepOrange;
+        return TTone.warning;
       case 'E':
-        return Colors.redAccent;
       case 'F':
-        return Colors.red;
+        return TTone.danger;
       default:
-        return Colors.grey;
+        return TTone.neutral;
     }
   }
 }

@@ -2,7 +2,7 @@ import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
 import 'package:trideta_v2/services/read_through.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -347,410 +347,173 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color cardColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = TD.ink(isDark);
+    final bool isDark = TD.dark(context);
+    final bool isAdmin = _userRole == 'admin' || _userRole == 'principal';
 
-    bool isAdmin = _userRole == 'admin' || _userRole == 'principal';
-
-    String clsLower = (_selectedClass ?? "").toLowerCase();
-    bool isPrimary =
-        clsLower.contains('primary') ||
+    final String clsLower = (_selectedClass ?? "").toLowerCase();
+    final bool isPrimary = clsLower.contains('primary') ||
         clsLower.contains('basic') ||
         clsLower.contains('nursery') ||
         clsLower.contains('pre');
-    String headTitle = isPrimary ? "Headmaster" : "Principal";
+    final String headTitle = isPrimary ? "Headmaster" : "Principal";
 
-    Widget mainContent = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 🚨 Dynamic Island / Notch Safe Header
-        SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: 10,
-              top: 16,
-              bottom: 16,
-              right: 24,
-            ),
-            child: Row(
-              children: [
-                BackButton(color: textColor),
-                const SizedBox(width: 4),
-                Text(
-                  "Affective Domain",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: textColor,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            TTag(_selectedSession ?? "No session", tone: TTone.info, icon: Icons.event_rounded),
+            TTag(_selectedTerm ?? "No term", tone: TTone.info, icon: Icons.schedule_rounded),
+          ],
         ),
+        const SizedBox(height: 12),
+        if (_activeClasses.isNotEmpty)
+          TDropdown<String>(
+            label: "Class",
+            icon: Icons.class_rounded,
+            items: _activeClasses,
+            value: _selectedClass,
+            onChanged: (val) {
+              setState(() {
+                _selectedClass = val;
+                if (val != null) {
+                  _selectedSession = _globalSession;
+                  _selectedTerm = _globalTerm;
+                }
+              });
+              _fetchStudentsAndTraits();
+            },
+          ),
+        if (isAdmin && _selectedClass != null)
+          TNotice(
+            "$headTitle remarks only save for students whose results are published in the broadsheet.",
+            tone: TTone.warning,
+            icon: Icons.info_outline_rounded,
+          ),
+        if (!_isLoading && _students.isNotEmpty) TLabel("${_students.length} students"),
+      ],
+    );
 
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          decoration: BoxDecoration(
-            color: cardColor,
-            border: Border(
-              bottom: BorderSide(
-                color: TD.line(isDark),
-                width: 1,
-              ),
+    Widget? empty;
+    if (_isLoading) {
+      empty = Padding(
+        padding: const EdgeInsets.only(top: 60),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(isDark))),
+      );
+    } else if (_students.isEmpty) {
+      empty = const TEmpty(
+        icon: Icons.psychology_alt_rounded,
+        title: "Pick a class",
+        message: "Rate each student's behaviour and add remarks for the report card.",
+      );
+    }
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(title: "Behaviour and remarks"),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildInfoField(
-                      "Academic Session",
-                      _selectedSession ?? "--",
-                      isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildInfoField(
-                      "Current Term",
-                      _selectedTerm ?? "--",
-                      isDark,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              _buildClassDropdown(
-                "Select Class",
-                _activeClasses,
-                _selectedClass,
-                (val) {
-                  setState(() {
-                    _selectedClass = val;
-                    if (val != null) {
-                      _selectedSession = _globalSession;
-                      _selectedTerm = _globalTerm;
-                    }
-                  });
-                  _fetchStudentsAndTraits();
-                },
-                isDark,
-                primaryColor,
-              ),
-              if (isAdmin && _selectedClass != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    "Note: $headTitle remarks will only save for students whose results have been published in the Broadsheet.",
-                    style: TextStyle(
-                      color: Colors.orange[700],
-                      fontSize: 11,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _isLoading
-              ? Center(child: TridetaLoader(color: primaryColor))
-              : _students.isEmpty
-              ? const Center(
-                  child: Text(
-                    "Select a Class to begin.",
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                )
-              : ListView.separated(
-                  padding: EdgeInsets.zero,
-                  itemCount: _students.length,
-                  separatorBuilder: (ctx, i) => Divider(
-                    height: 1,
-                    color: TD.line(isDark),
-                  ),
-                  itemBuilder: (ctx, i) {
-                    final s = _students[i];
-                    final sId = s['id'].toString();
-                    return _buildStudentTraitCard(
-                      sId,
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                itemCount: 1 + (empty == null ? _students.length : 1),
+                itemBuilder: (context, i) {
+                  Widget child;
+                  if (i == 0) {
+                    child = header;
+                  } else if (empty != null) {
+                    child = empty;
+                  } else {
+                    final s = _students[i - 1];
+                    child = _buildStudentTraitCard(
+                      s['id'].toString(),
                       "${s['last_name']} ${s['first_name']}",
                       headTitle,
                       isAdmin,
-                      cardColor,
                       isDark,
-                      primaryColor,
                     );
-                  },
-                ),
-        ),
-      ],
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
+                  }
+                  return TMaxWidth(maxWidth: 800, child: child);
+                },
+              ),
+            ),
+            if (_students.isNotEmpty)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: TMaxWidth(
+                    maxWidth: 800,
+                    child: TButton(
+                      "Save",
+                      icon: Icons.save_rounded,
+                      onPressed: _isLoading ? null : _saveAllTraits,
                     ),
                   ),
-                  child: mainContent,
                 ),
               ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
+          ],
+        ),
       ),
-      bottomNavigationBar: _students.isNotEmpty
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
-                  child: Container(
-                    width: MediaQuery.of(context).size.width > 800
-                        ? 800
-                        : MediaQuery.of(context).size.width,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      border: Border(
-                        top: BorderSide(
-                          color: TD.line(isDark),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    child: SafeArea(
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 55,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(),
-                          onPressed: _isLoading ? null : _saveAllTraits,
-                          icon: const Icon(
-                            Icons.save_rounded,
-                            ),
-                          label: const Text(
-                            "SAVE TRAITS",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.0,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : null,
     );
   }
 
-  Widget _buildInfoField(String label, String value, bool isDark) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: Colors.grey.shade500,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            color: TD.ink(isDark),
-          ),
-        ),
-      ],
-    );
-  }
+  static const _traits = [
+    ("Punctuality", 'punctuality'),
+    ("Neatness", 'neatness'),
+    ("Honesty", 'honesty'),
+    ("Peer relationship", 'peer_relationship'),
+    ("Manual dexterity", 'manual_dexterity'),
+  ];
 
-  Widget _buildClassDropdown(
-    String hint,
-    List<String> items,
-    String? value,
-    Function(String?)? onChanged,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    if (items.isEmpty) return const SizedBox.shrink();
+  Widget _buildStudentTraitCard(String sId, String name, String headTitle, bool isAdmin, bool isDark) {
+    final data = _affectiveData[sId]!;
+    final bool hasRemark = (data['class_teacher_remark'] ?? '').toString().trim().isNotEmpty;
 
     return Container(
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50],
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: TD.line(isDark),
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          hint: Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              hint,
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
-            ),
-          ),
-          icon: Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Icon(Icons.arrow_drop_down, color: primaryColor),
-          ),
-          items: items
-              .map(
-                (e) => DropdownMenuItem(
-                  value: e,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 10),
-                    child: Text(
-                      e,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
-          dropdownColor: TD.card(isDark),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStudentTraitCard(
-    String sId,
-    String name,
-    String headTitle,
-    bool isAdmin,
-    Color cardColor,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    var data = _affectiveData[sId]!;
-
-    return Container(
-      color: TD.bg(isDark),
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(color: TD.card(isDark), borderRadius: BorderRadius.circular(24)),
+      clipBehavior: Clip.antiAlias,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          title: Text(
-            name.toUpperCase(),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          leading: TAvatar(name: name, size: 40),
+          iconColor: TD.ink(isDark),
+          collapsedIconColor: TD.muted(isDark),
+          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.t(isDark).copyWith(fontSize: 15)),
+          subtitle: Text(
+            hasRemark ? "Remark added" : "Tap to rate and add remarks",
+            style: TD.u(isDark, size: 12.5).copyWith(color: hasRemark ? TD.success(isDark) : null),
           ),
-          subtitle: const Text(
-            "Tap to rate behaviors & add remarks",
-            style: TextStyle(fontSize: 11, color: Colors.grey),
-          ),
-          childrenPadding: const EdgeInsets.only(
-            left: 24,
-            right: 24,
-            bottom: 20,
-          ),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
-            _buildRatingRow("Punctuality", sId, 'punctuality', primaryColor),
-            _buildRatingRow("Neatness", sId, 'neatness', primaryColor),
-            _buildRatingRow("Honesty", sId, 'honesty', primaryColor),
-            _buildRatingRow(
-              "Peer Relationship",
-              sId,
-              'peer_relationship',
-              primaryColor,
-            ),
-            _buildRatingRow(
-              "Manual Dexterity",
-              sId,
-              'manual_dexterity',
-              primaryColor,
-            ),
-            const SizedBox(height: 15),
-
+            for (final t in _traits) _buildRatingRow(t.$1, sId, t.$2, isDark),
+            const SizedBox(height: 10),
             TextFormField(
               initialValue: data['class_teacher_remark'],
               textCapitalization: TextCapitalization.sentences,
-              onChanged: (val) =>
-                  _affectiveData[sId]!['class_teacher_remark'] = val,
+              onChanged: (val) => _affectiveData[sId]!['class_teacher_remark'] = val,
               maxLines: 2,
-              decoration: InputDecoration(
-                labelText: "Form Master's Remark",
-                labelStyle: const TextStyle(fontSize: 12),
-                filled: true,
-                fillColor: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.grey[100],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              decoration: InputDecoration(labelText: "Form teacher's remark", fillColor: TD.bg(isDark)),
             ),
             const SizedBox(height: 10),
-
             TextFormField(
               initialValue: data['principal_remark'],
               textCapitalization: TextCapitalization.sentences,
-              onChanged: isAdmin
-                  ? (val) => _affectiveData[sId]!['principal_remark'] = val
-                  : null,
+              onChanged: isAdmin ? (val) => _affectiveData[sId]!['principal_remark'] = val : null,
               readOnly: !isAdmin,
               maxLines: 2,
               decoration: InputDecoration(
-                labelText: "$headTitle's Remark",
-                labelStyle: const TextStyle(fontSize: 12),
-                filled: true,
-                fillColor: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.grey[100],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
-                suffixIcon: !isAdmin
-                    ? const Icon(
-                        Icons.lock_outline,
-                        color: Colors.grey,
-                        size: 16,
-                      )
-                    : null,
+                labelText: "$headTitle's remark",
+                fillColor: TD.bg(isDark),
+                suffixIcon: !isAdmin ? Icon(Icons.lock_outline_rounded, color: TD.muted(isDark), size: 18) : null,
               ),
             ),
           ],
@@ -759,47 +522,35 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     );
   }
 
-  Widget _buildRatingRow(
-    String title,
-    String sId,
-    String key,
-    Color primaryColor,
-  ) {
-    int currentValue = _affectiveData[sId]![key];
+  Widget _buildRatingRow(String title, String sId, String key, bool isDark) {
+    final int currentValue = _affectiveData[sId]![key];
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          Row(
-            children: List.generate(5, (index) {
-              int val = index + 1;
-              bool isSelected = val == currentValue;
-              return GestureDetector(
-                onTap: () => setState(() => _affectiveData[sId]![key] = val),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: isSelected ? primaryColor : Colors.grey[300],
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    val.toString(),
-                    style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.black,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
+          Expanded(child: Text(title, style: TD.t(isDark).copyWith(fontSize: 14, fontWeight: FontWeight.w500))),
+          for (int v = 1; v <= 5; v++)
+            GestureDetector(
+              onTap: () => setState(() => _affectiveData[sId]![key] = v),
+              child: Container(
+                width: 34,
+                height: 34,
+                margin: const EdgeInsets.only(left: 5),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: v == currentValue ? TD.ink(isDark) : TD.bg(isDark),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  "$v",
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: v == currentValue ? TD.onInk(isDark) : TD.ink(isDark),
                   ),
                 ),
-              );
-            }),
-          ),
+              ),
+            ),
         ],
       ),
     );

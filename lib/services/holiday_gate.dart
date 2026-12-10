@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 /// What the school's holiday settings say about running End of Term or
 /// End of Year. The database enforces the same rule; this is for showing a
@@ -96,47 +98,11 @@ class HolidayGateBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Colors.orange.shade800;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.orange.shade50,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.orange.shade300),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.lock_clock_rounded, color: color, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  gate.blockedTitle,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: color,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  gate.blockedMessage,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.4,
-                    color: Colors.orange.shade900,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return TNotice(
+      gate.blockedMessage,
+      title: gate.blockedTitle,
+      tone: TTone.warning,
+      icon: Icons.lock_clock_rounded,
     );
   }
 }

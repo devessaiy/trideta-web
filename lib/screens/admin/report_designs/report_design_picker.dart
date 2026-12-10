@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -33,7 +35,8 @@ Future<void> showReportDesignPicker(
     if (school['report_designs'] is Map) {
       designs = Map<String, dynamic>.from(school['report_designs']);
     }
-    premium = await supabase.rpc(
+    premium =
+        await supabase.rpc(
           'school_has_feature',
           params: {'p_school_id': schoolId, 'p_feature': 'report_designs'},
         ) ==
@@ -41,7 +44,11 @@ Future<void> showReportDesignPicker(
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not load the report designs. Check your connection.')),
+        const SnackBar(
+          content: Text(
+            'Could not load the report designs. Check your connection.',
+          ),
+        ),
       );
     }
     return;
@@ -91,7 +98,8 @@ class _PickerSheet extends StatefulWidget {
 
 class _PickerSheetState extends State<_PickerSheet> {
   late Map<String, dynamic> _designs = Map.of(widget.designs);
-  late bool _forClass = widget.classId != null && widget.designs[widget.classId] != null;
+  late bool _forClass =
+      widget.classId != null && widget.designs[widget.classId] != null;
   bool _saving = false;
 
   String get _current => _forClass
@@ -115,22 +123,30 @@ class _PickerSheetState extends State<_PickerSheet> {
       ReadThrough.invalidateAll();
       if (!mounted) return;
       setState(() => _designs = next);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        backgroundColor: Colors.green,
-        content: Text(_forClass
-            ? '${widget.className} report sheets now use ${ReportDesigns.label(design)}.'
-            : 'Report sheets now use ${ReportDesigns.label(design)}.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: TD.success(TD.dark(context)),
+          content: Text(
+            _forClass
+                ? '${widget.className} report sheets now use ${ReportDesigns.label(design)}.'
+                : 'Report sheets now use ${ReportDesigns.label(design)}.',
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        backgroundColor: Colors.red,
-        content: Text(isPremiumRequired(e)
-            ? '${friendlyDbMessage(e)} Contact Trideta to upgrade your plan.'
-            : e is PostgrestException
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: TD.danger(TD.dark(context)),
+          content: Text(
+            isPremiumRequired(e)
+                ? '${friendlyDbMessage(e)} Contact Trideta to upgrade your plan.'
+                : e is PostgrestException
                 ? friendlyDbMessage(e)
-                : 'The design could not be saved. Check your connection and try again.'),
-      ));
+                : 'The design could not be saved. Check your connection and try again.',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -156,9 +172,15 @@ class _PickerSheetState extends State<_PickerSheet> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e is PostgrestException ? friendlyDbMessage(e) : 'Could not save. Try again.'),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is PostgrestException
+                  ? friendlyDbMessage(e)
+                  : 'Could not save. Try again.',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -170,18 +192,32 @@ class _PickerSheetState extends State<_PickerSheet> {
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: Text('${ReportDesigns.label(design)} (sample)')),
-          body: PdfPreview(
-            canChangeOrientation: false,
-            canChangePageFormat: false,
-            allowPrinting: false,
-            allowSharing: false,
-            initialPageFormat: PdfPageFormat.a4,
-            build: (format) async => buildReportSheet(
-              _sample(),
-              design,
-              await ReportFonts.google(),
-              format: format,
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+                  child: THeader(
+                    title: '${ReportDesigns.label(design)} sample',
+                  ),
+                ),
+                Expanded(
+                  child: PdfPreview(
+                    canChangeOrientation: false,
+                    canChangePageFormat: false,
+                    allowPrinting: false,
+                    allowSharing: false,
+                    initialPageFormat: PdfPageFormat.a4,
+                    build: (format) async => buildReportSheet(
+                      _sample(),
+                      design,
+                      await ReportFonts.google(),
+                      format: format,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -227,7 +263,11 @@ class _PickerSheetState extends State<_PickerSheet> {
         for (final s in subjects)
           ReportSubject(
             name: s.$1,
-            parts: {'ca_assignment': s.$2 ~/ 2, 'ca_midterm': s.$2 - s.$2 ~/ 2, 'exam_score': s.$3},
+            parts: {
+              'ca_assignment': s.$2 ~/ 2,
+              'ca_midterm': s.$2 - s.$2 ~/ 2,
+              'exam_score': s.$3,
+            },
             total: s.$2 + s.$3,
             grade: s.$4,
             remark: s.$5,
@@ -238,51 +278,64 @@ class _PickerSheetState extends State<_PickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
-    final grey = Colors.grey.shade600;
+    final d = TD.dark(context);
     return SafeArea(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .85),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * .85,
+        ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Report Sheet Design',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-              const SizedBox(height: 4),
+              Text('Report sheet design', style: TD.h(d, size: 20)),
+              const SizedBox(height: 6),
               Text(
                 !widget.isAdmin
                     ? 'Only the school admin can change the design.'
                     : widget.premium
-                        ? 'Tap a design to use it. Preview shows a sample student.'
-                        : 'The new designs are available on the Premium and Enterprise plans. Contact Trideta to upgrade.',
-                style: TextStyle(fontSize: 12, color: grey),
+                    ? 'Tap a design to use it. Preview shows a sample student.'
+                    : 'The new designs come with the Premium and Enterprise plans. Contact Trideta to upgrade.',
+                style: TD.u(d, size: 13.5),
               ),
-              if (widget.classId != null && widget.isAdmin && widget.premium) ...[
-                const SizedBox(height: 12),
-                SegmentedButton<bool>(
-                  segments: [
-                    const ButtonSegment(value: false, label: Text('Whole school')),
-                    ButtonSegment(value: true, label: Text('${widget.className} only')),
-                  ],
-                  selected: {_forClass},
-                  onSelectionChanged: _saving ? null : (s) => setState(() => _forClass = s.first),
+              if (widget.classId != null &&
+                  widget.isAdmin &&
+                  widget.premium) ...[
+                const SizedBox(height: 14),
+                TSegmented(
+                  labels: ['Whole school', '${widget.className} only'],
+                  index: _forClass ? 1 : 0,
+                  onChanged: (i) {
+                    if (!_saving) setState(() => _forClass = i == 1);
+                  },
                 ),
-                if (_forClass && _designs[widget.classId] != null)
-                  TextButton(
-                    onPressed: _saving ? null : _clearClass,
-                    child: const Text('Use the school design for this class'),
+                if (_forClass && _designs[widget.classId] != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TPill(
+                      'Use the school design for this class',
+                      leading: const Icon(Icons.undo_rounded, size: 16),
+                      onTap: _saving ? null : _clearClass,
+                    ),
                   ),
+                ],
               ],
-              const SizedBox(height: 8),
-              if (_saving) const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: 12),
+              if (_saving)
+                LinearProgressIndicator(
+                  minHeight: 2,
+                  color: TD.ink(d),
+                  backgroundColor: TD.chip(d),
+                ),
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
+                  padding: const EdgeInsets.only(top: 6),
                   children: [
-                    for (final id in ReportDesigns.all) _option(id, primary, grey),
+                    for (final id in ReportDesigns.all) _option(id, d),
                   ],
                 ),
               ),
@@ -293,44 +346,48 @@ class _PickerSheetState extends State<_PickerSheet> {
     );
   }
 
-  Widget _option(String id, Color primary, Color grey) {
+  Widget _option(String id, bool d) {
     final selected = id == _current;
     final locked = ReportDesigns.isPremium(id) && !widget.premium;
     final enabled = widget.isAdmin && !locked && !_saving && !selected;
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: selected ? primary : Colors.grey.withValues(alpha: .3),
-          width: selected ? 2 : 1,
-        ),
-      ),
-      child: ListTile(
-        onTap: enabled ? () => _choose(id) : null,
-        title: Row(
-          children: [
-            Text(ReportDesigns.label(id), style: const TextStyle(fontWeight: FontWeight.w800)),
-            const SizedBox(width: 8),
-            if (ReportDesigns.isPremium(id))
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: .2),
-                  borderRadius: BorderRadius.circular(6),
+    return TCard(
+      color: selected ? TD.mint(d) : TD.card(d),
+      onTap: enabled ? () => _choose(id) : null,
+      child: Row(
+        children: [
+          TChip(
+            icon: locked
+                ? Icons.lock_outline_rounded
+                : (selected ? Icons.check_rounded : Icons.description_outlined),
+            size: 44,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      ReportDesigns.label(id),
+                      style: TD.t(d).copyWith(fontSize: 15.5),
+                    ),
+                    if (ReportDesigns.isPremium(id))
+                      const TTag('Premium', tone: TTone.warning),
+                    if (selected) const TTag('In use', tone: TTone.success),
+                  ],
                 ),
-                child: const Text('PREMIUM',
-                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.brown)),
-              ),
-            if (selected) ...[
-              const SizedBox(width: 8),
-              Icon(Icons.check_circle, size: 18, color: primary),
-            ],
-          ],
-        ),
-        subtitle: Text(ReportDesigns.description(id), style: TextStyle(fontSize: 12, color: grey)),
-        trailing: TextButton(onPressed: () => _preview(id), child: const Text('Preview')),
+                const SizedBox(height: 3),
+                Text(ReportDesigns.description(id), style: TD.u(d, size: 12.5)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          TPill('Preview', small: true, onTap: () => _preview(id)),
+        ],
       ),
     );
   }

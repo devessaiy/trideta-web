@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 import 'result_computation_screen.dart' show ScorePart;
 
@@ -220,116 +220,73 @@ class _ResultMethodScreenState extends State<ResultMethodScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = TD.bg(isDark);
-    final cardColor = TD.card(isDark);
-    final textColor = TD.ink(isDark);
-    final primaryColor = Theme.of(context).primaryColor;
+    final isDark = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "Result method");
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          'Result Method',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: _isLoading
-          ? Center(child: TridetaLoader(color: primaryColor))
-          : _loadError != null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_loadError!, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  TextButton(onPressed: _load, child: const Text('RETRY')),
-                ],
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              color: primaryColor,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      Text(
-                        'Choose how each subject score is made up. Every part is '
-                        'entered by the subject teacher and the parts add up to 100.',
-                        style: TextStyle(
-                          color: textColor.withValues(alpha: 0.7),
-                          fontSize: 13,
-                        ),
+    return TPage(
+      title: "Result method",
+      onRefresh: _load,
+      bottom: _canEdit
+          ? TButton("Save result method", icon: Icons.save_rounded, loading: _isSaving, onPressed: _isSaving ? null : _save)
+          : null,
+      children: [
+        TMaxWidth(
+          maxWidth: 640,
+          child: _loadError != null
+              ? TEmpty(
+                  icon: Icons.cloud_off_rounded,
+                  title: "Could not load",
+                  message: _loadError,
+                  action: TButton("Try again", secondary: true, expand: false, onPressed: _load),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Choose how each subject score is made up. Subject teachers enter every part, and the parts add up to 100.',
+                      style: TD.u(isDark, size: 14),
+                    ),
+                    const SizedBox(height: 14),
+                    if (!_hasFeature)
+                      const TNotice(
+                        'Custom result methods come with the Premium and Enterprise plans. Your school uses the Standard method. Contact Trideta to upgrade.',
+                        title: "Premium feature",
+                        tone: TTone.warning,
+                        icon: Icons.workspace_premium_rounded,
                       ),
-                      const SizedBox(height: 16),
-                      if (!_hasFeature) _notice(
-                        Icons.workspace_premium_rounded,
-                        Colors.amber.shade700,
-                        'Custom result methods are available on the Premium and '
-                        'Enterprise plans. Your school uses the Standard method. '
-                        'Contact Trideta to upgrade.',
+                    if (_hasFeature && _scoresThisTerm > 0)
+                      TNotice(
+                        'Scores are already in for $_term ($_session). Change the method at the start of a new term, before any scores are entered.',
+                        title: "Locked for this term",
+                        tone: TTone.warning,
+                        icon: Icons.lock_clock_rounded,
                       ),
-                      if (_hasFeature && _scoresThisTerm > 0) _notice(
-                        Icons.lock_clock_rounded,
-                        Colors.orange,
-                        'Scores have already been entered for $_term ($_session). '
-                        'The method can be changed at the start of a new term, '
-                        'before any scores are entered.',
-                      ),
-                      if (!_isAdmin) _notice(
-                        Icons.info_outline_rounded,
-                        Colors.blueGrey,
+                    if (!_isAdmin)
+                      const TNotice(
                         'Only the school admin can change the result method.',
+                        icon: Icons.info_outline_rounded,
                       ),
-                      _presetCard(
-                        _Preset.standard,
-                        'Standard',
-                        'Attendance (5) + Assignment (10) + Mid-Term (25) + Exam (60)',
-                        cardColor,
-                        textColor,
-                        primaryColor,
-                      ),
-                      const SizedBox(height: 12),
-                      _presetCard(
-                        _Preset.twoCa,
-                        '1st CA + 2nd CA + Exam',
-                        'Two continuous assessments and an exam. Edit the names and marks below.',
-                        cardColor,
-                        textColor,
-                        primaryColor,
-                      ),
-                      if (_preset == _Preset.twoCa) ...[
-                        const SizedBox(height: 12),
-                        _twoCaEditor(cardColor, textColor),
-                      ],
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        height: 50,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(),
-                          onPressed: _canEdit && !_isSaving ? _save : null,
-                          child: _isSaving
-                              ? SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    color: Theme.of(context).colorScheme.onPrimary,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(
-                                  'SAVE RESULT METHOD',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                        ),
-                      ),
+                    const TLabel("Method"),
+                    _presetCard(
+                      _Preset.standard,
+                      'Standard',
+                      'Attendance 5 + Assignment 10 + Mid-term 25 + Exam 60',
+                      isDark,
+                    ),
+                    _presetCard(
+                      _Preset.twoCa,
+                      '1st CA + 2nd CA + Exam',
+                      'Two tests and an exam. Set the names and marks below.',
+                      isDark,
+                    ),
+                    if (_preset == _Preset.twoCa) ...[
+                      const TLabel("Parts"),
+                      _twoCaEditor(isDark),
                     ],
-                  ),
+                  ],
                 ),
-              ),
-            ),
+        ),
+      ],
     );
   }
 
@@ -337,99 +294,43 @@ class _ResultMethodScreenState extends State<ResultMethodScreen>
   /// of the term is entered (the database enforces the plan in any case).
   bool get _canEdit => _isAdmin && _hasFeature && _scoresThisTerm == 0;
 
-  Widget _notice(IconData icon, Color color, String text) => Container(
-    margin: const EdgeInsets.only(bottom: 16),
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: color.withValues(alpha: 0.4)),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: color),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
-      ],
-    ),
-  );
-
-  Widget _presetCard(
-    _Preset value,
-    String title,
-    String subtitle,
-    Color cardColor,
-    Color textColor,
-    Color primaryColor,
-  ) {
+  Widget _presetCard(_Preset value, String title, String subtitle, bool isDark) {
     final selected = _preset == value;
-    return Material(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: _canEdit ? () => setState(() => _preset = value) : null,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected ? primaryColor : Colors.grey.withValues(alpha: 0.3),
-              width: selected ? 2 : 1,
+    return TCard(
+      color: selected ? TD.mint(isDark) : TD.card(isDark),
+      onTap: _canEdit ? () => setState(() => _preset = value) : null,
+      child: Row(
+        children: [
+          Icon(
+            selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+            color: selected ? TD.ink(isDark) : TD.muted(isDark),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TD.t(isDark).copyWith(fontSize: 16)),
+                const SizedBox(height: 3),
+                Text(subtitle, style: TD.u(isDark, size: 13)),
+              ],
             ),
           ),
-          child: Row(
-            children: [
-              Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                color: selected ? primaryColor : Colors.grey,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title + (_savedPreset == value ? '  (in use)' : ''),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: textColor.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+          if (_savedPreset == value) const TTag("In use", tone: TTone.success),
+        ],
       ),
     );
   }
 
-  Widget _twoCaEditor(Color cardColor, Color textColor) {
+  Widget _twoCaEditor(bool isDark) {
     final problem = _twoCaProblem;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
+    return TCard(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < 3; i++)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
                   Expanded(
@@ -439,29 +340,18 @@ class _ResultMethodScreenState extends State<ResultMethodScreen>
                       textCapitalization: TextCapitalization.words,
                       enabled: _canEdit,
                       maxLength: 20,
-                      decoration: const InputDecoration(
-                        labelText: 'Name',
-                        counterText: '',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
+                      decoration: InputDecoration(labelText: 'Name', counterText: '', fillColor: TD.bg(isDark)),
                       onChanged: (_) => setState(() {}),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     flex: 2,
                     child: TextField(
                       controller: _maxCtrls[i],
                       enabled: _canEdit,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Max mark',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: 'Max mark', fillColor: TD.bg(isDark)),
                       onChanged: (_) => setState(() {}),
                     ),
                   ),
@@ -470,14 +360,9 @@ class _ResultMethodScreenState extends State<ResultMethodScreen>
             ),
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(
-              problem ?? 'Total: ${_fmt(_twoCaTotal)} of 100',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: problem == null ? Colors.green : Colors.redAccent,
-              ),
-            ),
+            child: problem == null
+                ? TTag('Total ${_fmt(_twoCaTotal)} of 100', tone: TTone.success, icon: Icons.check_rounded)
+                : Text(problem, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: TD.danger(isDark))),
           ),
         ],
       ),

@@ -10,7 +10,6 @@ import 'package:file_saver/file_saver.dart';
 
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/utils/term_balances.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
 
 class SessionArchiveScreen extends StatefulWidget {
   const SessionArchiveScreen({super.key});
@@ -300,371 +299,79 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
   // ===========================================================================
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color surfaceColor = TD.card(isDark);
-    Color textColor = TD.ink(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final bool isDark = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "Financial archive");
 
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
+    if (_allClasses.isEmpty) {
+      return const TPage(
+        title: "Financial archive",
+        children: [
+          TEmpty(icon: Icons.folder_off_rounded, title: "No classes yet", message: "Set up your school's classes first."),
+        ],
       );
     }
 
-    if (_allClasses.isEmpty) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        appBar: AppBar(
-          title: const Text(
-            "Financial Archives",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),),
-        body: Center(
+    return TPage(
+      title: "Financial archive",
+      bottom: TButton(
+        _isGenerating ? "Making the file…" : "Download report (CSV)",
+        icon: Icons.download_rounded,
+        loading: _isGenerating,
+        onPressed: _isGenerating ? null : _generateClassArchive,
+      ),
+      children: [
+        TMaxWidth(
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(
-                Icons.folder_off_rounded,
-                size: 60,
-                color: Colors.grey.shade400,
+              TCard(
+                color: TD.blue(isDark),
+                icon: Icons.table_view_rounded,
+                title: "Class finance spreadsheet",
+                subtitle: "Expected fees, who owes, and every payment, for one class and period.",
               ),
-              const SizedBox(height: 16),
-              Text(
-                "No classes configured.\nPlease set up your school structure first.",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.grey.shade500,
-                  fontWeight: FontWeight.w600,
+              const TLabel("Period"),
+              TFieldPair(
+                minFieldWidth: 150,
+                first: TDropdown<String>(
+                  label: "Session",
+                  icon: Icons.history_edu_rounded,
+                  items: _generateDynamicSessions(),
+                  value: _selectedArchiveSession,
+                  onChanged: (val) => setState(() => _selectedArchiveSession = val!),
                 ),
+                second: TDropdown<String>(
+                  label: "Term",
+                  icon: Icons.calendar_month_rounded,
+                  items: const ["1st Term", "2nd Term", "3rd Term", "All Terms"],
+                  value: _selectedArchiveTerm,
+                  onChanged: (val) => setState(() => _selectedArchiveTerm = val!),
+                ),
+              ),
+              const TLabel("Class"),
+              TGroup(
+                children: [
+                  for (final c in _allClasses)
+                    TRow(
+                      leading: TChip(
+                        icon: Icons.class_rounded,
+                        size: 44,
+                        background: _selectedArchiveClassId == c['id'] ? TD.mint(isDark) : TD.chip(isDark),
+                      ),
+                      title: c['name'],
+                      subtitle: "$_selectedArchiveSession · $_selectedArchiveTerm",
+                      trailing: Icon(
+                        _selectedArchiveClassId == c['id'] ? Icons.check_circle_rounded : Icons.radio_button_off_rounded,
+                        color: _selectedArchiveClassId == c['id'] ? TD.ink(isDark) : TD.muted(isDark),
+                      ),
+                      onTap: () => setState(() => _selectedArchiveClassId = c['id']),
+                    ),
+                ],
               ),
             ],
           ),
         ),
-      );
-    }
-
-    Widget mainContent = CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        // ─── 1. EDGE-TO-EDGE HEADER & PERIOD SELECTORS ───
-        SliverToBoxAdapter(
-          child: Container(
-            width: double.infinity,
-            color: surfaceColor,
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: primaryColor.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.table_view_rounded,
-                        color: primaryColor,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Export Financial Report (CSV)",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                              color: textColor,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            "Includes expected revenue, student debt roster & ledger",
-                            style: TextStyle(
-                              color: Colors.grey.shade500,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                _buildLabel("ACADEMIC PERIOD", primaryColor),
-                TFieldPair(
-                  minFieldWidth: 150,
-                  gap: 12,
-                  first: DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        initialValue: _selectedArchiveSession,
-                        dropdownColor: surfaceColor,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: textColor,
-                          fontSize: 14,
-                        ),
-                        decoration: _inputStyle(
-                          "Session",
-                          Icons.history_edu_rounded,
-                          isDark,
-                          primaryColor,
-                        ),
-                        items: _generateDynamicSessions()
-                            .map(
-                              (e) => DropdownMenuItem(
-                                value: e,
-                                child: Text(e, overflow: TextOverflow.ellipsis),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (val) =>
-                            setState(() => _selectedArchiveSession = val!),
-                      ),
-                  second: DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        initialValue: _selectedArchiveTerm,
-                        dropdownColor: surfaceColor,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: textColor,
-                          fontSize: 14,
-                        ),
-                        decoration: _inputStyle(
-                          "Term",
-                          Icons.calendar_month_rounded,
-                          isDark,
-                          primaryColor,
-                        ),
-                        items: ["1st Term", "2nd Term", "3rd Term", "All Terms"]
-                            .map(
-                              (e) => DropdownMenuItem(
-                                value: e,
-                                child: Text(e, overflow: TextOverflow.ellipsis),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (val) =>
-                            setState(() => _selectedArchiveTerm = val!),
-                      ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        SliverToBoxAdapter(
-          child: Divider(
-            height: 1,
-            color: TD.line(isDark),
-          ),
-        ),
-
-        // ─── 2. WHATSAPP-STYLE EDGE-TO-EDGE CLASS ROSTER ───
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-            child: _buildLabel("SELECT TARGET CLASS", primaryColor),
-          ),
-        ),
-
-        SliverList(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            final c = _allClasses[index];
-            final bool isSelected = _selectedArchiveClassId == c['id'];
-
-            return Container(
-              color: isSelected
-                  ? primaryColor.withValues(alpha: 0.08)
-                  : surfaceColor,
-              child: Column(
-                children: [
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 6,
-                    ),
-                    leading: CircleAvatar(
-                      backgroundColor: isSelected
-                          ? primaryColor
-                          : primaryColor.withValues(alpha: 0.1),
-                      child: Icon(
-                        Icons.class_rounded,
-                        color: isSelected ? Colors.white : primaryColor,
-                        size: 20,
-                      ),
-                    ),
-                    title: Text(
-                      c['name'],
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: textColor,
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        "$_selectedArchiveSession • $_selectedArchiveTerm Spreadsheet",
-                        style: TextStyle(
-                          color: isSelected
-                              ? primaryColor
-                              : Colors.grey.shade500,
-                          fontSize: 12,
-                          fontWeight: isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    trailing: Icon(
-                      isSelected
-                          ? Icons.check_circle_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                      color: isSelected ? primaryColor : Colors.grey.shade400,
-                      size: 22,
-                    ),
-                    onTap: () =>
-                        setState(() => _selectedArchiveClassId = c['id']),
-                  ),
-                  if (index < _allClasses.length - 1)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 88, right: 24),
-                      child: Divider(
-                        height: 1,
-                        color: TD.line(isDark),
-                      ),
-                    ),
-                ],
-              ),
-            );
-          }, childCount: _allClasses.length),
-        ),
-
-        const SliverToBoxAdapter(child: SizedBox(height: 40)),
       ],
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Financial Archives",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
-                ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        decoration: BoxDecoration(
-          color: surfaceColor,
-          border: Border(
-            top: BorderSide(
-              color: TD.line(isDark),
-              width: 1,
-            ),
-          ),
-        ),
-        child: SafeArea(
-          child: SizedBox(
-            width: double.infinity,
-            height: 55,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(),
-              onPressed: _isGenerating ? null : _generateClassArchive,
-              icon: _isGenerating
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        color: Theme.of(context).colorScheme.onPrimary,
-                        strokeWidth: 2,
-                      ),
-                    )
-                  : Icon(Icons.download_rounded),
-              label: Text(
-                _isGenerating ? "GENERATING CSV..." : "DOWNLOAD REPORT",
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.0,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLabel(String text, Color primaryColor) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10, left: 4),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontWeight: FontWeight.w900,
-          fontSize: 11,
-          color: primaryColor.withValues(alpha: 0.85),
-          letterSpacing: 1.2,
-        ),
-      ),
-    );
-  }
-
-  // 🚨 UI FIX: Borderless, matte inputs matching RecordPaymentScreen
-  InputDecoration _inputStyle(
-    String label,
-    IconData icon,
-    bool isDark,
-    Color pColor,
-  ) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-      prefixIcon: Icon(icon, color: pColor, size: 18),
-      filled: true,
-      fillColor: isDark
-          ? Colors.white.withValues(alpha: 0.05)
-          : Colors.grey.shade100,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: pColor.withValues(alpha: 0.5), width: 2),
-      ),
     );
   }
 }

@@ -2,7 +2,7 @@ import 'package:trideta_v2/services/holiday_gate.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -83,59 +83,41 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
     }
 
     final confirmController = TextEditingController();
-    bool isConfirmed =
-        await showDialog(
+    final bool isConfirmed = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
-            title: const Text(
-              "IRREVERSIBLE TERM ADVANCEMENT",
-              style: TextStyle(
-                color: Colors.redAccent,
-                fontWeight: FontWeight.bold,
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setD) => TDialog(
+              icon: Icons.fast_forward_rounded,
+              danger: true,
+              title: "Move to $_nextTerm?",
+              message:
+                  "The whole school moves to the $_nextTerm. Attendance, scores and report cards for the $_currentTerm are frozen. This cannot be undone. Type CONFIRM to continue.",
+              content: TextField(
+                controller: confirmController,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                onChanged: (_) => setD(() {}),
+                decoration: const InputDecoration(hintText: "Type CONFIRM"),
               ),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "You are about to advance the entire school to the $_nextTerm. This will instantly freeze all attendance, grades, and report cards for the $_currentTerm. To proceed, type CONFIRM below.",
+              actions: [
+                Expanded(
+                  child: TButton("Cancel", secondary: true, height: 52, onPressed: () => Navigator.pop(ctx, false)),
                 ),
-                const SizedBox(height: 15),
-                TextField(
-                  controller: confirmController,
-                  textCapitalization: TextCapitalization.characters,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none,
-                    ),
-                    hintText: "Type CONFIRM",
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TButton(
+                    "Move on",
+                    danger: true,
+                    height: 52,
+                    onPressed: confirmController.text.trim().toUpperCase() == "CONFIRM"
+                        ? () => Navigator.pop(ctx, true)
+                        : null,
                   ),
                 ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text("CANCEL"),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                ),
-                onPressed: () {
-                  if (confirmController.text.trim().toUpperCase() ==
-                      "CONFIRM") {
-                    Navigator.pop(ctx, true);
-                  }
-                },
-                child: const Text("EXECUTE ACTION"),
-              ),
-            ],),
+          ),
         ) ??
         false;
 
@@ -207,273 +189,89 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color cardColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final bool isDark = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "End of term");
 
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
-      );
-    }
+    final bool isLocked = _currentTerm == '3rd Term';
+    final bool canRun = _confirmCheck && !_isAdvancing && (_gate?.canRun ?? true);
 
-    bool isLocked = _currentTerm == '3rd Term';
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "End of Term Proceedings",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ─── STATUS HEADER ───
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: isLocked
-                        ? Colors.redAccent.withValues(alpha: 0.1)
-                        : primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isLocked
-                          ? Colors.redAccent.withValues(alpha: 0.3)
-                          : primaryColor.withValues(alpha: 0.3),
+    return TPage(
+      title: "End of term",
+      bottom: isLocked
+          ? null
+          : TButton(
+              _isAdvancing ? "Working…" : "Move to $_nextTerm",
+              icon: Icons.fast_forward_rounded,
+              loading: _isAdvancing,
+              onPressed: canRun ? _advanceTerm : null,
+            ),
+      children: [
+        TMaxWidth(
+          maxWidth: 700,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              THero(
+                color: isLocked ? TD.red(isDark) : TD.blue(isDark),
+                label: "Now running",
+                value: _currentTerm,
+                caption: _currentSession,
+                trailing: TChip(icon: isLocked ? Icons.lock_rounded : Icons.change_circle_rounded, size: 44),
+              ),
+              if (isLocked)
+                const TNotice(
+                  "The 3rd term is the last one. To close the year and promote students, use End of Year instead.",
+                  title: "Use End of Year",
+                  tone: TTone.danger,
+                  icon: Icons.block_rounded,
+                )
+              else ...[
+                TLabel("What happens when you move to $_nextTerm"),
+                TGroup(
+                  children: [
+                    TRow(
+                      leading: TChip(icon: Icons.ac_unit_rounded, size: 44, background: TD.blue(isDark)),
+                      title: "Freeze this term",
+                      subtitle: "Attendance, behaviour, scores and report cards for $_currentTerm are locked.",
+                      subtitleLines: 3,
                     ),
-                  ),
-                  child: Column(
+                    TRow(
+                      leading: TChip(icon: Icons.post_add_rounded, size: 44, background: TD.mint(isDark)),
+                      title: "Fresh start",
+                      subtitle: "Teachers get empty registers and score sheets for $_nextTerm.",
+                      subtitleLines: 3,
+                    ),
+                    TRow(
+                      leading: TChip(icon: Icons.account_balance_wallet_rounded, size: 44, background: TD.yellow(isDark)),
+                      title: "Carry fees forward",
+                      subtitle: "Unpaid fees for this term move to each student's past arrears.",
+                      subtitleLines: 3,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                TCard(
+                  color: _confirmCheck ? TD.mint(isDark) : TD.card(isDark),
+                  onTap: () => setState(() => _confirmCheck = !_confirmCheck),
+                  child: Row(
                     children: [
-                      Icon(
-                        isLocked
-                            ? Icons.lock_rounded
-                            : Icons.change_circle_rounded,
-                        size: 40,
-                        color: isLocked ? Colors.redAccent : primaryColor,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        "Current Academic Timeline",
-                        style: TextStyle(
-                          color: isLocked ? Colors.redAccent : primaryColor,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        "$_currentTerm, $_currentSession",
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          color: TD.ink(isDark),
+                      Checkbox(value: _confirmCheck, onChanged: (val) => setState(() => _confirmCheck = val!)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          "All report cards are published and I am ready to move the school to the next term.",
+                          style: TD.t(isDark).copyWith(fontSize: 14, fontWeight: FontWeight.w500),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 30),
-
-                // ─── ACTION PANEL ───
-                Container(
-                  padding: const EdgeInsets.all(30),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(24),),
-                  child: isLocked
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.block_rounded,
-                              size: 60,
-                              color: Colors.redAccent,
-                            ),
-                            const SizedBox(height: 20),
-                            const Text(
-                              "Term Advancement Locked",
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.redAccent,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              "You are currently in the 3rd Term. You cannot advance to a 4th Term. To conclude this academic year and promote students to the next class, please use the End of Year Proceedings module instead.",
-                              textAlign: TextAlign.center,
-                              style: TextStyle(height: 1.5, fontSize: 14),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              "Proceed to Next Term",
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              "Advancing to the $_nextTerm will automatically perform the following system operations:",
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 13,
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-
-                            _buildChecklistItem(
-                              "Data Freeze",
-                              "Locks all attendance, affective traits, exam scores, and report cards for $_currentTerm.",
-                              Icons.ac_unit_rounded,
-                              Colors.blue,
-                            ),
-                            _buildChecklistItem(
-                              "Blank Slate",
-                              "Generates clean, empty rosters and broadsheets for teachers to begin $_nextTerm.",
-                              Icons.post_add_rounded,
-                              Colors.green,
-                            ),
-                            _buildChecklistItem(
-                              "Financial Rollover",
-                              "Safely carries over all unpaid current-term debts and credits into the perpetual wallets.",
-                              Icons.account_balance_wallet_rounded,
-                              Colors.orange,
-                            ),
-
-                            const SizedBox(height: 30),
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Colors.red.withValues(alpha: 0.05),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: Colors.red.withValues(alpha: 0.3),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Checkbox(
-                                    value: _confirmCheck,
-                                    activeColor: Colors.red,
-                                    onChanged: (val) {
-                                      setState(() => _confirmCheck = val!);
-                                    },
-                                  ),
-                                  const Expanded(
-                                    child: Text(
-                                      "I confirm that all report cards have been published and I am ready to advance the school to the next term.",
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.red,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 24),
-                            if (_gate != null && !_gate!.canRun)
-                              HolidayGateBanner(gate: _gate!),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 55,
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(),
-                                onPressed:
-                                    (!_confirmCheck ||
-                                        _isAdvancing ||
-                                        !(_gate?.canRun ?? true))
-                                    ? null
-                                    : _advanceTerm,
-                                icon: _isAdvancing
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: TridetaLoader(
-                                          ),
-                                      )
-                                    : const Icon(
-                                        Icons.fast_forward_rounded,
-                                        ),
-                                label: Text(
-                                  _isAdvancing
-                                      ? "PROCESSING..."
-                                      : "ADVANCE TO ${_nextTerm.toUpperCase()}",
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1.0,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
+                if (_gate != null && !_gate!.canRun) HolidayGateBanner(gate: _gate!),
               ],
-            ),
+            ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildChecklistItem(
-    String title,
-    String desc,
-    IconData icon,
-    Color color,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  desc,
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

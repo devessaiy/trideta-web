@@ -1,7 +1,7 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/read_through.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
@@ -216,11 +216,11 @@ class _ReportCardScreenState extends State<ReportCardScreen>
   Future<void> _generatePDFForStudent(Map<String, dynamic> student) async {
     if (!_hasResultMap[student['id'].toString()]!) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Results are not ready! Please publish rankings first.",
+        SnackBar(
+          content: const Text(
+            "Not ready yet. Publish the broadsheet for this class first.",
           ),
-          backgroundColor: Colors.orange,
+          backgroundColor: TD.warning(TD.dark(context)),
         ),
       );
       return;
@@ -233,19 +233,17 @@ class _ReportCardScreenState extends State<ReportCardScreen>
       barrierDismissible: false,
       builder: (ctx) => Dialog(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(24),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TridetaLoader(color: Theme.of(context).primaryColor),
-              const SizedBox(width: 20),
-              const Text(
-                "Generating result...",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
+              SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(TD.dark(ctx)))),
+              const SizedBox(width: 18),
+              Text("Making report card…", style: TD.t(TD.dark(ctx))),
             ],
           ),
-        ),),
+        ),
+      ),
     );
 
     try {
@@ -367,382 +365,168 @@ class _ReportCardScreenState extends State<ReportCardScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color cardColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = TD.ink(isDark);
+    final bool isDark = TD.dark(context);
+    final bool canDesign = _schoolId != null && (_userRole == 'admin' || _userRole == 'principal');
+    final int ready = _students.where((s) => _hasResultMap[s['id'].toString()] ?? false).length;
 
-    Widget mainContent = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 🚨 Dynamic Island / Notch Safe Header
-        SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 10, top: 16, bottom: 16, right: 24),
-            child: Row(
-              children: [
-                BackButton(color: textColor),
-                const SizedBox(width: 4),
-                Text(
-                  "Report Cards",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: textColor,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const Spacer(),
-                if (_schoolId != null &&
-                    (_userRole == 'admin' || _userRole == 'principal'))
-                  IconButton(
-                    tooltip: "Report sheet design",
-                    icon: Icon(Icons.palette_outlined, color: textColor),
-                    onPressed: () => showReportDesignPicker(
-                      context,
-                      schoolId: _schoolId!,
-                      isAdmin: _userRole == 'admin',
-                      classId: _selectedClass == null
-                          ? null
-                          : _classNameToIdMap[_selectedClass],
-                      className: _selectedClass,
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            TTag(_selectedSession ?? "No session", tone: TTone.info, icon: Icons.event_rounded),
+            TTag(_selectedTerm ?? "No term", tone: TTone.info, icon: Icons.schedule_rounded),
+          ],
         ),
-
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          decoration: BoxDecoration(
-            color: cardColor,
-            border: Border(
-              bottom: BorderSide(
-                color: TD.line(isDark),
-                width: 1,
-              ),
-            ),
+        const SizedBox(height: 12),
+        if (_activeClasses.isNotEmpty)
+          TDropdown<String>(
+            label: "Class",
+            icon: Icons.class_rounded,
+            items: _activeClasses,
+            value: _selectedClass,
+            onChanged: (val) {
+              setState(() {
+                _selectedClass = val;
+                if (val != null) {
+                  _selectedSession = _globalSession;
+                  _selectedTerm = _globalTerm;
+                }
+                _students.clear();
+              });
+              _fetchStudentsAndStatus();
+            },
           ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildInfoField(
-                      "Academic Session",
-                      _selectedSession ?? "--",
-                      isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildInfoField(
-                      "Current Term",
-                      _selectedTerm ?? "--",
-                      isDark,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              _buildFilterDropdown(
-                "Select Class",
-                _activeClasses,
-                _selectedClass,
-                (val) {
-                  setState(() {
-                    _selectedClass = val;
-                    if (val != null) {
-                      _selectedSession = _globalSession;
-                      _selectedTerm = _globalTerm;
-                    }
-                    _students.clear();
-                  });
-                  _fetchStudentsAndStatus();
-                },
-                isDark,
-                primaryColor,
-              ),
-            ],
+        if (!_isLoading && _students.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          THero(
+            color: ready == _students.length ? TD.mint(isDark) : TD.yellow(isDark),
+            label: "Ready to print",
+            value: "$ready of ${_students.length}",
+            caption: ready == _students.length
+                ? "Every report card in $_selectedClass is ready."
+                : "Publish the broadsheet to finish the rest.",
+            trailing: TChip(icon: Icons.print_rounded, size: 44),
           ),
-        ),
-
-        Expanded(
-          child: _isLoading
-              ? Center(child: TridetaLoader(color: primaryColor))
-              : _selectedClass == null
-              ? _buildPlaceholderState(isDark)
-              : _students.isEmpty
-              ? const Center(
-                  child: Text(
-                    "No students found in this class.",
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                )
-              : ListView.separated(
-                  padding: EdgeInsets.zero,
-                  itemCount: _students.length,
-                  separatorBuilder: (ctx, i) => Divider(
-                    height: 1,
-                    color: TD.line(isDark),
-                  ),
-                  itemBuilder: (context, index) {
-                    return _buildStudentCard(
-                      _students[index],
-                      cardColor,
-                      isDark,
-                      primaryColor,
-                    );
-                  },
-                ),
-        ),
+          const TLabel("Students"),
+        ],
       ],
     );
+
+    Widget? empty;
+    if (_isLoading) {
+      empty = Padding(
+        padding: const EdgeInsets.only(top: 60),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(isDark))),
+      );
+    } else if (_selectedClass == null) {
+      empty = const TEmpty(
+        icon: Icons.print_rounded,
+        title: "Pick a class",
+        message: "View, print and share each student's report card.",
+      );
+    } else if (_students.isEmpty) {
+      empty = const TEmpty(icon: Icons.groups_rounded, title: "No students in this class");
+    }
 
     return Scaffold(
-      backgroundColor: bgColor,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(
+                title: "Report cards",
+                trailing: canDesign
+                    ? TRoundButton(
+                        icon: Icons.palette_outlined,
+                        tooltip: "Report sheet design",
+                        onTap: () => showReportDesignPicker(
+                          context,
+                          schoolId: _schoolId!,
+                          isAdmin: _userRole == 'admin',
+                          classId: _selectedClass == null ? null : _classNameToIdMap[_selectedClass],
+                          className: _selectedClass,
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                itemCount: 1 + (empty == null ? _students.length : 1),
+                itemBuilder: (context, i) {
+                  Widget child;
+                  if (i == 0) {
+                    child = header;
+                  } else if (empty != null) {
+                    child = empty;
+                  } else {
+                    child = _buildStudentCard(_students[i - 1], isDark, i - 1);
+                  }
+                  return TMaxWidth(maxWidth: 800, child: child);
+                },
+              ),
+            ),
+            if (_students.isNotEmpty && _selectedClass != null)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: TMaxWidth(
+                    maxWidth: 800,
+                    child: TButton(
+                      _isBulkGenerating ? "Packing files…" : "Download whole class",
+                      icon: Icons.inventory_2_rounded,
+                      loading: _isBulkGenerating,
+                      onPressed: _isBulkGenerating ? null : _bulkDownloadClassReports,
                     ),
                   ),
-                  child: mainContent,
                 ),
               ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
-      bottomNavigationBar: _students.isNotEmpty && _selectedClass != null
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
-                  child: Container(
-                    width: MediaQuery.of(context).size.width > 800 
-                        ? 800 
-                        : MediaQuery.of(context).size.width,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      border: Border(
-                        top: BorderSide(
-                          color: TD.line(isDark),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    child: SafeArea(
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 55,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(),
-                          onPressed: _isBulkGenerating ? null : _bulkDownloadClassReports,
-                          icon: _isBulkGenerating
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: TridetaLoader(),
-                                )
-                              : const Icon(Icons.inventory_2_rounded),
-                          label: Text(
-                            _isBulkGenerating ? "PACKING FILES..." : "BULK DOWNLOAD",
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.0,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : null,
-    );
-  }
-
-  Widget _buildInfoField(
-    String label,
-    String value,
-    bool isDark,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: Colors.grey.shade500,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            color: TD.ink(isDark),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStudentCard(
-    Map<String, dynamic> student,
-    Color cardColor,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    String sId = student['id'].toString();
-    bool hasResult = _hasResultMap[sId] ?? false;
-
-    String fName = student['first_name']?.toString() ?? "";
-    String initial = fName.isNotEmpty ? fName[0].toUpperCase() : "?";
-    String displayFullName = "${student['last_name'] ?? 'Unknown'} $fName"
-        .trim();
-
-    return Container(
-      color: TD.bg(isDark),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-        leading: CircleAvatar(
-          backgroundColor: hasResult
-              ? primaryColor.withValues(alpha: 0.1)
-              : Colors.grey.withValues(alpha: 0.1),
-          child: Text(
-            initial,
-            style: TextStyle(
-              color: hasResult ? primaryColor : Colors.grey,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        title: Text(
-          displayFullName.toUpperCase(),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-        ),
-        subtitle: Text(
-          hasResult ? "Result Computed & Ready" : "Pending Master Broadsheet",
-          style: TextStyle(
-            color: hasResult ? Colors.green : Colors.orange,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        trailing: IconButton.filled(
-          onPressed: () => _generatePDFForStudent(student),
-          icon: Icon(
-            hasResult ? Icons.picture_as_pdf_rounded : Icons.lock_outline,
-            size: 20,
-          ),
-          style: IconButton.styleFrom(
-            backgroundColor: hasResult ? primaryColor : Colors.grey[300],
-            foregroundColor: hasResult ? Colors.white : Colors.grey[600],
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildFilterDropdown(
-    String hint,
-    List<String> items,
-    String? value,
-    Function(String?)? onChanged,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    if (items.isEmpty) return const SizedBox.shrink();
+  /// One row in the class list. Rows sit in a single rounded group.
+  Widget _buildStudentCard(Map<String, dynamic> student, bool isDark, int index) {
+    final String sId = student['id'].toString();
+    final bool hasResult = _hasResultMap[sId] ?? false;
+    final String fName = student['first_name']?.toString() ?? "";
+    final String name = "${student['last_name'] ?? 'Unknown'} $fName".trim();
+    final bool first = index == 0;
+    final bool last = index == _students.length - 1;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50],
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: TD.line(isDark),
+        color: TD.card(isDark),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(first ? 24 : 0),
+          bottom: Radius.circular(last ? 24 : 0),
         ),
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          hint: Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              hint,
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
-            ),
-          ),
-          icon: Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Icon(Icons.arrow_drop_down, color: primaryColor),
-          ),
-          items: items
-              .map(
-                (e) => DropdownMenuItem(
-                  value: e,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 10),
-                    child: Text(
-                      e,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
-          dropdownColor: TD.card(isDark),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPlaceholderState(bool isDark) {
-    return Center(
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.print_rounded,
-            size: 80,
-            color: TD.line(isDark),
-          ),
-          const SizedBox(height: 15),
-          Text(
-            "Select a Class to view and\nprint student report cards.",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: TD.faint(isDark),
-              fontSize: 15,
+          TRow(
+            leading: TAvatar(name: name, size: 44),
+            title: name,
+            subtitle: hasResult ? "Ready to print" : "Waiting for the broadsheet",
+            trailing: TRoundButton(
+              icon: hasResult ? Icons.picture_as_pdf_rounded : Icons.lock_outline_rounded,
+              background: hasResult ? TD.ink(isDark) : TD.chip(isDark),
+              color: hasResult ? TD.onInk(isDark) : TD.muted(isDark),
+              tooltip: hasResult ? "Open report card" : "Not published yet",
+              onTap: () => _generatePDFForStudent(student),
             ),
+            onTap: () => _generatePDFForStudent(student),
           ),
+          if (!last) Divider(height: 1, indent: 72, endIndent: 16, color: TD.line(isDark)),
         ],
       ),
     );

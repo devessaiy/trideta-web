@@ -21,7 +21,10 @@ jobs:
         run: flutter pub get
         
       - name: Build Web App
-        run: flutter build web --release
+        # WEB_GUEST_ONLY: the website is for guests (find a school, news) and
+        # the Trideta owner console; everyone else is sent to the Android app.
+        # Remove the flag to give schools full web access again.
+        run: flutter build web --release --dart-define=WEB_GUEST_ONLY=true
 
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:

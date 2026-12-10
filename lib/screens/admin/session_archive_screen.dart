@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -400,10 +401,10 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
                 ),
                 const SizedBox(height: 24),
                 _buildLabel("ACADEMIC PERIOD", primaryColor),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
+                TFieldPair(
+                  minFieldWidth: 150,
+                  gap: 12,
+                  first: DropdownButtonFormField<String>(
                         isExpanded: true,
                         initialValue: _selectedArchiveSession,
                         dropdownColor: surfaceColor,
@@ -429,10 +430,7 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
                         onChanged: (val) =>
                             setState(() => _selectedArchiveSession = val!),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
+                  second: DropdownButtonFormField<String>(
                         isExpanded: true,
                         initialValue: _selectedArchiveTerm,
                         dropdownColor: surfaceColor,
@@ -458,8 +456,6 @@ class _SessionArchiveScreenState extends State<SessionArchiveScreen>
                         onChanged: (val) =>
                             setState(() => _selectedArchiveTerm = val!),
                       ),
-                    ),
-                  ],
                 ),
               ],
             ),

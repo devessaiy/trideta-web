@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -530,6 +531,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
                         child: TextField(
                           maxLength: 6,
                           keyboardType: TextInputType.number,
+                          inputFormatters: InputKind.digits,
                           cursorColor: Colors.transparent,
                           style: const TextStyle(color: Colors.transparent),
                           decoration: const InputDecoration(

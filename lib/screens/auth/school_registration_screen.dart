@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:url_launcher/url_launcher.dart'; // 🚨 NEW IMPORT FOR PRIVACY LINK
 
@@ -817,6 +818,9 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
       controller: controller,
       readOnly: readOnly,
       keyboardType: inputType,
+      textCapitalization: inputType == TextInputType.text
+          ? InputKind.caps(label)
+          : TextCapitalization.none,
       style: TextStyle(color: textColor),
       decoration: InputDecoration(
         prefixIcon: Icon(icon, color: hintColor),

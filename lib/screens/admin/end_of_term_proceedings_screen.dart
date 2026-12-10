@@ -105,6 +105,8 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
                 const SizedBox(height: 15),
                 TextField(
                   controller: confirmController,
+                  textCapitalization: TextCapitalization.characters,
+                  autocorrect: false,
                   decoration: InputDecoration(
                     filled: true,
                     border: OutlineInputBorder(

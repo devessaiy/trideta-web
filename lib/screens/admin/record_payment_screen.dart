@@ -1,4 +1,5 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
@@ -822,7 +823,8 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
                   const SizedBox(height: 20),
                   TextField(
                     controller: _amountController,
-                    keyboardType: TextInputType.number,
+                    keyboardType: InputKind.money,
+                    inputFormatters: InputKind.amount,
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,

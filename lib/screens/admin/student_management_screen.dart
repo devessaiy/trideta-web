@@ -335,6 +335,8 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
 
                   TextField(
                     onChanged: (val) => setDialogState(() => confirmText = val),
+                    textCapitalization: TextCapitalization.characters,
+                    autocorrect: false,
                     decoration: InputDecoration(
                       labelText: "Type CONFIRM to continue",
                       labelStyle: TextStyle(color: Colors.red.shade300),

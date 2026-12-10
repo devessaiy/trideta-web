@@ -1,5 +1,6 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +12,6 @@ import 'package:printing/printing.dart';
 
 import 'package:trideta_v2/screens/parent/parent_financial_service.dart';
 import 'package:trideta_v2/screens/parent/receipt_detail_view.dart';
-import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
 import 'package:trideta_v2/screens/admin/report_card_pdf_generator.dart';
 
 class ParentChildDetailScreen extends StatefulWidget {
@@ -115,7 +115,7 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
         _attendancePercentage =
             "${attPct.toStringAsFixed(1)}% ($presentCount/$totalSchoolDays Days)";
       } else {
-        _attendancePercentage = "No Class Records";
+        _attendancePercentage = "No class records";
       }
 
       // 🚨 FIXED: Filter exam scores precisely by active Session and Term
@@ -612,14 +612,13 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
   // ===========================================================================
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color schoolColor = _getSchoolColor(primaryColor);
+    final bool isDark = TD.dark(context);
+    final Color schoolColor = _getSchoolColor(TD.ink(isDark));
 
-    String fName = widget.childData['first_name'] ?? '';
-    String lName = widget.childData['last_name'] ?? '';
-    String initial = fName.isNotEmpty ? fName[0] : '?';
-    String passport = widget.childData['passport_url'] ?? '';
+    final String fName = widget.childData['first_name'] ?? '';
+    final String lName = widget.childData['last_name'] ?? '';
+    final String initial = fName.isNotEmpty ? fName[0] : '?';
+    final String passport = widget.childData['passport_url'] ?? '';
 
     // What is really owed: past terms (negative wallet) + this term, after credit.
     double balance = _balanceOwed;
@@ -629,235 +628,168 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     final bool canGoBack = Navigator.of(context).canPop();
 
     return Scaffold(
-      backgroundColor: PUi.bg(isDark),
-      body: PBackdrop(
-        accent: schoolColor,
-        child: SafeArea(
-          bottom: false,
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final bool wide = c.maxWidth >= 760;
-              final double hPad = wide ? 32.0 : 20.0;
+      backgroundColor: TD.bg(isDark),
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final bool wide = c.maxWidth >= 760;
+            final double hPad = wide ? 32.0 : 20.0;
 
-              return Column(
-                children: [
-                  if (canGoBack)
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1000),
+                child: Column(
+                  children: [
+                    if (canGoBack)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 0),
+                        child: THeader(title: "$fName's records"),
+                      ),
+                    // ─── HERO ───
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 20, 0),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => Navigator.maybePop(context),
-                            style: IconButton.styleFrom(
-                              backgroundColor: PUi.surface(isDark),
-                              side: BorderSide(color: PUi.border(isDark)),
-                              minimumSize: const Size(44, 44),
-                            ),
-                            icon: Icon(
-                              Icons.arrow_back_rounded,
-                              color: PUi.ink(isDark),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              "$fName's Records",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 17,
-                                color: PUi.ink(isDark),
-                              ),
-                            ),
-                          ),
-                        ],
+                      padding: EdgeInsets.fromLTRB(
+                        hPad,
+                        canGoBack ? 16 : (wide ? 28 : 16),
+                        hPad,
+                        0,
                       ),
+                      child: _buildHero(fName, lName, initial, passport),
                     ),
-                  Expanded(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1000),
-                        child: Column(
-                          children: [
-                            // ─── HERO ───
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                hPad,
-                                canGoBack ? 12 : (wide ? 28 : 16),
-                                hPad,
-                                0,
-                              ),
-                              child: _buildHero(
-                                fName,
-                                lName,
-                                initial,
-                                passport,
-                                schoolColor,
-                              ),
-                            ),
-
-                            // ─── PILL TABS ───
-                            Container(
-                              margin: EdgeInsets.fromLTRB(hPad, 18, hPad, 0),
-                              padding: const EdgeInsets.all(5),
-                              decoration: BoxDecoration(
-                                color: PUi.surfaceAlt(isDark),
-                                borderRadius: BorderRadius.circular(40),
-                              ),
-                              child: TabBar(
-                                controller: _tabController,
-                                splashBorderRadius: BorderRadius.circular(40),
-                                tabs: const [
-                                  Tab(height: 42, text: "Academics"),
-                                  Tab(height: 42, text: "Finances"),
-                                ],),
-                            ),
-
-                            // ─── TAB CONTENT ───
-                            Expanded(
-                              child: _isLoading
-                                  ? Center(
-                                      child: TridetaLoader(color: schoolColor),
-                                    )
-                                  : TabBarView(
-                                      controller: _tabController,
-                                      children: [
-                                        _buildAcademicTab(
-                                          isDark,
-                                          schoolColor,
-                                          balance,
-                                          wide,
-                                          hPad,
-                                        ),
-                                        _buildFinanceTab(
-                                          isDark,
-                                          schoolColor,
-                                          balance,
-                                          wide,
-                                          hPad,
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    // ─── ACADEMICS / FINANCES ───
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
+                      child: _buildSegmentedTabs(isDark),
                     ),
-                  ),
-                ],
-              );
-            },
-          ),
+                    // ─── TAB CONTENT ───
+                    Expanded(
+                      child: _isLoading
+                          ? Center(child: TridetaLoader(color: schoolColor))
+                          : TabBarView(
+                              controller: _tabController,
+                              children: [
+                                _buildAcademicTab(
+                                  isDark,
+                                  schoolColor,
+                                  balance,
+                                  wide,
+                                  hPad,
+                                ),
+                                _buildFinanceTab(isDark, balance, wide, hPad),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
+  /// Mint card: white initials circle (or passport), name, class pill, session.
   Widget _buildHero(
     String fName,
     String lName,
     String initial,
     String passport,
-    Color schoolColor,
   ) {
+    final d = TD.dark(context);
     return Container(
       width: double.infinity,
-      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: TD.mint(TD.dark(context)),
-        borderRadius: BorderRadius.circular(30),),
-      child: Stack(
+        color: TD.mint(d),
+        borderRadius: BorderRadius.circular(TD.rCard),
+      ),
+      child: Row(
         children: [
-          Positioned(
-            right: -6,
-            bottom: -4,
-            width: 150,
-            child: IgnorePointer(
-              child: AspectRatio(
-                aspectRatio: 300 / 190,
-                child: CustomPaint(
-                  painter: PScenePainter(
-                    scene: PScene.hero,
-                    line: TD.chip(TD.dark(context)),
-                    tint: TD.chip(TD.dark(context)),
-                    paper: schoolColor,
-                  ),
-                ),
-              ),
-            ),
+          CircleAvatar(
+            radius: 38,
+            backgroundColor: TD.chip(d),
+            backgroundImage:
+                passport.isNotEmpty ? PhotoStore.image(passport) : null,
+            child: passport.isEmpty
+                ? Text(
+                    initial.toUpperCase(),
+                    style: TD.h(d, size: 30, weight: FontWeight.w700),
+                  )
+                : null,
           ),
-          Padding(
-            padding: EdgeInsets.all(20),
-            child: Row(
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PAvatar(
-                  initial: initial,
-                  imageUrl: passport,
-                  radius: 36,
-                  ringColor: TD.ink(TD.dark(context)),
-                  backgroundColor: TD.chip(TD.dark(context)),
-                  initialColor: TD.ink(TD.dark(context)),
+                Text(
+                  "$fName $lName".trim(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TD.h(d, size: 22, weight: FontWeight.w700),
                 ),
-                SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "$fName $lName",
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: TD.ink(TD.dark(context)),
-                          letterSpacing: -0.6,
-                          height: 1.1,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      SizedBox(height: 10),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: TD.chip(TD.dark(context)),
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            child: Text(
-                              widget.childData['class_level'] ?? 'Unassigned',
-                              style: TextStyle(
-                                color: TD.ink(TD.dark(context)),
-                                fontWeight: FontWeight.w800,
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            "Session: ${widget.childData['schools']?['current_session'] ?? 'N/A'}",
-                            style: TextStyle(
-                              color: TD.muted(TD.dark(context)),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 10),
+                TPill(
+                  (widget.childData['class_level'] ?? 'Unassigned')
+                      .toString()
+                      .toUpperCase(),
+                  small: true,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "Session: ${widget.childData['schools']?['current_session'] ?? 'N/A'}",
+                  style: TD.u(d, size: 13),
                 ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  /// Black-pill segmented toggle driving the TabController.
+  Widget _buildSegmentedTabs(bool isDark) {
+    return AnimatedBuilder(
+      animation: _tabController,
+      builder: (context, _) {
+        Widget seg(int i, String label) {
+          final bool on = _tabController.index == i;
+          return Expanded(
+            child: Material(
+              color: on ? TD.ink(isDark) : Colors.transparent,
+              borderRadius: BorderRadius.circular(22),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () => _tabController.animateTo(i),
+                child: SizedBox(
+                  height: 44,
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: on ? TD.onInk(isDark) : TD.ink(isDark),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: TD.card(isDark),
+            borderRadius: BorderRadius.circular(27),
+          ),
+          child: Row(children: [seg(0, "Academics"), seg(1, "Finances")]),
+        );
+      },
     );
   }
 
@@ -871,35 +803,37 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     bool wide,
     double hPad,
   ) {
-    final stats = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _buildStatCard(
-            "Attendance",
-            _attendancePercentage,
-            Icons.calendar_month_rounded,
-            schoolColor,
-            isDark,
+    final stats = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _buildStatCard(
+              "Attendance",
+              _attendancePercentage,
+              Icons.calendar_month_rounded,
+              TD.blue(isDark),
+              isDark,
+            ),
           ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _buildStatCard(
-            "Average",
-            _gradeAverage,
-            Icons.auto_graph_rounded,
-            schoolColor,
-            isDark,
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildStatCard(
+              "Average",
+              _gradeAverage,
+              Icons.trending_up_rounded,
+              TD.purple(isDark),
+              isDark,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
 
-    final grades = _buildGradesSection(isDark, schoolColor);
+    final grades = _buildGradesSection(isDark);
     final dossier = _buildDossierSection(isDark, schoolColor, balance);
 
-    final padding = EdgeInsets.fromLTRB(hPad, 22, hPad, 32);
+    final padding = EdgeInsets.fromLTRB(hPad, 18, hPad, 32);
 
     if (wide) {
       return SingleChildScrollView(
@@ -913,7 +847,7 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
               flex: 2,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [stats, const SizedBox(height: 24), dossier],
+                children: [stats, const SizedBox(height: 8), dossier],
               ),
             ),
           ],
@@ -923,132 +857,132 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
 
     return ListView(
       padding: padding,
-      children: [
-        stats,
-        const SizedBox(height: 26),
-        grades,
-        const SizedBox(height: 26),
-        dossier,
-      ],
+      children: [stats, const SizedBox(height: 8), grades, dossier],
     );
   }
 
-  Widget _buildGradesSection(bool isDark, Color schoolColor) {
+  /// Grade colour: A green, B blue, C amber, P purple, F red.
+  Color _gradeColor(String grade, bool d) {
+    switch (grade) {
+      case 'A':
+        return TD.success(d);
+      case 'B':
+        return TD.info(d);
+      case 'C':
+        return TD.warning(d);
+      case 'P':
+        return const Color(0xFF9B51E0);
+      case 'F':
+        return TD.danger(d);
+      default:
+        return TD.muted(d);
+    }
+  }
+
+  Widget _buildGradesSection(bool isDark) {
+    Widget body;
+    if (_resultsLocked) {
+      body = TCard(
+        color: TD.red(isDark),
+        margin: EdgeInsets.zero,
+        padding: const EdgeInsets.all(18),
+        leading: TChip(
+          icon: Icons.lock_outline_rounded,
+          color: TD.danger(isDark),
+        ),
+        title: "Results are hidden",
+        titleColor: TD.danger(isDark),
+        subtitle: _lockOwed > 0
+            ? "They appear as soon as the school records payment of the outstanding ₦${_lockOwed.toStringAsFixed(0)}."
+            : "They appear as soon as the outstanding balance is paid.",
+      );
+    } else if (_subjectGrades.isEmpty) {
+      body = Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
+        decoration: BoxDecoration(
+          color: TD.card(isDark),
+          borderRadius: BorderRadius.circular(TD.rCard),
+        ),
+        child: Center(
+          child: Text("No scores recorded yet.", style: TD.u(isDark)),
+        ),
+      );
+    } else {
+      body = Container(
+        decoration: BoxDecoration(
+          color: TD.card(isDark),
+          borderRadius: BorderRadius.circular(TD.rCard),
+        ),
+        child: Column(
+          children: [
+            for (int i = 0; i < _subjectGrades.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  color: TD.line(isDark),
+                  indent: 20,
+                  endIndent: 20,
+                ),
+              _buildGradeRow(_subjectGrades[i], isDark),
+            ],
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text("SUBJECT GRADES", style: PUi.sectionLabel(isDark)),
-        const SizedBox(height: 12),
-        if (_resultsLocked)
-          PCard(
-            radius: 26,
-            borderColor: Colors.red.withValues(alpha: 0.4),
-            borderWidth: 1.5,
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-            child: Row(
-              children: [
-                const PIconBadge(
-                  icon: Icons.lock_outline_rounded,
-                  color: Colors.red,
-                  size: 46,
-                  iconSize: 22,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    _lockOwed > 0
-                        ? "Results are hidden until the outstanding balance of ₦${_lockOwed.toStringAsFixed(0)} is paid. They appear here as soon as the school records the payment."
-                        : "Results are hidden until the outstanding balance is paid.",
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      color: PUi.ink(isDark),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          )
-        else if (_subjectGrades.isEmpty)
-          PCard(
-            radius: 26,
-            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
-            child: SizedBox(
-              width: double.infinity,
-              child: Center(
-                child: Text(
-                  "No scores recorded yet.",
-                  style: TextStyle(color: PUi.muted(isDark)),
-                ),
-              ),
-            ),
-          )
-        else
-          PCard(
-            radius: 26,
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (int index = 0; index < _subjectGrades.length; index++) ...[
-                  if (index > 0)
-                    Divider(
-                      height: 1,
-                      color: PUi.border(isDark),
-                      indent: 20,
-                      endIndent: 20,
-                    ),
-                  _buildGradeRow(_subjectGrades[index], isDark),
-                ],
-              ],
-            ),
-          ),
-      ],
+      children: [const TLabel("Subject grades"), body],
     );
   }
 
   Widget _buildGradeRow(Map<String, dynamic> gradeData, bool isDark) {
-    Color gColor = Colors.grey;
-    if (gradeData['grade'] == 'A') gColor = Colors.green;
-    if (gradeData['grade'] == 'B') gColor = Colors.blue;
-    if (gradeData['grade'] == 'C') gColor = Colors.orange;
-    if (gradeData['grade'] == 'P') gColor = Colors.purple;
-    if (gradeData['grade'] == 'F') gColor = Colors.red;
-
+    final Color gColor = _gradeColor(gradeData['grade'].toString(), isDark);
     final double scoreValue =
         (double.tryParse(gradeData['score'].toString()) ?? 0)
             .clamp(0, 100)
             .toDouble();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         children: [
           Row(
             children: [
               Expanded(
                 child: Text(
-                  gradeData['subject'],
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                    color: PUi.ink(isDark),
-                  ),
+                  gradeData['subject'].toString().toUpperCase(),
+                  style: TD.h(isDark, size: 14, weight: FontWeight.w700)
+                      .copyWith(letterSpacing: 0.2),
                 ),
               ),
               const SizedBox(width: 12),
-              PPill(
-                text: "${gradeData['score']} (${gradeData['grade']})",
-                color: gColor,
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: gColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  "${gradeData['score']} (${gradeData['grade']})",
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: gColor,
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
               value: scoreValue / 100,
-              minHeight: 5,
-              backgroundColor: PUi.tint(gColor, isDark, 0.1),
+              minHeight: 6,
+              backgroundColor: gColor.withValues(alpha: 0.14),
               valueColor: AlwaysStoppedAnimation<Color>(gColor),
             ),
           ),
@@ -1058,86 +992,57 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
   }
 
   /// One report sheet per term, in the design the school uses for the class.
-  Widget _buildReportSheetList(bool isDark, Color schoolColor) {
-    if (_resultsLocked || _reportTerms.isEmpty) return const SizedBox.shrink();
+  List<Widget> _buildReportSheetList(bool isDark) {
+    if (_resultsLocked || _reportTerms.isEmpty) return const [];
     final name =
         "${widget.childData['last_name'] ?? ''} ${widget.childData['first_name'] ?? ''}"
             .trim();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: PCard(
-        radius: 26,
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            for (int i = 0; i < _reportTerms.length; i++) ...[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  color: PUi.border(isDark),
-                  indent: 20,
-                  endIndent: 20,
-                ),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 4,
-                ),
-                leading: Icon(Icons.description_rounded, color: schoolColor),
-                title: Text(
-                  "${_reportTerms[i]['term']} · ${_reportTerms[i]['academic_session']}",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: PUi.ink(isDark),
-                  ),
-                ),
-                subtitle: Text(
-                  "Report sheet · ${_reportTerms[i]['class_level'] ?? widget.childData['class_level'] ?? ''}",
-                  style: TextStyle(color: PUi.muted(isDark), fontSize: 12.5),
-                ),
-                trailing: Icon(Icons.chevron_right_rounded, color: schoolColor),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ReportCardPDFGenerator(
-                      studentId: widget.childData['id'].toString(),
-                      schoolId: widget.childData['school_id'].toString(),
-                      session: _reportTerms[i]['academic_session'].toString(),
-                      term: _reportTerms[i]['term'].toString(),
-                      className: (_reportTerms[i]['class_level'] ??
-                              widget.childData['class_level'] ??
-                              '')
-                          .toString(),
-                      studentName: name,
-                      admissionNo:
-                          widget.childData['admission_no']?.toString() ?? 'N/A',
-                    ),
-                  ),
-                ),
+    return [
+      for (final t in _reportTerms)
+        TCard(
+          color: TD.blue(isDark),
+          leading: const TChip(icon: Icons.description_outlined),
+          title: "${t['term']} · ${t['academic_session']}",
+          subtitle:
+              "Report sheet · ${t['class_level'] ?? widget.childData['class_level'] ?? ''}",
+          trailing: Icon(
+            Icons.chevron_right_rounded,
+            color: TD.muted(isDark),
+          ),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ReportCardPDFGenerator(
+                studentId: widget.childData['id'].toString(),
+                schoolId: widget.childData['school_id'].toString(),
+                session: t['academic_session'].toString(),
+                term: t['term'].toString(),
+                className:
+                    (t['class_level'] ?? widget.childData['class_level'] ?? '')
+                        .toString(),
+                studentName: name,
+                admissionNo:
+                    widget.childData['admission_no']?.toString() ?? 'N/A',
               ),
-            ],
-          ],
+            ),
+          ),
         ),
-      ),
-    );
+    ];
   }
 
   Widget _buildDossierSection(bool isDark, Color schoolColor, double balance) {
     // The server decides; the local balance is only the fallback.
-    bool isLocked = _resultsLocked || balance > 0;
+    final bool isLocked = _resultsLocked || balance > 0;
     if (_lockOwed > balance) balance = _lockOwed;
-    final Color accent = isLocked ? Colors.red : schoolColor;
+    final Color accent = isLocked ? TD.danger(isDark) : TD.ink(isDark);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text("REPORT SHEETS & RECORDS", style: PUi.sectionLabel(isDark)),
-        const SizedBox(height: 12),
-        _buildReportSheetList(isDark, schoolColor),
-        PCard(
-          radius: 26,
-          borderColor: accent.withValues(alpha: 0.4),
-          borderWidth: 1.5,
+        const TLabel("Report sheets and records"),
+        ..._buildReportSheetList(isDark),
+        TCard(
+          color: isLocked ? TD.red(isDark) : TD.mint(isDark),
           onTap: isLocked
               ? () {
                   showAuthErrorDialog(
@@ -1145,57 +1050,27 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
                   );
                 }
               : (_isGeneratingRecord ? null : _generateComprehensiveRecord),
-          child: Row(
-            children: [
-              PIconBadge(
-                icon: isLocked
-                    ? Icons.lock_outline_rounded
-                    : Icons.picture_as_pdf_rounded,
-                color: accent,
-                size: 50,
-                iconSize: 24,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Full Academic Dossier",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        color: isLocked ? Colors.red : PUi.ink(isDark),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isLocked
-                          ? "Locked due to outstanding fees."
-                          : "Download complete historic report sheet.",
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: isLocked
-                            ? Colors.red.shade300
-                            : PUi.muted(isDark),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              _isGeneratingRecord
-                  ? SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: TridetaLoader(color: schoolColor),
-                    )
-                  : Icon(
-                      isLocked ? Icons.lock_rounded : Icons.download_rounded,
-                      color: accent,
-                    ),
-            ],
+          leading: TChip(
+            icon: isLocked
+                ? Icons.lock_outline_rounded
+                : Icons.picture_as_pdf_outlined,
+            color: accent,
           ),
+          title: "Full academic dossier",
+          titleColor: isLocked ? TD.danger(isDark) : null,
+          subtitle: isLocked
+              ? "Locked due to outstanding fees."
+              : "Download the complete report history.",
+          trailing: _isGeneratingRecord
+              ? SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: TridetaLoader(color: schoolColor),
+                )
+              : Icon(
+                  isLocked ? Icons.lock_rounded : Icons.download_rounded,
+                  color: accent,
+                ),
         ),
       ],
     );
@@ -1204,93 +1079,49 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
   // ---------------------------------------------------------------------------
   // FINANCES
   // ---------------------------------------------------------------------------
-  Widget _buildFinanceTab(
-    bool isDark,
-    Color schoolColor,
-    double balance,
-    bool wide,
-    double hPad,
-  ) {
+  Widget _buildFinanceTab(bool isDark, double balance, bool wide, double hPad) {
     final formatCurrency = NumberFormat.currency(symbol: '₦');
     final bool owing = balance > 0;
-    final Color statusColor = owing ? Colors.red : Colors.green;
+    final Color statusColor = owing ? TD.danger(isDark) : TD.success(isDark);
 
     final Widget notice = !_isFinanceActivated
-        ? Container(
-            margin: const EdgeInsets.only(bottom: 20),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.orange.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+        ? TCard(
+            color: TD.yellow(isDark),
+            margin: const EdgeInsets.only(bottom: 14),
+            leading: TChip(
+              icon: Icons.info_outline_rounded,
+              color: TD.warning(isDark),
             ),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  color: Colors.orange,
-                  size: 28,
-                ),
-                SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Financial Engine Not Activated",
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: Colors.orange,
-                          fontSize: 14,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        "The school administration has not yet published the fee structures.",
-                        style: TextStyle(fontSize: 12.5, color: Colors.orange),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            title: "Fees not set up yet",
+            subtitle:
+                "The school has not yet published its fee structures.",
           )
         : const SizedBox.shrink();
 
     final Widget outstanding = Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: PUi.tint(statusColor, isDark, 0.07),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: statusColor.withValues(alpha: 0.35),
-          width: 1.5,
-        ),
+        color: owing ? TD.red(isDark) : TD.mint(isDark),
+        borderRadius: BorderRadius.circular(TD.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              PIconBadge(
+              TChip(
                 icon: owing
-                    ? Icons.account_balance_wallet_rounded
-                    : Icons.verified_rounded,
+                    ? Icons.account_balance_wallet_outlined
+                    : Icons.verified_outlined,
                 color: statusColor,
                 size: 44,
-                iconSize: 22,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   "CURRENT OUTSTANDING",
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: statusColor,
-                    letterSpacing: 1.2,
-                  ),
+                  style: TD.label(isDark).copyWith(color: statusColor),
                 ),
               ),
             ],
@@ -1301,11 +1132,11 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
             alignment: Alignment.centerLeft,
             child: Text(
               formatCurrency.format(balance),
-              style: TextStyle(
-                fontSize: 40,
-                fontWeight: FontWeight.w800,
+              style: TD.h(
+                isDark,
+                size: 38,
+                weight: FontWeight.w700,
                 color: statusColor,
-                letterSpacing: -1,
               ),
             ),
           ),
@@ -1313,11 +1144,7 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
             const SizedBox(height: 8),
             Text(
               "Past terms ${formatCurrency.format(_pastArrears)} + this term ${formatCurrency.format(_thisTermOwed)}",
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: statusColor,
-              ),
+              style: TD.u(isDark, size: 12.5, color: statusColor),
             ),
           ],
         ],
@@ -1327,45 +1154,26 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     final Widget history = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text("PAYMENT HISTORY", style: PUi.sectionLabel(isDark)),
-        const SizedBox(height: 12),
+        const TLabel("Payment history"),
         if (_receipts.isEmpty)
-          PCard(
-            radius: 26,
+          Container(
+            width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
-            child: SizedBox(
-              width: double.infinity,
-              child: Center(
-                child: Text(
-                  "No payments made yet.",
-                  style: TextStyle(color: PUi.muted(isDark)),
-                ),
-              ),
+            decoration: BoxDecoration(
+              color: TD.card(isDark),
+              borderRadius: BorderRadius.circular(TD.rCard),
+            ),
+            child: Center(
+              child: Text("No payments made yet.", style: TD.u(isDark)),
             ),
           )
         else
-          PCard(
-            radius: 26,
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (int index = 0; index < _receipts.length; index++) ...[
-                  if (index > 0)
-                    Divider(
-                      height: 1,
-                      color: PUi.border(isDark),
-                      indent: 20,
-                      endIndent: 20,
-                    ),
-                  _buildReceiptRow(_receipts[index], isDark, formatCurrency),
-                ],
-              ],
-            ),
-          ),
+          for (final tx in _receipts)
+            _buildReceiptRow(tx, isDark, formatCurrency),
       ],
     );
 
-    final padding = EdgeInsets.fromLTRB(hPad, 22, hPad, 32);
+    final padding = EdgeInsets.fromLTRB(hPad, 18, hPad, 32);
 
     if (wide) {
       return SingleChildScrollView(
@@ -1389,7 +1197,7 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
 
     return ListView(
       padding: padding,
-      children: [notice, outstanding, const SizedBox(height: 26), history],
+      children: [notice, outstanding, const SizedBox(height: 8), history],
     );
   }
 
@@ -1398,69 +1206,47 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     bool isDark,
     NumberFormat formatCurrency,
   ) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(26),
+    String date = '';
+    try {
+      date = DateFormat('MMM d, yyyy').format(DateTime.parse(tx['created_at']));
+    } catch (_) {}
+    return TCard(
+      color: TD.mint(isDark),
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => ReceiptDetailView(tx: tx)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
-          children: [
-            const PIconBadge(
-              icon: Icons.receipt_long_rounded,
-              color: Colors.green,
-              size: 44,
-              iconSize: 20,
+      leading: TChip(
+        icon: Icons.receipt_long_outlined,
+        color: TD.success(isDark),
+      ),
+      title: (tx['category'] ?? 'Fee payment').toString(),
+      subtitle: date,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            formatCurrency.format(tx['amount'] ?? 0),
+            style: TD.h(
+              isDark,
+              size: 15,
+              weight: FontWeight.w700,
+              color: TD.success(isDark),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx['category'] ?? 'Fee Payment',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
-                      color: PUi.ink(isDark),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    DateFormat(
-                      'MMM d, yyyy',
-                    ).format(DateTime.parse(tx['created_at'])),
-                    style: TextStyle(fontSize: 12, color: PUi.muted(isDark)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              formatCurrency.format(tx['amount']),
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: Colors.green,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right_rounded, color: PUi.muted(isDark)),
-          ],
-        ),
+          ),
+          const SizedBox(width: 2),
+          Icon(Icons.chevron_right_rounded, color: TD.muted(isDark)),
+        ],
       ),
     );
   }
 
+  /// Pastel stat card: white icon chip, label, big value, optional caption.
   Widget _buildStatCard(
     String title,
     String val,
     IconData icon,
-    Color color,
+    Color background,
     bool isDark,
   ) {
     // "92.5% (37/40 Days)" is shown as a big value with a small caption.
@@ -1471,39 +1257,37 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       main = val.substring(0, cut);
       sub = val.substring(cut + 2, val.length - 1);
     }
+    // Words ("No class records") read better smaller than a number.
+    final bool isNumber = RegExp(r'^[\d.,]+%?$').hasMatch(main);
 
-    return PCard(
-      radius: 26,
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(TD.rCard),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PIconBadge(icon: icon, color: color, size: 42, iconSize: 20),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: PUi.muted(isDark),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          TChip(icon: icon, size: 42),
+          const SizedBox(height: 14),
+          Text(title, style: TD.u(isDark, size: 13)),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               main,
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                color: PUi.ink(isDark),
+              style: TD.h(
+                isDark,
+                size: isNumber ? 28 : 16,
+                weight: FontWeight.w700,
               ),
             ),
           ),
           if (sub != null) ...[
             const SizedBox(height: 2),
-            Text(sub, style: TextStyle(fontSize: 12, color: PUi.muted(isDark))),
+            Text(sub, style: TD.u(isDark, size: 12)),
           ],
         ],
       ),

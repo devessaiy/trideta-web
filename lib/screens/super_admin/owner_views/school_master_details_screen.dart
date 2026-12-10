@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -139,6 +141,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
               ),
             TextField(
               controller: reasonController,
+              textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: "Reason (optional)", border: OutlineInputBorder()),
               maxLines: 2,
             ),
@@ -200,6 +203,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: reasonController,
+              textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: "Reason (optional)", border: OutlineInputBorder()),
               maxLines: 2,
             ),
@@ -325,7 +329,8 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                   const SizedBox(height: 24),
                   TextField(
                     controller: amountController,
-                    keyboardType: TextInputType.number,
+                    keyboardType: InputKind.money,
+                    inputFormatters: InputKind.amount,
                     style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: primaryColor),
                     decoration: InputDecoration(
                       labelText: "Amount Received",
@@ -337,10 +342,10 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
+                  TFieldPair(
+                    minFieldWidth: 120,
+                    gap: 15,
+                    first: DropdownButtonFormField<String>(
                           initialValue: selectedCycle,
                           dropdownColor: sheetColor,
                           decoration: _sheetFieldDecoration("Cycle", isDark),
@@ -351,10 +356,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                           ],
                           onChanged: (val) => setSheetState(() => selectedCycle = val!),
                         ),
-                      ),
-                      const SizedBox(width: 15),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
+                    second: DropdownButtonFormField<String>(
                           initialValue: selectedTier,
                           dropdownColor: sheetColor,
                           decoration: _sheetFieldDecoration("Tier", isDark),
@@ -365,8 +367,6 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                           ],
                           onChanged: (val) => setSheetState(() => selectedTier = val!),
                         ),
-                      ),
-                    ],
                   ),
                   const SizedBox(height: 15),
                   DropdownButtonFormField<String>(
@@ -390,6 +390,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                   const SizedBox(height: 15),
                   TextField(
                     controller: notesController,
+                    textCapitalization: TextCapitalization.sentences,
                     decoration: _sheetFieldDecoration("Notes (optional)", isDark),
                     maxLines: 2,
                   ),

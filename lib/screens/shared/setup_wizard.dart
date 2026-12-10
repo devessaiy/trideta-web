@@ -779,6 +779,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
           const SizedBox(height: 30),
           TextField(
             controller: _addressController,
+            textCapitalization: TextCapitalization.words,
             maxLines: 3,
             style: TextStyle(color: textColor),
             decoration: _wizardInput(

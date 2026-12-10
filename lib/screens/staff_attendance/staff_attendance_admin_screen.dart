@@ -524,6 +524,7 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
               ),
               TextField(
                 controller: reason,
+                textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
                   labelText: 'Reason (required)',
                   border: OutlineInputBorder(),

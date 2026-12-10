@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
@@ -894,10 +896,10 @@ class _AddFeeFormState extends State<AddFeeForm> with AuthErrorHandler {
 
             _buildFieldLabel("Basic Information", pColor),
 
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
+            TFieldPair(
+              minFieldWidth: 150,
+              gap: 12,
+              first: DropdownButtonFormField<String>(
                     initialValue: _selectedSession,
                     dropdownColor: modalColor,
                     decoration: _inputStyle(
@@ -921,10 +923,7 @@ class _AddFeeFormState extends State<AddFeeForm> with AuthErrorHandler {
                         .toList(),
                     onChanged: (val) => setState(() => _selectedSession = val!),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
+              second: DropdownButtonFormField<String>(
                     initialValue: _selectedTerm,
                     dropdownColor: modalColor,
                     decoration: _inputStyle(
@@ -948,13 +947,12 @@ class _AddFeeFormState extends State<AddFeeForm> with AuthErrorHandler {
                         .toList(),
                     onChanged: (val) => setState(() => _selectedTerm = val!),
                   ),
-                ),
-              ],
             ),
             const SizedBox(height: 16),
 
             TextField(
               controller: _titleController,
+              textCapitalization: TextCapitalization.words,
               decoration: _inputStyle(
                 "Fee Title (e.g. Tuition)",
                 Icons.title_rounded,
@@ -965,7 +963,8 @@ class _AddFeeFormState extends State<AddFeeForm> with AuthErrorHandler {
             const SizedBox(height: 16),
             TextField(
               controller: _amountController,
-              keyboardType: TextInputType.number,
+              keyboardType: InputKind.money,
+              inputFormatters: InputKind.amount,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               decoration: _inputStyle(
                 "Amount",

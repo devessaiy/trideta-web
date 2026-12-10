@@ -574,6 +574,9 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
   }) {
     return TextFormField(
       controller: ctrl,
+      textCapitalization: (isEmail || isNumber)
+          ? TextCapitalization.none
+          : TextCapitalization.words,
       keyboardType: isEmail
           ? TextInputType.emailAddress
           : (isNumber ? TextInputType.phone : TextInputType.text),

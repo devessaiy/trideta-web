@@ -414,6 +414,8 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
                 const SizedBox(height: 15),
                 TextField(
                   controller: confirmController,
+                  textCapitalization: TextCapitalization.characters,
+                  autocorrect: false,
                   decoration: InputDecoration(
                     filled: true,
                     border: OutlineInputBorder(

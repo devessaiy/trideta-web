@@ -279,6 +279,7 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
                   _buildSectionLabel("OFFICIAL IDENTITY", isDark, tridetaBlue),
                   TextField(
                     controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
@@ -321,6 +322,7 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
 
                   TextField(
                     controller: _addressController,
+                    textCapitalization: TextCapitalization.words,
                     maxLines: 3,
                     decoration: _inputStyle(
                       "Physical Address",

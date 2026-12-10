@@ -706,6 +706,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
 
             TextFormField(
               initialValue: data['class_teacher_remark'],
+              textCapitalization: TextCapitalization.sentences,
               onChanged: (val) =>
                   _affectiveData[sId]!['class_teacher_remark'] = val,
               maxLines: 2,
@@ -726,6 +727,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
 
             TextFormField(
               initialValue: data['principal_remark'],
+              textCapitalization: TextCapitalization.sentences,
               onChanged: isAdmin
                   ? (val) => _affectiveData[sId]!['principal_remark'] = val
                   : null,

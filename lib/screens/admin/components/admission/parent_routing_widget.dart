@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:flutter/services.dart';
 
@@ -397,6 +398,9 @@ class ParentRoutingWidget extends StatelessWidget {
     return TextFormField(
       controller: ctrl,
       maxLines: maxLines,
+      keyboardType: InputKind.keyboard(label, maxLines: maxLines),
+      textCapitalization: InputKind.caps(label, maxLines: maxLines),
+      inputFormatters: InputKind.formatters(label),
       readOnly: readOnly,
       onChanged: onChanged,
       validator: isRequired

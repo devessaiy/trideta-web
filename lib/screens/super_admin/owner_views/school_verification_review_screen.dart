@@ -148,6 +148,7 @@ class _SchoolVerificationReviewScreenState
         title: Text('Reject $name?'),
         content: TextField(
           controller: controller,
+          textCapitalization: TextCapitalization.sentences,
           autofocus: true,
           maxLength: 300,
           maxLines: 3,

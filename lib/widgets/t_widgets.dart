@@ -247,6 +247,53 @@ class TChip extends StatelessWidget {
   }
 }
 
+/// Two form fields side by side only when each gets at least [minFieldWidth];
+/// otherwise stacked, so nothing is squeezed on a phone.
+class TFieldPair extends StatelessWidget {
+  final Widget first;
+  final Widget second;
+  final int firstFlex;
+  final int secondFlex;
+  final double gap;
+  final double minFieldWidth;
+  const TFieldPair({
+    super.key,
+    required this.first,
+    required this.second,
+    this.firstFlex = 1,
+    this.secondFlex = 1,
+    this.gap = 12,
+    this.minFieldWidth = 200,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final double share =
+            (c.maxWidth - gap) *
+            (firstFlex < secondFlex ? firstFlex : secondFlex) /
+            (firstFlex + secondFlex);
+        if (c.maxWidth.isFinite && share >= minFieldWidth) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: firstFlex, child: first),
+              SizedBox(width: gap),
+              Expanded(flex: secondFlex, child: second),
+            ],
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [first, SizedBox(height: gap), second],
+        );
+      },
+    );
+  }
+}
+
 /// Pastel card: chip + title + subtitle + optional trailing, tappable.
 class TCard extends StatelessWidget {
   final Color? color;

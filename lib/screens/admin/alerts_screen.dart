@@ -472,6 +472,7 @@ class _AlertsScreenState extends State<AlertsScreen>
 
                 TextField(
                   controller: titleCtrl,
+                  textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
                     labelText: "Alert Title",
                     labelStyle: TextStyle(color: Colors.grey.shade500),
@@ -489,6 +490,7 @@ class _AlertsScreenState extends State<AlertsScreen>
 
                 TextField(
                   controller: msgCtrl,
+                  textCapitalization: TextCapitalization.sentences,
                   maxLines: 4,
                   decoration: InputDecoration(
                     labelText: "Message Body",

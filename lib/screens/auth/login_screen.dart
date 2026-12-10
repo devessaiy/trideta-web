@@ -962,12 +962,25 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
     );
   }
 
-  Widget _logoChip(bool isDark, double size) => Container(
+  /// The Trideta logo (same asset as the app icon and splash); a plain "T"
+  /// only if the image ever fails to load.
+  Widget _logoChip(bool isDark, double size) => SizedBox(
     width: size,
     height: size,
-    alignment: Alignment.center,
-    decoration: const BoxDecoration(color: TD.accent, shape: BoxShape.circle),
-    child: Text("T", style: TD.h(isDark, size: size * 0.42, color: Colors.white)),
+    child: ClipOval(
+      child: Image.asset(
+        'assets/icon/trideta_icon.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        semanticLabel: 'Trideta',
+        errorBuilder: (_, _, _) => Container(
+          color: TD.accent,
+          alignment: Alignment.center,
+          child: Text("T", style: TD.h(isDark, size: size * 0.42, color: Colors.white)),
+        ),
+      ),
+    ),
   );
 
   List<Widget> _featureCards(bool isDark, {bool onWhite = false}) => [
@@ -1280,6 +1293,10 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
     return TextFormField(
       controller: controller,
       obscureText: obscure,
+      // Login ID is an email or a phone number: the "@" keyboard has both.
+      keyboardType: obscure ? null : TextInputType.emailAddress,
+      autocorrect: false,
+      enableSuggestions: !obscure,
       textInputAction: action,
       style: TextStyle(fontSize: 16, color: TD.ink(isDark)),
       decoration: InputDecoration(

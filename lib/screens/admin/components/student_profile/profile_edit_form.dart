@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
@@ -130,26 +132,21 @@ class ProfileEditForm extends StatelessWidget {
               primaryColor,
             ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildTextField(
+            TFieldPair(
+              minFieldWidth: 200,
+              gap: 16,
+              first: _buildTextField(
                     firstNameController,
                     "First Name",
                     Icons.badge_rounded,
                     isRequired: true,
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _buildTextField(
+              second: _buildTextField(
                     middleNameController,
                     "Middle Name",
                     null,
                     isRequired: false,
                   ),
-                ),
-              ],
             ),
             const SizedBox(height: 16),
             _buildTextField(
@@ -159,11 +156,12 @@ class ProfileEditForm extends StatelessWidget {
               isRequired: true,
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: _buildTextField(
+            TFieldPair(
+              minFieldWidth: 150,
+              gap: 16,
+              firstFlex: 3,
+              secondFlex: 2,
+              first: _buildTextField(
                     dobController,
                     "Date of Birth",
                     Icons.cake_rounded,
@@ -171,35 +169,26 @@ class ProfileEditForm extends StatelessWidget {
                     onTap: onDateTap,
                     isRequired: true,
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 2,
-                  child: _buildDropdown(
+              second: _buildDropdown(
                     "Gender",
                     ['Male', 'Female'],
                     selectedGender,
                     (v) => onGenderChanged(v!),
                   ),
-                ),
-              ],
             ),
             const SizedBox(height: 16),
 
             if (isSeniorSecondary)
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildDropdown(
+              TFieldPair(
+                minFieldWidth: 160,
+                gap: 16,
+                first: _buildDropdown(
                       "Department",
                       ['General', 'Science', 'Art', 'Commercial'],
                       selectedDepartment,
                       (v) => onDepartmentChanged(v!),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _buildDropdown(
+                second: _buildDropdown(
                       "Category",
                       [
                         'Regular',
@@ -212,8 +201,6 @@ class ProfileEditForm extends StatelessWidget {
                       studentCategory,
                       (v) => onCategoryChanged(v!),
                     ),
-                  ),
-                ],
               )
             else
               _buildDropdown(
@@ -305,6 +292,9 @@ class ProfileEditForm extends StatelessWidget {
     return TextFormField(
       controller: ctrl,
       maxLines: maxLines,
+      keyboardType: InputKind.keyboard(label, maxLines: maxLines),
+      textCapitalization: InputKind.caps(label, maxLines: maxLines),
+      inputFormatters: InputKind.formatters(label),
       readOnly: readOnly,
       onTap: onTap,
       validator: isRequired

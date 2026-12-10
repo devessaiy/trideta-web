@@ -1043,6 +1043,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
               const SizedBox(height: 15),
               TextField(
                 onChanged: (val) => setS(() => confirmText = val),
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
                 decoration: InputDecoration(
                   labelText: "Type CONFIRM to continue",
                   labelStyle: TextStyle(color: Colors.red.shade300),

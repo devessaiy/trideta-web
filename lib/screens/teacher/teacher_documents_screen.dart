@@ -634,6 +634,7 @@ class _NewNoteSheetState extends State<_NewNoteSheet> {
                 const SizedBox(height: 16),
                 TextField(
                   controller: _topic,
+                  textCapitalization: TextCapitalization.sentences,
                   enabled: !_busy,
                   maxLength: 200,
                   style: TextStyle(color: textColor, fontWeight: FontWeight.bold),

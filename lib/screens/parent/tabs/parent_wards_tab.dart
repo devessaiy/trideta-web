@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/utils/student_finance.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/parent/parent_child_detail_screen.dart';
 import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -22,6 +26,8 @@ class ParentWardsTab extends StatefulWidget {
 
 class _ParentWardsTabState extends State<ParentWardsTab> {
   Map<String, dynamic>? _selectedChild;
+  // Average / outstanding per child id, filled in after the cards show.
+  final Map<String, Map<String, dynamic>> _summaries = {};
 
   @override
   void initState() {
@@ -29,6 +35,7 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
     if (widget.myChildren.isNotEmpty) {
       _selectedChild = widget.myChildren[0];
     }
+    _loadSummaries();
   }
 
   @override
@@ -42,6 +49,11 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
       if (!stillExists) {
         _selectedChild = widget.myChildren[0];
       }
+    }
+    if (widget.myChildren != oldWidget.myChildren) {
+      // A refresh may follow a payment, so recompute every card.
+      _summaries.clear();
+      _loadSummaries();
     }
   }
 
@@ -222,31 +234,105 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
     );
   }
 
-  // Helper to safely parse the Hex Color from the Database
-  Color _getSchoolColor(Map<String, dynamic> school, Color fallback) {
-    // Soft Pastel: the school brand colour is only for IDs, report cards and
-    // receipts, so screens use the app theme instead.
-    return fallback;
-  }
-
   // ===========================================================================
   // WARD CARD
   // ===========================================================================
+  /// Average and outstanding for one ward card. Same sources as the child's
+  /// records screen: the shared finance calculator, the server's results lock,
+  /// and this term's exam scores.
+  Future<void> _loadSummaries() async {
+    final db = Supabase.instance.client;
+    for (final child in widget.myChildren) {
+      final String id = child['id'].toString();
+      if (_summaries.containsKey(id)) continue;
+      _summaries[id] = const {};
+      final Map<String, dynamic> s = {};
+      try {
+        final fin = await StudentFinanceCalculator.forStudent(db, id);
+        s['owed'] = fin.totalOwed < 0 ? 0.0 : fin.totalOwed;
+      } catch (_) {}
+      try {
+        bool locked = false;
+        try {
+          final access = await db.rpc(
+            'my_child_results_access',
+            params: {'p_student_id': id},
+          );
+          if (access is Map) locked = access['unlocked'] != true;
+        } catch (_) {}
+        if (locked) {
+          s['avg'] = 'Locked';
+        } else {
+          final school = child['schools'];
+          final scores = await db
+              .from('exam_scores')
+              .select('total_score')
+              .eq('student_id', id)
+              .eq('academic_session', (school?['current_session'] ?? '').toString())
+              .eq('term', (school?['current_term'] ?? '1st Term').toString());
+          if (scores.isEmpty) {
+            s['avg'] = '—';
+          } else {
+            double sum = 0;
+            for (final r in scores) {
+              sum += (r['total_score'] as num?)?.toDouble() ?? 0;
+            }
+            s['avg'] = "${(sum / scores.length).toStringAsFixed(1)}%";
+          }
+        }
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() => _summaries[id] = s);
+    }
+  }
+
+  Widget _wardStat(bool isDark, String label, String value, {Color? color}) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: TD.chip(isDark),
+          borderRadius: BorderRadius.circular(TD.rChip),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TD.u(isDark, size: 12.5)),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: TD.h(
+                  isDark,
+                  size: 19,
+                  weight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildWardCard(
     Map<String, dynamic> child,
+    int index,
     bool isMobile,
     bool isDark,
     Color primaryColor,
   ) {
     final school = child['schools'];
 
-    String fName = child['first_name'] ?? '';
-    String lName = child['last_name'] ?? '';
-    String initial = fName.isNotEmpty ? fName[0] : '?';
-    String passport = child['passport_url'] ?? '';
+    final String fName = child['first_name'] ?? '';
+    final String lName = child['last_name'] ?? '';
+    final String initial = fName.isNotEmpty ? fName[0].toUpperCase() : '?';
+    final String passport = child['passport_url'] ?? '';
 
-    Color schoolColor = _getSchoolColor(school, primaryColor);
-    bool isSelected = !isMobile && _selectedChild?['id'] == child['id'];
+    final bool isSelected = !isMobile && _selectedChild?['id'] == child['id'];
 
     void openProfile() {
       if (isMobile) {
@@ -262,150 +348,132 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
     }
 
     final String schoolName = (school?['name'] ?? 'Unknown School').toString();
-    final String? logoUrl = school?['logo_url'];
+    final summary = _summaries[child['id'].toString()];
+    final String avg = (summary?['avg'] ?? '…').toString();
+    final double? owed = (summary?['owed'] as num?)?.toDouble();
+    final money = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
 
-    return GestureDetector(
-      onTap: openProfile,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-        margin: const EdgeInsets.only(bottom: 18),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        // Red is kept for "owing", so the cards cycle through the other pastels.
+        color: TD.pastel(index % 4, isDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(TD.rCard),
+          side: isSelected
+              ? BorderSide(color: TD.ink(isDark), width: 2)
+              : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: PUi.surface(isDark),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(
-            color: isSelected ? schoolColor : PUi.border(isDark),
-            width: isSelected ? 2 : 1,
-          ),),
-        child: Column(
-          children: [
-            // School band
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: PUi.tint(schoolColor, isDark, 0.09),
-              child: Row(
-                children: [
-                  if (logoUrl != null)
-                    ClipOval(
-                      child: Image(image: PhotoStore.image(logoUrl),
-                        height: 22,
-                        width: 22,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Icon(
-                          Icons.school_rounded,
-                          size: 18,
-                          color: schoolColor,
-                        ),
-                      ),
-                    )
-                  else
-                    Icon(Icons.school_rounded, size: 18, color: schoolColor),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      schoolName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
-                        color: schoolColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    school?['current_session'] ?? 'N/A',
-                    style: TextStyle(
-                      color: PUi.muted(isDark),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      PAvatar(
-                        initial: initial,
-                        imageUrl: passport,
-                        radius: 30,
-                        ringColor: schoolColor,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "$fName $lName",
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
-                                letterSpacing: -0.3,
-                                color: PUi.ink(isDark),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            PPill(
-                              text:
-                                  "Class: ${child['class_level'] ?? 'Unassigned'}",
-                              color: schoolColor,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton(
-                          style: PUi.filledPill(schoolColor, height: 48),
-                          onPressed: openProfile,
-                          child: const Text("View Profile"),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      IconButton(
-                        tooltip: "Contact admin",
-                        onPressed: school == null
-                            ? null
-                            : () => _showContactAdminSheet(
-                                context,
-                                school,
+        child: InkWell(
+          onTap: openProfile,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: TD.chip(isDark),
+                      backgroundImage: passport.isNotEmpty
+                          ? PhotoStore.image(passport)
+                          : null,
+                      child: passport.isEmpty
+                          ? Text(
+                              initial,
+                              style: TD.h(
                                 isDark,
-                                primaryColor,
+                                size: 24,
+                                weight: FontWeight.w700,
                               ),
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          backgroundColor: PUi.tint(schoolColor, isDark, 0.1),
-                          shape: const CircleBorder(),
-                        ),
-                        icon: Icon(
-                          Icons.support_agent_rounded,
-                          color: schoolColor,
-                          size: 22,
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "$fName $lName".trim(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TD.h(
+                              isDark,
+                              size: 18,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          TPill(
+                            (child['class_level'] ?? 'Unassigned')
+                                .toString()
+                                .toUpperCase(),
+                            small: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: TD.muted(isDark),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _wardStat(isDark, "Average", avg),
+                    const SizedBox(width: 10),
+                    _wardStat(
+                      isDark,
+                      "Outstanding",
+                      owed == null ? '…' : money.format(owed),
+                      color: owed == null
+                          ? null
+                          : (owed > 0
+                                ? TD.danger(isDark)
+                                : TD.success(isDark)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.school_outlined,
+                      size: 16,
+                      color: TD.muted(isDark),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        schoolName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TD.u(isDark, size: 12.5),
+                      ),
+                    ),
+                    if (school != null)
+                      TRoundButton(
+                        icon: Icons.support_agent_rounded,
+                        tooltip: "Contact admin",
+                        size: 36,
+                        background: TD.chip(isDark),
+                        onTap: () => _showContactAdminSheet(
+                          context,
+                          school,
+                          isDark,
+                          primaryColor,
                         ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -476,6 +544,7 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
                             itemBuilder: (context, index) {
                               return _buildWardCard(
                                 widget.myChildren[index],
+                                index,
                                 isMobile,
                                 isDark,
                                 primaryColor,

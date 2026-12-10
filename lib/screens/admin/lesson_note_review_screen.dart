@@ -490,6 +490,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
               if (_returning || _status == 'approved') ...[
                 TextField(
                   controller: _comment,
+                  textCapitalization: TextCapitalization.sentences,
                   enabled: !_busy,
                   maxLines: 3,
                   maxLength: 1000,

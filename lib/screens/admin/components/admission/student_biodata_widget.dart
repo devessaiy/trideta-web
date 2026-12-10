@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
 
 class StudentBiodataWidget extends StatelessWidget {
@@ -38,25 +40,20 @@ class StudentBiodataWidget extends StatelessWidget {
           Colors.orange,
         ),
         const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: _buildTextField(
+        TFieldPair(
+          minFieldWidth: 200,
+          gap: 16,
+          first: _buildTextField(
                 firstNameController,
                 "First Name",
                 Icons.person_outline_rounded,
               ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: _buildTextField(
+          second: _buildTextField(
                 middleNameController,
                 "Middle Name",
                 null,
                 isRequired: false,
               ),
-            ),
-          ],
         ),
         const SizedBox(height: 16),
         _buildTextField(
@@ -65,29 +62,24 @@ class StudentBiodataWidget extends StatelessWidget {
           Icons.badge_outlined,
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              flex: 3,
-              child: _buildTextField(
+        TFieldPair(
+          minFieldWidth: 150,
+          gap: 16,
+          firstFlex: 3,
+          secondFlex: 2,
+          first: _buildTextField(
                 dobController,
                 "Date of Birth",
                 Icons.cake_rounded,
                 readOnly: true,
                 onTap: onDateTap,
               ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              flex: 2,
-              child: _buildDropdown(
+          second: _buildDropdown(
                 "Gender",
                 ['Male', 'Female'],
                 selectedGender,
                 (v) => onGenderChanged(v!),
               ),
-            ),
-          ],
         ),
       ],
     );
@@ -135,6 +127,9 @@ class StudentBiodataWidget extends StatelessWidget {
   }) {
     return TextFormField(
       controller: ctrl,
+      keyboardType: InputKind.keyboard(label),
+      textCapitalization: InputKind.caps(label),
+      inputFormatters: InputKind.formatters(label),
       readOnly: readOnly,
       onTap: onTap,
       validator: isRequired

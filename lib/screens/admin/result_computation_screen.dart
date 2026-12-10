@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
@@ -778,10 +779,10 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
                 ],
               ),
               const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildClassDropdown(
+              TFieldPair(
+                minFieldWidth: 200,
+                gap: 10,
+                first: _buildClassDropdown(
                       hint: "Select Class",
                       value: _selectedClassId,
                       items: _activeClasses,
@@ -802,10 +803,7 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
                         }
                       },
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildSubjectDropdown(
+                second: _buildSubjectDropdown(
                       hint: "Select Subject",
                       value: _selectedSubjectId,
                       items: _classSubjects,
@@ -824,8 +822,6 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
                         }
                       },
                     ),
-                  ),
-                ],
               ),
             ],
           ),

@@ -392,6 +392,7 @@ class _IssueDocSheetState extends State<_IssueDocSheet> {
             const SizedBox(height: 12),
             TextField(
               controller: _titleController,
+              textCapitalization: TextCapitalization.sentences,
               enabled: !_busy,
               maxLength: 200,
               decoration: InputDecoration(

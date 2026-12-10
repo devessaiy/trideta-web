@@ -436,6 +436,7 @@ class _ResultMethodScreenState extends State<ResultMethodScreen>
                     flex: 3,
                     child: TextField(
                       controller: _labelCtrls[i],
+                      textCapitalization: TextCapitalization.words,
                       enabled: _canEdit,
                       maxLength: 20,
                       decoration: const InputDecoration(

@@ -1,4 +1,6 @@
 import 'package:image_picker/image_picker.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/main.dart' show isInteractingWithSystem;
@@ -257,7 +259,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         controller: c,
         maxLines: lines,
         maxLength: max,
-        keyboardType: type,
+        keyboardType: type ?? InputKind.keyboard(label, maxLines: lines),
+        textCapitalization: InputKind.caps(label, maxLines: lines),
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
       ),
     );
@@ -298,11 +301,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         _field(_name, 'School name', max: 120),
         _field(_tagline, 'Short tagline (e.g. "Excellence and character")', max: 160),
         _field(_description, 'About the school', lines: 5, max: 2000),
-        Row(children: [
-          Expanded(child: _field(_town, 'Town / city', max: 80)),
-          const SizedBox(width: 12),
-          Expanded(child: _field(_state, 'State', max: 80)),
-        ]),
+        TFieldPair(
+          minFieldWidth: 160,
+          gap: 12,
+          first: _field(_town, 'Town / city', max: 80),
+          second: _field(_state, 'State', max: 80),
+        ),
         _field(_address, 'Address', max: 200),
         _field(_phone, 'Phone', max: 40, type: TextInputType.phone),
         _field(_email, 'Email', max: 120, type: TextInputType.emailAddress),
@@ -388,7 +392,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     context: context,
                     builder: (ctx) => AlertDialog(
                       title: Text('Add to ${label.toLowerCase()}'),
-                      content: TextField(controller: c, autofocus: true, maxLength: 60),
+                      content: TextField(controller: c, autofocus: true, maxLength: 60, textCapitalization: TextCapitalization.sentences),
                       actions: [
                         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                         FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Add')),
@@ -571,12 +575,14 @@ class _PostEditorState extends State<_PostEditor> {
           const SizedBox(height: 16),
           TextField(
             controller: _title,
+            textCapitalization: TextCapitalization.sentences,
             maxLength: 150,
             decoration: const InputDecoration(labelText: 'Title (optional)', border: OutlineInputBorder()),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _body,
+            textCapitalization: TextCapitalization.sentences,
             maxLines: 6,
             maxLength: 5000,
             decoration: const InputDecoration(labelText: 'What would you like to share?', border: OutlineInputBorder()),

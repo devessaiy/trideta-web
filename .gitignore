@@ -49,3 +49,5 @@ android/.gradle_local_cache/
 android/.gradle/
 *.exe
 build-0ld/
+# Release APKs for GitHub Releases (uploaded, never committed)
+/dist/

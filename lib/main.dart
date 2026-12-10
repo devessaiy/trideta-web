@@ -93,7 +93,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         return MaterialApp(
           navigatorKey: navigatorKey,
           debugShowCheckedModeBanner: false,
-          title: 'TriDeta School',
+          title: 'Trideta',
           themeMode: currentMode,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),

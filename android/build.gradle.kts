@@ -9,6 +9,27 @@ allprojects {
     }
 }
 
+// 64-bit only. Windows Smart App Control blocks Flutter's 32-bit ARM compiler
+// (android-arm gen_snapshot) on the build PC, and Google Play accepts 64-bit-only
+// apps. `flutter build` always passes
+// -Ptarget-platform=android-arm,android-arm64,android-x64, so drop android-arm
+// here, before the Flutter plugin in :app reads it. app/build.gradle.kts limits
+// abiFilters to match, so no 32-bit libraries end up in the APK either.
+project(":app") {
+    // No property (e.g. a plain Gradle run) means Flutter's default list, which
+    // includes android-arm, so start from the full list in that case too.
+    val requested = findProperty("target-platform")?.toString()
+        ?: "android-arm,android-arm64,android-x64"
+    val kept = requested.split(",").map { it.trim() }
+        .filter { it.isNotEmpty() && it != "android-arm" }
+    if (kept.isEmpty()) {
+        throw GradleException(
+            "Trideta is 64-bit only: 32-bit (android-arm) phones are not supported."
+        )
+    }
+    extra["target-platform"] = kept.joinToString(",")
+}
+
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")

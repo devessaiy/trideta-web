@@ -40,6 +40,14 @@ android {
         
         // 🚨 MULTIDEX: Handles the large method count from Firebase + Local Notifications
         multiDexEnabled = true
+
+        // 64-bit only (see the note in android/build.gradle.kts): phones
+        // (arm64-v8a) and emulators/Chromebooks (x86_64). Without this, plugins'
+        // 32-bit libraries would let 32-bit phones install an app that can't run.
+        ndk {
+            abiFilters.clear()
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     // --- TRIDETA SIGNING CONFIG START ---

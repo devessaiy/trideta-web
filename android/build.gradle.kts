@@ -72,6 +72,23 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Old plugins (e.g. blue_thermal_printer, compileSdk 31) fail AGP's AAR metadata
+// check, because the AndroidX libraries the app uses need compileSdk 34+. Raise
+// any plugin library below 34 to the app's compileSdk (36). This only changes
+// which Android API the plugin compiles against; it doesn't change minSdk or
+// targetSdk.
+subprojects {
+    plugins.withId("com.android.library") {
+        extensions.getByType(
+            com.android.build.api.variant.LibraryAndroidComponentsExtension::class.java
+        ).finalizeDsl { android ->
+            if ((android.compileSdk ?: 0) < 34) {
+                android.compileSdk = 36
+            }
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

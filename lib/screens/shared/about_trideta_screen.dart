@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/utils/app_info.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -52,200 +53,90 @@ class AboutTridetaScreen extends StatelessWidget {
   }
 
   void _failed(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Could not open the link. Please check your connection."),
-      ),
-    );
+    showTSnack(context, "Could not open the link. Please check your connection.", error: true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
-    final bg = TD.bg(isDark);
-    final card = TD.card(isDark);
-    final textColor = TD.ink(isDark);
-    final subColor = TD.muted(isDark);
-
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        title: const Text('About Trideta'),),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+    final d = TD.dark(context);
+    return TPage(
+      title: 'About Trideta',
+      children: [
+        TMaxWidth(
+          maxWidth: 620,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
+                decoration: BoxDecoration(color: TD.mint(d), borderRadius: BorderRadius.circular(32)),
                 child: Column(
                   children: [
-                    const SizedBox(height: 8),
                     Container(
-                      width: 96,
-                      height: 96,
+                      width: 88,
+                      height: 88,
                       padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: card,
-                        borderRadius: BorderRadius.circular(26),),
+                      decoration: BoxDecoration(color: TD.card(d), borderRadius: BorderRadius.circular(26)),
                       child: Image.asset(
                         'assets/icon/trideta_icon.png',
-                        errorBuilder: (_, _, _) => Icon(
-                          Icons.school_rounded,
-                          color: primary,
-                          size: 48,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Trideta',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.5,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'School management, made simple.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: subColor),
-                    ),
-                    const SizedBox(height: 24),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: card,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Column(
-                        children: [
-                          for (final f in _features)
-                            ListTile(
-                              leading: CircleAvatar(
-                                radius: 20,
-                                backgroundColor: primary.withValues(
-                                  alpha: 0.12,
-                                ),
-                                child: Icon(f.icon, color: primary, size: 20),
-                              ),
-                              title: Text(
-                                f.title,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14.5,
-                                  color: textColor,
-                                ),
-                              ),
-                              subtitle: Text(
-                                f.subtitle,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: subColor,
-                                ),
-                              ),
-                            ),
-                        ],
+                        errorBuilder: (_, _, _) => Icon(Icons.school_rounded, color: TD.ink(d), size: 44),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: card,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.privacy_tip_outlined,
-                          color: primary,
-                        ),
-                        title: Text(
-                          'Privacy Policy',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: textColor,
-                          ),
-                        ),
-                        trailing: Icon(
-                          Icons.open_in_new_rounded,
-                          size: 18,
-                          color: subColor,
-                        ),
-                        onTap: () => _open(context, kPrivacyUrl),
-                      ),
-                    ),
+                    Text('Trideta', style: TD.h(d, size: 28)),
+                    const SizedBox(height: 4),
+                    Text('School management, made simple.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: TD.ink(d))),
+                    const SizedBox(height: 12),
+                    TPill('Version $kAppVersion', small: true, background: TD.card(d)),
                   ],
                 ),
               ),
-            ),
-
-            // ---- footer: version + from Skynex ----
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              const TLabel('What Trideta does'),
+              TGroup(
                 children: [
-                  Text(
-                    'Version $kAppVersion',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: subColor,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Semantics(
-                    button: true,
-                    label: 'From Skynex. Visit skynex.com.ng',
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => _open(context, kSkynexUrl),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 8,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'from',
-                              style: TextStyle(fontSize: 12, color: subColor),
-                            ),
-                            Text(
-                              'SKYNEX',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 3,
-                                color: textColor,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'skynex.com.ng',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: primary,
-                                decoration: TextDecoration.underline,
-                                decorationColor: primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  for (final f in _features) TRow(icon: f.icon, title: f.title, subtitle: f.subtitle, subtitleLines: 2, chevron: false),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TGroup(
+                children: [
+                  TRow(
+                    icon: Icons.privacy_tip_outlined,
+                    title: 'Privacy policy',
+                    trailing: Icon(Icons.open_in_new_rounded, size: 18, color: TD.muted(d)),
+                    chevron: false,
+                    onTap: () => _open(context, kPrivacyUrl),
                   ),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 22),
+              Semantics(
+                button: true,
+                label: 'From Skynex. Visit skynex.com.ng',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => _open(context, kSkynexUrl),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      children: [
+                        Text('from', style: TD.u(d, size: 12)),
+                        Text('SKYNEX', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 3, color: TD.ink(d))),
+                        const SizedBox(height: 2),
+                        Text(
+                          'skynex.com.ng',
+                          style: TextStyle(fontSize: 12.5, color: TD.info(d), decoration: TextDecoration.underline, decorationColor: TD.info(d)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

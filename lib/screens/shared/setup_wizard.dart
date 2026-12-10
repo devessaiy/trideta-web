@@ -1,7 +1,7 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -216,17 +216,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
   }
 
   void _showDuplicateAlert(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.info, color: Colors.white),
-            const SizedBox(width: 10),
-            Expanded(child: Text(message)),
-          ],
-        ),
-        backgroundColor: Colors.orange.shade800,),
-    );
+    showTNotice(context, icon: Icons.info_outline_rounded, title: "Already added", message: message);
   }
 
   // --- UPDATED CLASS LOGIC (RELATIONAL MAPS) ---
@@ -297,241 +287,159 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_isChecking) {
-      return const Scaffold(body: Center(child: TridetaLoader()));
-    }
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
-    Color fieldColor = TD.card(isDark);
-    Color hintColor = TD.muted(isDark);
+    if (_isChecking) return const TLoading(title: "Setting up");
+    final d = TD.dark(context);
+    final steps = ["Term", "Classes", "Subjects", "Finish"];
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Setup Wizard",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ), // Original Trideta Blue
-        foregroundColor: Colors.white,
-        automaticallyImplyLeading: false,),
-      // 🚨 SHAPE-SHIFTER: LayoutBuilder
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            // 💻 DESKTOP LAYOUT (Constrained Card)
-            return Center(
-              child: Container(
-                width: 600, // Fixed width for comfortable data entry
-                margin: const EdgeInsets.symmetric(vertical: 40),
-                decoration: BoxDecoration(
-                  color: TD.card(isDark),
-                  borderRadius: BorderRadius.circular(20),),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Column(
-                    children: [
-                      _buildProgressHeader(),
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
-                          child: Padding(
-                            key: ValueKey<int>(_currentStep),
-                            padding: const EdgeInsets.all(
-                              32.0,
-                            ), // More padding on web
-                            child: _buildCurrentStepContent(
-                              fieldColor,
-                              hintColor,
-                              textColor,
-                              isDark,
-                            ),
-                          ),
-                        ),
-                      ),
-                      _buildBottomControls(isDark),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          } else {
-            // 📱 MOBILE LAYOUT (Full Screen)
-            return SafeArea(
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildProgressHeader(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("Step $_currentStep of $_totalSteps", style: TD.u(d, size: 13)),
+                        const SizedBox(height: 2),
+                        Text(_getStepTitle(), style: TD.h(d, size: 28)),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            for (int i = 0; i < steps.length; i++) ...[
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AnimatedContainer(
+                                      duration: const Duration(milliseconds: 250),
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: i < _currentStep ? TD.ink(d) : TD.chip(d),
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      steps[i],
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: i + 1 == _currentStep ? FontWeight.w800 : FontWeight.w500,
+                                        color: i < _currentStep ? TD.ink(d) : TD.muted(d),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (i < steps.length - 1) const SizedBox(width: 6),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                   Expanded(
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 300),
                       child: Padding(
                         key: ValueKey<int>(_currentStep),
-                        padding: const EdgeInsets.all(24.0),
-                        child: _buildCurrentStepContent(
-                          fieldColor,
-                          hintColor,
-                          textColor,
-                          isDark,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+                        child: _buildCurrentStepContent(d),
                       ),
                     ),
                   ),
-                  _buildBottomControls(isDark),
+                  _buildBottomControls(d),
                 ],
               ),
-            );
-          }
-        },
-      ),
-    );
-  }
-
-  Widget _buildProgressHeader() {
-    double progress = _currentStep / _totalSteps;
-    return Container(
-      color: Theme.of(context).primaryColor,
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Step $_currentStep of $_totalSteps",
-                style: const TextStyle(color: Colors.white70),
-              ),
-              Text(
-                _getStepTitle(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: progress,
-              backgroundColor: Colors.white24,
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                Colors.orangeAccent,
-              ),
-              minHeight: 8,
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildCurrentStepContent(
-    Color fieldColor,
-    Color hintColor,
-    Color textColor,
-    bool isDark,
-  ) {
+  Widget _buildCurrentStepContent(bool d) {
     switch (_currentStep) {
       case 1:
-        return _buildSessionStep(fieldColor, hintColor);
+        return _buildSessionStep(d);
       case 2:
-        return _buildClassStep(fieldColor, hintColor, textColor, isDark);
+        return _buildClassStep(d);
       case 3:
-        return _buildSubjectStep(fieldColor, hintColor, textColor, isDark);
+        return _buildSubjectStep(d);
       case 4:
-        return _buildProfileStep(fieldColor, hintColor, textColor);
+        return _buildProfileStep(d);
       default:
         return const SizedBox.shrink();
     }
   }
 
-  Widget _buildSessionStep(Color fieldColor, Color hintColor) {
-    return Column(
+  Widget _buildSessionStep(bool d) {
+    return ListView(
       children: [
-        DropdownButtonFormField(
-          initialValue: _selectedSession,
-          decoration: _wizardInput(
-            "Current Session",
-            Icons.calendar_today,
-            fieldColor,
-            hintColor,
-          ),
-          items: [
-            "2024/2025",
-            "2025/2026",
-            "2026/2027",
-          ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-          onChanged: (val) => setState(() => _selectedSession = val.toString()),
+        TCard(
+          color: TD.blue(d),
+          icon: Icons.calendar_month_rounded,
+          title: "Where is your school now?",
+          subtitle: "Pick the session and term you are in today.",
         ),
-        const SizedBox(height: 20),
-        DropdownButtonFormField(
-          initialValue: _selectedTerm,
-          decoration: _wizardInput(
-            "Current Term",
-            Icons.timer_outlined,
-            fieldColor,
-            hintColor,
-          ),
-          items: [
-            "1st Term",
-            "2nd Term",
-            "3rd Term",
-          ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-          onChanged: (val) => setState(() => _selectedTerm = val.toString()),
+        const SizedBox(height: 6),
+        TDropdown<String>(
+          label: "Current session",
+          icon: Icons.calendar_today_rounded,
+          items: const ["2024/2025", "2025/2026", "2026/2027"],
+          value: _selectedSession,
+          onChanged: (val) => setState(() => _selectedSession = val ?? _selectedSession),
+        ),
+        TDropdown<String>(
+          label: "Current term",
+          icon: Icons.timer_outlined,
+          items: const ["1st Term", "2nd Term", "3rd Term"],
+          value: _selectedTerm,
+          onChanged: (val) => setState(() => _selectedTerm = val ?? _selectedTerm),
         ),
       ],
     );
   }
 
-  Widget _buildClassStep(
-    Color fieldColor,
-    Color hintColor,
-    Color textColor,
-    bool isDark,
-  ) {
+  Widget _addButton(bool d, VoidCallback onTap, String tip) => TRoundButton(
+    icon: Icons.add_rounded,
+    size: 54,
+    background: TD.ink(d),
+    color: TD.onInk(d),
+    tooltip: tip,
+    onTap: onTap,
+  );
+
+  Widget _buildClassStep(bool d) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          "Add classes and reorder them serially:",
-          style: TextStyle(color: textColor, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 15),
+        Text("Add your classes, lowest first. Drag to reorder.", style: TD.u(d, size: 13.5)),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
               child: TextField(
                 controller: _classController,
                 textCapitalization: TextCapitalization.characters,
-                decoration: _wizardInput(
-                  "e.g. NURSERY 1",
-                  Icons.school,
-                  fieldColor,
-                  hintColor,
-                ),
+                decoration: const InputDecoration(labelText: "e.g. NURSERY 1", prefixIcon: Icon(Icons.school_rounded)),
+                onSubmitted: (_) => _addClass(),
               ),
             ),
             const SizedBox(width: 10),
-            IconButton.filled(
-              onPressed: _addClass,
-              icon: const Icon(Icons.add, color: Colors.white),
-              style: IconButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
-                padding: const EdgeInsets.all(16),
-              ),
-            ),
+            _addButton(d, _addClass, "Add class"),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
         Expanded(
           child: _classes.isEmpty
-              ? const Center(
-                  child: Text(
-                    "No classes added yet.",
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                )
+              ? const TEmpty(icon: Icons.school_outlined, title: "No classes yet")
               : ReorderableListView.builder(
                   itemCount: _classes.length,
                   onReorder: (oldIdx, newIdx) {
@@ -543,43 +451,24 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
                   itemBuilder: (ctx, i) => Container(
                     key: ValueKey(_classes[i]['name']),
                     margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.02)
-                          : Colors.grey.shade50, // Slight contrast for web
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: TD.line(isDark),
-                      ),
-                    ),
-                    child: ListTile(
-                      dense: true,
-                      leading: Text(
-                        "${i + 1}.",
-                        style: TextStyle(
-                          color: Theme.of(context).primaryColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      title: Text(
-                        _classes[i]['name'],
-                        style: TextStyle(
-                          color: textColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    decoration: BoxDecoration(color: TD.card(d), borderRadius: BorderRadius.circular(20)),
+                    child: TRow(
+                      leading: TChip(letter: "${i + 1}", size: 38),
+                      title: _classes[i]['name'],
+                      chevron: false,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconButton(
-                            icon: const Icon(
-                              Icons.remove_circle_outline,
-                              color: Colors.red,
-                              size: 20,
-                            ),
-                            onPressed: () => _removeClass(_classes[i]),
+                          TRoundButton(
+                            icon: Icons.delete_outline_rounded,
+                            size: 36,
+                            tooltip: "Remove",
+                            background: TD.red(d),
+                            color: TD.danger(d),
+                            onTap: () => _removeClass(_classes[i]),
                           ),
-                          const Icon(Icons.drag_handle, color: Colors.grey),
+                          const SizedBox(width: 6),
+                          Icon(Icons.drag_indicator_rounded, color: TD.muted(d)),
                         ],
                       ),
                     ),
@@ -590,281 +479,128 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
     );
   }
 
-  Widget _buildSubjectStep(
-    Color fieldColor,
-    Color hintColor,
-    Color textColor,
-    bool isDark,
-  ) {
+  Widget _buildSubjectStep(bool d) {
     if (_classes.isEmpty) {
-      return const Center(
-        child: Text(
-          "Please go back and add at least one class first.",
-          style: TextStyle(color: Colors.grey),
-        ),
-      );
+      return const TEmpty(icon: Icons.arrow_back_rounded, title: "Add a class first", message: "Go back one step and add at least one class.");
     }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
       children: [
-        DropdownButtonFormField<String>(
-          initialValue: _selectedClassForSubject,
-          decoration: _wizardInput(
-            "Target Class",
-            Icons.class_,
-            fieldColor,
-            hintColor,
-          ),
-          items: _classes
-              .map(
-                (c) => DropdownMenuItem<String>(
-                  value: c['name'],
-                  child: Text(c['name']),
-                ),
-              )
-              .toList(),
+        TDropdown<String>(
+          label: "Class",
+          icon: Icons.class_rounded,
+          items: [for (final c in _classes) c['name'].toString()],
+          value: _selectedClassForSubject,
           onChanged: (val) => setState(() => _selectedClassForSubject = val),
         ),
-        const SizedBox(height: 15),
-        SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'Compulsory', label: Text('Compulsory')),
-              ButtonSegment(value: 'Elective', label: Text('Elective')),
-            ],
-            selected: {_subjectType},
-            onSelectionChanged: (Set<String> newSelection) =>
-                setState(() => _subjectType = newSelection.first),
-            style: ButtonStyle(
-              backgroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
-                    : Colors.transparent,
-              ),
-              foregroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? Theme.of(context).primaryColor
-                    : Colors.grey,
-              ),
-            ),
-          ),
+        TSegmented(
+          labels: const ['Compulsory', 'Elective'],
+          index: _subjectType == 'Elective' ? 1 : 0,
+          onChanged: (i) => setState(() => _subjectType = i == 0 ? 'Compulsory' : 'Elective'),
         ),
-        const SizedBox(height: 15),
-
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
               child: TextField(
                 controller: _subjectController,
                 textCapitalization: TextCapitalization.characters,
-                decoration: _wizardInput(
-                  "Subject Name",
-                  Icons.book,
-                  fieldColor,
-                  hintColor,
-                ),
+                decoration: const InputDecoration(labelText: "Subject name", prefixIcon: Icon(Icons.book_rounded)),
+                onSubmitted: (_) => _addSubject(),
               ),
             ),
             const SizedBox(width: 10),
-            IconButton.filled(
-              onPressed: _addSubject,
-              icon: const Icon(Icons.add, color: Colors.white),
-              style: IconButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
-                padding: const EdgeInsets.all(16),
-              ),
-            ),
+            _addButton(d, _addSubject, "Add subject"),
           ],
         ),
-        const SizedBox(height: 20),
-
-        Expanded(
-          child: _selectedClassForSubject == null
-              ? const Center(child: Text("Select a class"))
-              : ListView(
-                  children: [
-                    _buildSubjectChipWrap("Compulsory Subjects", 'Compulsory'),
-                    const SizedBox(height: 15),
-                    _buildSubjectChipWrap("Elective Subjects", 'Elective'),
-                  ],
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSubjectChipWrap(String label, String type) {
-    if (_selectedClassForSubject == null) return const SizedBox();
-
-    final subjects = _classSubjects
-        .where(
-          (s) =>
-              s['class_name'] == _selectedClassForSubject && s['type'] == type,
-        )
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            color: Colors.grey,
-          ),
-        ),
-        const SizedBox(height: 5),
-        if (subjects.isEmpty)
-          const Text(
-            "None added",
-            style: TextStyle(
-              fontSize: 10,
-              color: Colors.grey,
-              fontStyle: FontStyle.italic,
-            ),
-          ),
-        Wrap(
-          spacing: 8,
-          children: subjects
-              .map(
-                (s) => InputChip(
-                  label: Text(
-                    s['subject_name'],
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  deleteIconColor: Colors.red,
-                  onDeleted: () => _removeSubject(s),
-                ),
-              )
-              .toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildProfileStep(Color fieldColor, Color hintColor, Color textColor) {
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          const Text(
-            "Final step: Set your school logo and address.",
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 30),
-          GestureDetector(
-            onTap: _pickImage,
-            child: CircleAvatar(
-              radius: 65,
-              backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-              backgroundImage: _webImage != null
-                  ? MemoryImage(_webImage!)
-                  : null,
-              child: _webImage == null
-                  ? Icon(
-                      Icons.add_a_photo,
-                      color: Theme.of(context).primaryColor,
-                      size: 35,
-                    )
-                  : null,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            "Tap to add School Logo",
-            style: TextStyle(color: hintColor, fontSize: 13),
-          ),
-          const SizedBox(height: 30),
-          TextField(
-            controller: _addressController,
-            textCapitalization: TextCapitalization.words,
-            maxLines: 3,
-            style: TextStyle(color: textColor),
-            decoration: _wizardInput(
-              "Physical School Address",
-              Icons.location_on,
-              fieldColor,
-              hintColor,
-            ),
-          ),
+        if (_selectedClassForSubject == null)
+          const TEmpty(icon: Icons.touch_app_outlined, title: "Pick a class")
+        else ...[
+          _buildSubjectChipWrap(d, "Compulsory", 'Compulsory'),
+          _buildSubjectChipWrap(d, "Elective", 'Elective'),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _buildBottomControls(bool isDark) {
-    // If we are on web (and wide), the container has its own color.
-    // If mobile, it respects the dark mode setting.
-    bool isDesktop = MediaQuery.of(context).size.width > 800;
-    Color bgColor = isDesktop
-        ? Colors.transparent
-        : (TD.card(isDark));
+  Widget _buildSubjectChipWrap(bool d, String label, String type) {
+    final subjects = _classSubjects.where((s) => s['class_name'] == _selectedClassForSubject && s['type'] == type).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TLabel("$label · ${subjects.length}"),
+        if (subjects.isEmpty)
+          Text("None added yet.", style: TD.u(d, size: 13))
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in subjects)
+                TPill(
+                  s['subject_name'],
+                  small: true,
+                  background: type == 'Compulsory' ? TD.mint(d) : TD.blue(d),
+                  leading: Icon(Icons.close_rounded, size: 14, color: TD.danger(d)),
+                  onTap: () => _removeSubject(s),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
 
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: bgColor,
-        border: isDesktop
-            ? Border(top: BorderSide(color: Colors.grey.withValues(alpha: 0.2)))
-            : null,),
+  Widget _buildProfileStep(bool d) {
+    return ListView(
+      children: [
+        Text("Last step: your school logo and address.", style: TD.u(d, size: 13.5)),
+        const SizedBox(height: 16),
+        Center(
+          child: GestureDetector(
+            onTap: _pickImage,
+            child: Container(
+              width: 132,
+              height: 132,
+              decoration: BoxDecoration(
+                color: TD.blue(d),
+                borderRadius: BorderRadius.circular(36),
+                image: _webImage != null ? DecorationImage(image: MemoryImage(_webImage!), fit: BoxFit.cover) : null,
+              ),
+              child: _webImage == null ? Icon(Icons.add_a_photo_rounded, color: TD.ink(d), size: 36) : null,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Center(child: TPill(_webImage == null ? "Add logo" : "Change logo", small: true, onTap: _pickImage)),
+        const SizedBox(height: 22),
+        TextField(
+          controller: _addressController,
+          textCapitalization: TextCapitalization.words,
+          maxLines: 3,
+          decoration: const InputDecoration(labelText: "School address", prefixIcon: Icon(Icons.location_on_rounded)),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBottomControls(bool d) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       child: Row(
         children: [
-          if (_currentStep > 1)
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => setState(() => _currentStep--),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),),
-                child: const Text("Back"),
-              ),
-            ),
-          if (_currentStep > 1) const SizedBox(width: 15),
+          if (_currentStep > 1) ...[
+            Expanded(child: TButton("Back", secondary: true, onPressed: () => setState(() => _currentStep--))),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             flex: 2,
-            child: ElevatedButton(
+            child: TButton(
+              _currentStep == _totalSteps ? "Finish setup" : "Continue",
+              icon: _currentStep == _totalSteps ? Icons.check_rounded : Icons.arrow_forward_rounded,
+              loading: _isLoading,
               onPressed: _isLoading ? null : _nextStep,
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),),
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: TridetaLoader(),
-                    )
-                  : Text(
-                      _currentStep == _totalSteps ? "FINISH SETUP" : "CONTINUE",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  InputDecoration _wizardInput(
-    String label,
-    IconData icon,
-    Color fieldColor,
-    Color hintColor,
-  ) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: hintColor),
-      prefixIcon: Icon(icon, color: Theme.of(context).primaryColor),
-      filled: true,
-      fillColor: fieldColor,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 2),
       ),
     );
   }
@@ -872,13 +608,13 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
   String _getStepTitle() {
     switch (_currentStep) {
       case 1:
-        return "Timeline";
+        return "Session and term";
       case 2:
         return "Classes";
       case 3:
         return "Subjects";
       case 4:
-        return "Final Details";
+        return "Logo and address";
       default:
         return "";
     }
@@ -896,37 +632,15 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
     }
   }
 
-  Future<bool> _showSessionConfirmation() async {
-    return await showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => AlertDialog(
-            title: const Column(
-              children: [
-                Icon(Icons.lock_clock, color: Colors.orange, size: 40),
-                SizedBox(height: 10),
-                Text("Lock Timeline?", textAlign: TextAlign.center),
-              ],
-            ),
-            content: Text(
-              "Setting $_selectedSession - $_selectedTerm is permanent.",
-              textAlign: TextAlign.center,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text("Edit"),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(),
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text(
-                  "Yes, Lock It",
-                  style: TextStyle(),
-                ),
-              ),
-            ],),
-        ) ??
-        false;
+  Future<bool> _showSessionConfirmation() {
+    return showTConfirm(
+      context,
+      icon: Icons.lock_clock_rounded,
+      title: "Lock this term?",
+      message: "Setting $_selectedSession, $_selectedTerm is permanent.",
+      confirmLabel: "Yes, lock it",
+      cancelLabel: "Edit",
+      barrierDismissible: false,
+    );
   }
 }

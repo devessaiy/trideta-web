@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 import 'package:trideta_v2/services/staff_attendance_service.dart';
 import 'qr_scan_page.dart';
@@ -145,162 +147,117 @@ class _CheckinScreenKioskState extends State<CheckinScreenKiosk> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF0F172A);
+    final d = TD.dark(context);
     return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        title: const Text('Staff Check-in'),
-        actions: [
-          if (_key != null)
-            IconButton(
-              tooltip: 'Unpair this screen',
-              icon: const Icon(Icons.link_off_rounded),
-              onPressed: _unpair,
-            ),
-        ],),
       body: SafeArea(
-        child: Center(
-          child: _loading
-              ? const CircularProgressIndicator(color: Colors.white)
-              : _key == null
-              ? _unpaired()
-              : _paired(),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(
+                title: 'Staff check-in',
+                trailing: _key != null
+                    ? TRoundButton(icon: Icons.link_off_rounded, tooltip: 'Unpair this screen', onTap: _unpair)
+                    : null,
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: _loading
+                    ? CircularProgressIndicator(color: TD.ink(d))
+                    : _key == null
+                    ? _unpaired(d)
+                    : _paired(d),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _unpaired() => Padding(
-    padding: const EdgeInsets.all(32),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.qr_code_2_rounded, color: Colors.white70, size: 90),
-        const SizedBox(height: 20),
-        const Text(
-          'This device is not paired yet',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
+  Widget _unpaired(bool d) => SingleChildScrollView(
+    padding: const EdgeInsets.all(24),
+    child: TMaxWidth(
+      maxWidth: 480,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          THero(
+            color: TD.yellow(d),
+            label: 'Not paired',
+            value: 'Pair this screen',
+            caption: "On the admin's phone open Staff attendance → Setup → Pair a check-in screen, then scan the code shown there.",
+            trailing: const TChip(icon: Icons.qr_code_2_rounded, size: 48),
           ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          "On the admin's phone, open Staff Attendance → Setup → Pair a check-in screen. Then scan the code shown there.",
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white70, fontSize: 15, height: 1.5),
-        ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: _pair,
-          icon: const Icon(Icons.qr_code_scanner_rounded),
-          label: const Text('Scan pairing code'),
-        ),
-      ],
+          const SizedBox(height: 16),
+          TButton('Scan pairing code', icon: Icons.qr_code_scanner_rounded, onPressed: _pair),
+        ],
+      ),
     ),
   );
 
-  Widget _paired() {
+  Widget _paired(bool d) {
     final s = _state;
     final status = s?['status']?.toString();
     final school = s?['school_name']?.toString() ?? '';
     Widget body;
     if (s == null) {
-      body = const CircularProgressIndicator(color: Colors.white);
+      body = CircularProgressIndicator(color: TD.ink(d));
     } else if (status == 'ok') {
       body = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: QrImageView(
-              data: s['code'].toString(),
-              size: 280,
-              backgroundColor: Colors.white,
-            ),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(32)),
+            child: QrImageView(data: s['code'].toString(), size: 280, backgroundColor: Colors.white),
           ),
           const SizedBox(height: 18),
+          TTag('New code in $_secondsLeft s', tone: TTone.info, icon: Icons.timer_outlined),
+          const SizedBox(height: 12),
           Text(
-            'New code in $_secondsLeft s',
-            style: const TextStyle(color: Colors.white70, fontSize: 15),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Open Trideta on your phone and tap Check in or Check out, then scan this code.',
+            'Open Trideta on your phone, tap Check in or Check out, then scan this code.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: 16),
+            style: TextStyle(color: TD.ink(d), fontSize: 16, height: 1.4),
           ),
         ],
       );
     } else {
       final (IconData icon, String text) = switch (status) {
-        'closed' => (
-          Icons.event_busy_rounded,
-          s['reason']?.toString() ?? 'The school is closed today.',
-        ),
-        'inactive' => (
-          Icons.power_settings_new_rounded,
-          'Staff attendance is not active for this school.',
-        ),
-        _ => (
-          Icons.link_off_rounded,
-          'This screen was unpaired by the admin. Pair it again to continue.',
-        ),
+        'closed' => (Icons.event_busy_rounded, s['reason']?.toString() ?? 'The school is closed today.'),
+        'inactive' => (Icons.power_settings_new_rounded, 'Staff attendance is not active for this school.'),
+        _ => (Icons.link_off_rounded, 'This screen was unpaired by the admin. Pair it again to continue.'),
       };
       body = Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, color: Colors.white70, size: 80),
-          const SizedBox(height: 16),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 18),
-          ),
-          if (status == 'revoked') ...[
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: _pair,
-              icon: const Icon(Icons.qr_code_scanner_rounded),
-              label: const Text('Scan pairing code'),
-            ),
-          ],
+          TEmpty(icon: icon, title: text),
+          if (status == 'revoked') TButton('Scan pairing code', icon: Icons.qr_code_scanner_rounded, onPressed: _pair),
         ],
       );
     }
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (school.isNotEmpty)
-            Text(
-              school.toUpperCase(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1,
-              ),
-            ),
-          const SizedBox(height: 6),
-          Text(
-            DateFormat('EEEE d MMMM · h:mm a').format(_now),
-            style: const TextStyle(color: Colors.white60, fontSize: 14),
-          ),
-          const SizedBox(height: 26),
-          body,
-          if (_error != null) ...[
-            const SizedBox(height: 16),
-            Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
+      child: TMaxWidth(
+        maxWidth: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (school.isNotEmpty)
+              Text(school, textAlign: TextAlign.center, style: TD.h(d, size: 22)),
+            const SizedBox(height: 6),
+            Text(DateFormat('EEEE d MMMM · h:mm a').format(_now), style: TD.u(d, size: 14)),
+            const SizedBox(height: 24),
+            body,
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              TNotice(_error!, tone: TTone.danger),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

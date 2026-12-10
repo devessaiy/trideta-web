@@ -5,7 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/screens/admin/components/id_card_designs.dart';
 import 'package:trideta_v2/screens/admin/id_card_preview_screen.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 /// Staff ID cards in the school's chosen design. The QR on the back holds the
 /// staff member's private code (TRDSTF-…), which the gate scanner reads.
@@ -113,54 +114,48 @@ class _StaffIdCardsScreenState extends State<StaffIdCardsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Staff ID Cards',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: _loading
-          ? Center(child: TridetaLoader(color: primary))
-          : _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(_error!, textAlign: TextAlign.center),
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView.separated(
-                itemCount: _staff.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (_, i) {
-                  final s = _staff[i];
-                  final photo = s['passport_url']?.toString();
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundImage:
-                          photo != null && PhotoStore.isUsable(photo)
-                          ? PhotoStore.image(photo)
-                          : null,
-                      child: photo != null && PhotoStore.isUsable(photo)
-                          ? null
-                          : const Icon(Icons.person),
+    final d = TD.dark(context);
+    if (_loading) return const TLoading(title: 'Staff ID cards');
+    return TPage(
+      title: 'Staff ID cards',
+      onRefresh: _load,
+      children: [
+        TMaxWidth(
+          child: _error != null
+              ? TEmpty(icon: Icons.cloud_off_rounded, title: 'Could not load', message: _error)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TCard(
+                      color: TD.purple(d),
+                      icon: Icons.qr_code_2_rounded,
+                      title: '${_staff.length} staff · ${IdCardDesigns.label(_design)}',
+                      subtitle: 'The QR on the back is what the gate scanner reads.',
                     ),
-                    title: Text(
-                      s['full_name']?.toString() ?? '',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text(_roleText(s)),
-                    trailing: OutlinedButton.icon(
-                      onPressed: () => _open(s),
-                      icon: const Icon(Icons.badge_rounded, size: 16),
-                      label: const Text('CARD'),
-                    ),
-                  );
-                },
-              ),
-            ),
+                    const TLabel('Staff'),
+                    if (_staff.isEmpty)
+                      const TEmpty(icon: Icons.badge_outlined, title: 'No staff yet')
+                    else
+                      TGroup(
+                        children: [
+                          for (final s in _staff)
+                            TRow(
+                              leading: TAvatar(
+                                imageUrl: PhotoStore.isUsable(s['passport_url']?.toString()) ? s['passport_url'] : null,
+                                name: s['full_name']?.toString() ?? '?',
+                                size: 44,
+                              ),
+                              title: s['full_name']?.toString() ?? '',
+                              subtitle: _roleText(s),
+                              trailing: TPill('Card', small: true, leading: const Icon(Icons.badge_rounded, size: 15), onTap: () => _open(s)),
+                              onTap: () => _open(s),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 }

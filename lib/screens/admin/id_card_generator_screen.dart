@@ -1,14 +1,11 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
-import 'package:trideta_v2/services/photo_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 // 🚨 IMPORT: Properly pulling in the unified Roster/Search components!
-import 'components/student_controls_bar.dart';
-import 'components/sticky_controls_delegate.dart';
 
 import 'id_card_preview_screen.dart'; // 🚨 Ensure this points to your preview screen
 import 'components/id_card_designs.dart';
@@ -353,583 +350,234 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
           ? _officialClassOrder.first
           : 'JSS 1',
     };
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 640),
+    showTSheet(
+      context,
       builder: (ctx) {
-        final primary = Theme.of(ctx).primaryColor;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "ID Card Design",
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  !_isAdmin
-                      ? "Only the school admin can change the design."
-                      : _hasDesignFeature
-                      ? "Every design has the attendance QR code on the back."
-                      : "Confetti and Lanyard Badge are available on the Premium and Enterprise plans. Contact Trideta to upgrade.",
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 300,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      for (final id in IdCardDesigns.all)
-                        _designOption(ctx, id, sample, primary),
-                    ],
-                  ),
-                ),
-              ],
+        final d = TD.dark(ctx);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text("ID card design", style: TD.h(d, size: 20)),
+            const SizedBox(height: 4),
+            Text(
+              !_isAdmin
+                  ? "Only the school admin can change the design."
+                  : _hasDesignFeature
+                  ? "Every design has the attendance QR code on the back."
+                  : "Confetti and Lanyard Badge come with the Premium and Enterprise plans. Contact Trideta to upgrade.",
+              style: TD.u(d, size: 13.5),
             ),
-          ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 300,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [for (final id in IdCardDesigns.all) _designOption(ctx, id, sample, TD.ink(d))],
+              ),
+            ),
+          ],
         );
-      },);
+      },
+    );
   }
 
-  Widget _designOption(
-    BuildContext ctx,
-    String id,
-    Map<String, dynamic> sample,
-    Color primary,
-  ) {
+  Widget _designOption(BuildContext ctx, String id, Map<String, dynamic> sample, Color primary) {
+    final d = TD.dark(ctx);
     final selected = id == _design;
     final locked = IdCardDesigns.isPremium(id) && !_hasDesignFeature;
     final enabled = _isAdmin && !locked;
     return Padding(
-      padding: const EdgeInsets.only(right: 14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: enabled
-            ? () {
-                Navigator.pop(ctx);
-                _saveDesign(id);
-              }
-            : null,
-        child: Container(
-          width: 250,
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected ? primary : Colors.grey.withValues(alpha: 0.3),
-              width: selected ? 2.5 : 1,
-            ),
-          ),
-          child: Column(
-            children: [
-              Expanded(
-                child: Opacity(
-                  opacity: locked ? 0.45 : 1,
-                  child: FittedBox(
-                    child: TridetaIdCard(
-                      student: sample,
-                      schoolName: _schoolName,
-                      schoolAddress: _schoolAddress,
-                      schoolPhone: _schoolPhone,
-                      schoolEmail: _schoolEmail,
-                      brandColorHex: _brandColorHex,
-                      design: id,
-                      logoUrl: _logoUrl,
-                      session: _session,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  if (locked)
-                    Icon(
-                      Icons.workspace_premium_rounded,
-                      size: 16,
-                      color: Colors.amber.shade700,
-                    ),
-                  if (selected)
-                    Icon(Icons.check_circle_rounded, size: 16, color: primary),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      IdCardDesigns.label(id) +
-                          (locked ? "  ·  Premium" : ""),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                IdCardDesigns.description(id),
-                maxLines: 2,
-                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ignore: unused_element
-  void _generateBulkIdCards() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          "Bulk A4 generation is currently being updated to the new design system. Please download cards individually for now.",
-        ),
-        backgroundColor: Colors.orange,
-      ),
-    );
-  }
-
-  // ============================================================================
-  // 🚨 UNIFIED UI BUILDERS (WhatsApp Style)
-  // ============================================================================
-  Widget _buildClassListItem(
-    String className,
-    int count,
-    String formMaster,
-    Color primaryColor,
-    bool isDark,
-  ) {
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedClassFilter = className;
-          _searchQuery = "";
-        });
-        _filterAndSortStudents();
-      },
-      child: Column(
-        children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 8,
-            ),
-            leading: CircleAvatar(
-              radius: 26,
-              backgroundColor: primaryColor.withValues(alpha: 0.1),
-              child: Icon(Icons.groups_rounded, color: primaryColor, size: 28),
-            ),
-            title: Text(
-              className,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            subtitle: Row(
+      padding: const EdgeInsets.only(right: 12),
+      child: Material(
+        color: selected ? TD.mint(d) : TD.bg(d),
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: enabled
+              ? () {
+                  Navigator.pop(ctx);
+                  _saveDesign(id);
+                }
+              : null,
+          child: Container(
+            width: 250,
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.person_outline_rounded,
-                  size: 14,
-                  color: Colors.grey.shade500,
-                ),
-                const SizedBox(width: 4),
                 Expanded(
-                  child: Text(
-                    formMaster,
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontWeight: FontWeight.w500,
-                      fontSize: 13,
+                  child: Center(
+                    child: Opacity(
+                      opacity: locked ? 0.45 : 1,
+                      child: FittedBox(
+                        child: TridetaIdCard(
+                          student: sample,
+                          schoolName: _schoolName,
+                          schoolAddress: _schoolAddress,
+                          schoolPhone: _schoolPhone,
+                          schoolEmail: _schoolEmail,
+                          brandColorHex: _brandColorHex,
+                          design: id,
+                          logoUrl: _logoUrl,
+                          session: _session,
+                        ),
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ],
-            ),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  "$count",
-                  style: TextStyle(
-                    color: primaryColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(IdCardDesigns.label(id), style: TD.t(d).copyWith(fontSize: 14.5)),
+                    if (locked) const TTag("Premium", tone: TTone.warning),
+                    if (selected) const TTag("In use", tone: TTone.success),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  "Students",
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 10),
-                ),
+                const SizedBox(height: 2),
+                Text(IdCardDesigns.description(id), maxLines: 2, overflow: TextOverflow.ellipsis, style: TD.u(d, size: 12)),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: 76, right: 20),
-            child: Divider(
-              height: 1,
-              color: TD.line(isDark),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+
+  final TextEditingController _searchCtl = TextEditingController();
+
+  static const _sorts = ['First Name A-Z', 'First Name Z-A', 'Date Added (Newest)', 'Date Added (Oldest)'];
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
+    final bool isDark = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "ID cards");
 
-    // 🚨 Premium Material Matte Background
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
-
-    bool isDesktop = MediaQuery.of(context).size.width > 800;
-    double horizontalPadding = isDesktop ? 30.0 : 16.0;
-
-    List<String> classesToShow = List.from(_officialClassOrder);
-    int unassignedCount = _allStudentsUnfiltered.where((s) {
+    final List<String> classesToShow = List.from(_officialClassOrder);
+    final int unassignedCount = _allStudentsUnfiltered.where((s) {
       final cl = s['class_level']?.toString();
       return cl == null || cl.isEmpty || !_officialClassOrder.contains(cl);
     }).length;
+    if (unassignedCount > 0 && !classesToShow.contains('Unassigned')) classesToShow.add('Unassigned');
 
-    if (unassignedCount > 0) {
-      if (!classesToShow.contains('Unassigned')) {
-        classesToShow.add('Unassigned');
-      }
-    }
+    final bool showingClasses = _selectedClassFilter == 'All Classes' && _searchQuery.isEmpty;
 
-    Widget rosterContent = CustomScrollView(
-      slivers: [
-        if (_isLoading)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 50.0),
-              child: Center(child: TridetaLoader(color: primaryColor)),
-            ),
-          )
-        else ...[
-          // ─── GLOBAL STICKY CONTROLS (ALWAYS VISIBLE FOR GLOBAL SEARCH) ───
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: StickyControlsDelegate(
-              bgColor: bgColor,
-              height: isDesktop ? 80.0 : 170.0,
-              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-              child: StudentControlsBar(
-                primaryColor: primaryColor,
-                isDark: isDark,
-                isDesktop: isDesktop,
-                searchQuery: _searchQuery,
-                selectedClassFilter: _selectedClassFilter,
-                selectedSort: _selectedSort,
-                availableClasses: _availableClasses,
-                onSearchChanged: (val) {
-                  setState(() => _searchQuery = val);
+    return TPage(
+      title: "ID cards",
+      trailing: TRoundButton(
+        icon: Icons.palette_outlined,
+        tooltip: "Card design: ${IdCardDesigns.label(_design)}",
+        onTap: _showDesignPicker,
+      ),
+      children: [
+        TMaxWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TCard(
+                color: TD.purple(isDark),
+                icon: Icons.palette_outlined,
+                title: "Design · ${IdCardDesigns.label(_design)}",
+                subtitle: "Tap to see or change the card design",
+                trailing: const TPill("Change"),
+                onTap: _showDesignPicker,
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TSearchField(
+                      controller: _searchCtl,
+                      hint: "Search every student",
+                      onChanged: (val) {
+                        setState(() => _searchQuery = val);
+                        _filterAndSortStudents();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  PopupMenuButton<String>(
+                    tooltip: "Sort",
+                    onSelected: (v) {
+                      setState(() => _selectedSort = v);
+                      _filterAndSortStudents();
+                    },
+                    itemBuilder: (_) => [
+                      for (final s in _sorts) CheckedPopupMenuItem(value: s, checked: s == _selectedSort, child: Text(s)),
+                    ],
+                    child: const IgnorePointer(child: TRoundButton(icon: Icons.sort_rounded)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TChoiceRow(
+                options: _availableClasses,
+                selected: _selectedClassFilter,
+                onSelected: (v) {
+                  setState(() => _selectedClassFilter = v);
                   _filterAndSortStudents();
                 },
-                onClassChanged: (newValue) {
-                  if (newValue != null) {
-                    setState(() {
-                      _selectedClassFilter = newValue;
-                    });
-                    _filterAndSortStudents();
-                  }
-                },
-                onSortChanged: (newValue) {
-                  if (newValue != null) {
-                    setState(() => _selectedSort = newValue);
-                    _filterAndSortStudents();
-                  }
-                },
               ),
-            ),
-          ),
-
-          // ─── CLASS NAVIGATION HEADER (Only when drilled into a specific class) ───
-          if (_selectedClassFilter != 'All Classes')
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: horizontalPadding,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    InkWell(
+              const SizedBox(height: 6),
+              if (showingClasses) ...[
+                const TLabel("Pick a class"),
+                for (int i = 0; i < classesToShow.length; i++)
+                  Builder(builder: (_) {
+                    final className = classesToShow[i];
+                    final int count = className == 'Unassigned'
+                        ? unassignedCount
+                        : _allStudentsUnfiltered.where((s) => s['class_level'] == className).length;
+                    return TCard(
+                      color: TD.pastel(i, isDark),
+                      icon: Icons.groups_rounded,
+                      title: className,
+                      subtitle: _formMasters[className] ?? 'No class teacher',
+                      trailing: TPill("$count"),
                       onTap: () {
+                        _searchCtl.clear();
                         setState(() {
-                          _selectedClassFilter = 'All Classes';
+                          _selectedClassFilter = className;
                           _searchQuery = "";
                         });
                         _filterAndSortStudents();
                       },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: primaryColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.arrow_back_rounded,
-                              color: primaryColor,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              "Classes",
-                              style: TextStyle(
-                                color: primaryColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Text(
-                        "$_selectedClassFilter Roster",
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 18,
-                          color: textColor,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // ─── STATE 1: CLASS ROSTER LIST (No Global Search & No Class Selected) ───
-          if (_selectedClassFilter == 'All Classes' &&
-              _searchQuery.isEmpty) ...[
-            SliverPadding(
-              padding: EdgeInsets.symmetric(
-                horizontal: horizontalPadding,
-                vertical: 10,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: Text(
-                  "Select a Class to Generate ID Cards",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Colors.grey.shade500,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.zero,
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  String className = classesToShow[index];
-                  int count;
-                  if (className == 'Unassigned') {
-                    count = unassignedCount;
-                  } else {
-                    count = _allStudentsUnfiltered
-                        .where((s) => s['class_level'] == className)
-                        .length;
-                  }
-                  String formMaster =
-                      _formMasters[className] ?? 'No Form Master';
-
-                  return _buildClassListItem(
-                    className,
-                    count,
-                    formMaster,
-                    primaryColor,
-                    isDark,
-                  );
-                }, childCount: classesToShow.length),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 50)),
-          ]
-          // ─── STATE 2: STUDENT LIST (Global Search Results OR Class Drill-Down) ───
-          else ...[
-            SliverPadding(
-              padding: const EdgeInsets.only(bottom: 50.0),
-              sliver: _students.isEmpty
-                  ? SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 50.0),
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.search_off_rounded,
-                                size: 80,
-                                color: Colors.grey.shade300,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                _searchQuery.isEmpty
-                                    ? "No Students in this class"
-                                    : "No Students Found",
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: textColor,
-                                ),
-                              ),
-                            ],
+                    );
+                  }),
+              ] else ...[
+                TLabel(_searchQuery.isNotEmpty ? "Results · ${_students.length}" : "$_selectedClassFilter · ${_students.length}"),
+                if (_students.isEmpty)
+                  TEmpty(icon: Icons.search_off_rounded, title: _searchQuery.isEmpty ? "No students in this class" : "No students found")
+                else
+                  TGroup(
+                    children: [
+                      for (final student in _students)
+                        TRow(
+                          leading: TAvatar(
+                            imageUrl: student['passport_url'],
+                            name: "${student['first_name']} ${student['last_name']}",
+                            size: 44,
                           ),
+                          title: "${student['first_name']} ${student['last_name']}",
+                          subtitle: _searchQuery.isNotEmpty
+                              ? "${student['class_level']} · ${student['admission_no'] ?? 'No ID'}"
+                              : "${student['admission_no'] ?? 'No ID'}",
+                          trailing: TPill(
+                            "Card",
+                            small: true,
+                            leading: const Icon(Icons.badge_rounded, size: 15),
+                            onTap: _isGenerating ? null : () => _generateIndividualId(student),
+                          ),
+                          onTap: _isGenerating ? null : () => _generateIndividualId(student),
                         ),
-                      ),
-                    )
-                  : SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final student = _students[index];
-                        final String fullName =
-                            "${student['first_name']} ${student['last_name']}";
-                        final String? photoUrl = student['passport_url'];
-
-                        return Column(
-                          children: [
-                            ListTile(
-                              contentPadding: EdgeInsets.symmetric(
-                                horizontal: horizontalPadding,
-                                vertical: 8,
-                              ),
-                              leading: CircleAvatar(
-                                radius: 24,
-                                backgroundColor: primaryColor.withValues(
-                                  alpha: 0.1,
-                                ),
-                                backgroundImage:
-                                    photoUrl != null && photoUrl.isNotEmpty
-                                    ? PhotoStore.image(photoUrl)
-                                    : null,
-                                child: photoUrl == null || photoUrl.isEmpty
-                                    ? Icon(
-                                        Icons.person_rounded,
-                                        color: primaryColor,
-                                      )
-                                    : null,
-                              ),
-                              title: Text(
-                                fullName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  // 🚨 Dynamically show the class level if searching globally
-                                  _searchQuery.isNotEmpty
-                                      ? "${student['class_level']} • ID: ${student['admission_no'] ?? 'N/A'}"
-                                      : "ID: ${student['admission_no'] ?? 'N/A'}",
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: TD.muted(isDark),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              trailing: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  side: BorderSide(
-                                    color: primaryColor.withValues(alpha: 0.5),
-                                    width: 1.5,
-                                  ),),
-                                onPressed: _isGenerating
-                                    ? null
-                                    : () => _generateIndividualId(student),
-                                icon: const Icon(Icons.badge_rounded, size: 16),
-                                label: const Text(
-                                  "CARD",
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: EdgeInsets.only(
-                                left: horizontalPadding + 64,
-                                right: horizontalPadding,
-                              ),
-                              child: Divider(
-                                height: 1,
-                                color: TD.line(isDark),
-                              ),
-                            ),
-                          ],
-                        );
-                      }, childCount: _students.length),
-                    ),
-            ),
-          ],
-        ],
-      ],
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "ID Card Generator",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        actions: [
-          if (!_isLoading)
-            IconButton(
-              tooltip: "Card design: ${IdCardDesigns.label(_design)}",
-              icon: const Icon(Icons.palette_rounded),
-              onPressed: _showDesignPicker,
-            ),
-        ],),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
-                    ),
+                    ],
                   ),
-                  child: rosterContent,
-                ),
-              ),
-            );
-          } else {
-            return rosterContent;
-          }
-        },
-      ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

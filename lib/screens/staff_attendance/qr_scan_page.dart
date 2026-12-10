@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 /// Full-screen camera that returns the first QR it reads (or null).
 /// [accept] filters what counts, so a wrong QR shows a hint instead.
@@ -48,7 +50,7 @@ class _QrScanPageState extends State<QrScanPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(widget.wrongCodeMessage),
-            backgroundColor: Colors.orange,
+            backgroundColor: TD.warning(false),
           ),
         );
       }
@@ -59,18 +61,48 @@ class _QrScanPageState extends State<QrScanPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: Text(widget.title),),
       body: Stack(
         children: [
           MobileScanner(controller: _controller, onDetect: _onDetect),
           Center(
             child: Container(
-              width: 240,
-              height: 240,
+              width: 250,
+              height: 250,
               decoration: BoxDecoration(
                 border: Border.all(color: Colors.white, width: 3),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(32),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(
+                children: [
+                  TRoundButton(
+                    icon: Icons.arrow_back_rounded,
+                    background: Colors.black54,
+                    color: Colors.white,
+                    tooltip: 'Back',
+                    onTap: () => Navigator.maybePop(context),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  TRoundButton(
+                    icon: Icons.flashlight_on_rounded,
+                    background: Colors.black54,
+                    color: Colors.white,
+                    tooltip: 'Torch',
+                    onTap: () => _controller.toggleTorch(),
+                  ),
+                ],
               ),
             ),
           ),
@@ -78,13 +110,16 @@ class _QrScanPageState extends State<QrScanPage> {
             left: 24,
             right: 24,
             bottom: 40,
-            child: Text(
-              widget.hint,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
+            child: SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(24)),
+                child: Text(
+                  widget.hint,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600, height: 1.4),
+                ),
               ),
             ),
           ),

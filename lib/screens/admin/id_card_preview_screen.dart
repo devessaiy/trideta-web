@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:screenshot/screenshot.dart';
 
 import 'package:pdf/pdf.dart';
@@ -137,61 +139,59 @@ class _IdCardPreviewScreenState extends State<IdCardPreviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final d = TD.dark(context);
     return Scaffold(
-      backgroundColor: Colors.grey[200],
-      appBar: AppBar(
-        title: const Text(
-          "ID Card Preview",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: const Color(0xFF007ACC),
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: FittedBox(
-            fit: BoxFit.contain,
-            child: Screenshot(
-              controller: _screenshotController,
-              child: TridetaIdCard(
-                student: widget.student,
-                schoolName: widget.schoolName,
-                schoolAddress: widget.schoolAddress,
-                schoolPhone: widget.schoolPhone,
-                schoolEmail: widget.schoolEmail,
-                brandColorHex: widget.brandColorHex,
-                design: widget.design,
-                logoUrl: widget.logoUrl,
-                session: widget.session,
-                roleLabel: widget.roleLabel,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(title: "ID card"),
+            ),
+            Expanded(
+              child: Center(
+                child: Container(
+                  margin: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: TD.card(d), borderRadius: BorderRadius.circular(32)),
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: Screenshot(
+                      controller: _screenshotController,
+                      child: TridetaIdCard(
+                        student: widget.student,
+                        schoolName: widget.schoolName,
+                        schoolAddress: widget.schoolAddress,
+                        schoolPhone: widget.schoolPhone,
+                        schoolEmail: widget.schoolEmail,
+                        brandColorHex: widget.brandColorHex,
+                        design: widget.design,
+                        logoUrl: widget.logoUrl,
+                        session: widget.session,
+                        roleLabel: widget.roleLabel,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(20),
-        color: Colors.white,
-        child: ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF007ACC),
-            padding: const EdgeInsets.symmetric(vertical: 15),
-          ),
-          onPressed: _isSaving ? null : _downloadFullIdCard,
-          icon: _isSaving
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: TMaxWidth(
+                  maxWidth: 520,
+                  child: TButton(
+                    _isSaving ? "Making the PDF…" : "Download A4 print sheet",
+                    icon: Icons.picture_as_pdf_rounded,
+                    loading: _isSaving,
+                    onPressed: _isSaving ? null : _downloadFullIdCard,
                   ),
-                )
-              : const Icon(Icons.picture_as_pdf, color: Colors.white),
-          label: Text(
-            _isSaving ? "Generating A4 PDF..." : "Download A4 Print Sheet",
-            style: const TextStyle(color: Colors.white, fontSize: 16),
-          ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

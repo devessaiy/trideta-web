@@ -8,7 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/services/staff_attendance_service.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'qr_scan_page.dart';
 import 'staff_id_cards_screen.dart';
 
@@ -161,99 +161,66 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
       'Staff member';
 
   // ---------------------------------------------------------------------------
+  int _tab = 0;
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = TD.bg(isDark);
-    final text = TD.ink(isDark);
-    final primary = Theme.of(context).primaryColor;
+    final d = TD.dark(context);
+    if (_loading) return const TLoading(title: 'Staff attendance');
 
-    if (_loading) {
-      return Scaffold(
-        backgroundColor: bg,
-        body: Center(child: TridetaLoader(color: primary)),
-      );
-    }
     final s = _status;
     if (_loadError != null || s == null || !s.active) {
-      return Scaffold(
-        backgroundColor: bg,
-        appBar: _bar('Staff Attendance', bg, text, null),
-        body: RefreshIndicator(
-          onRefresh: _load,
-          child: ListView(
-            padding: const EdgeInsets.all(28),
+      final premium = s != null && !s.premium;
+      return TPage(
+        title: 'Staff attendance',
+        onRefresh: _load,
+        children: [
+          TMaxWidth(
+            child: THero(
+              color: premium ? TD.purple(d) : TD.yellow(d),
+              label: premium ? 'Premium feature' : 'Not switched on',
+              value: premium ? 'Upgrade to use' : 'Coming soon',
+              caption: _loadError ??
+                  (premium
+                      ? 'Staff attendance comes with the Premium and Enterprise plans. Contact Trideta to upgrade.'
+                      : 'Staff attendance has not been activated for your school yet. Contact Trideta IT Support to switch it on.'),
+              trailing: TChip(icon: premium ? Icons.workspace_premium_rounded : Icons.hourglass_top_rounded, size: 48),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final tabs = ['Register', 'Gate', _pendingPhones.isEmpty ? 'Phones' : 'Phones ${_pendingPhones.length}', 'Setup'];
+    return TPage(
+      title: 'Staff attendance',
+      onRefresh: () async {
+        await _loadDay();
+        await _loadPhones();
+        if (mounted) setState(() {});
+      },
+      children: [
+        TMaxWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 40),
-              Icon(
-                s != null && !s.premium
-                    ? Icons.workspace_premium_rounded
-                    : Icons.hourglass_top_rounded,
-                size: 72,
-                color: Colors.amber.shade700,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _loadError ??
-                    (s != null && !s.premium
-                        ? 'Staff attendance is available on the Premium and Enterprise plans. Contact Trideta to upgrade.'
-                        : 'Staff attendance has not been activated for your school yet. Contact Trideta IT Support to switch it on.'),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, color: text, height: 1.5),
-              ),
+              TSegmented(labels: tabs, index: _tab, onChanged: (i) => setState(() => _tab = i)),
+              const SizedBox(height: 14),
+              ...switch (_tab) {
+                0 => _registerTab(d),
+                1 => _gateTab(d),
+                2 => _phonesTab(d),
+                _ => _setupTab(d),
+              },
             ],
           ),
         ),
-      );
-    }
-
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        backgroundColor: bg,
-        appBar: _bar(
-          'Staff Attendance',
-          bg,
-          text,
-          TabBar(
-            isScrollable: true,
-            tabs: [
-              const Tab(text: 'Register'),
-              const Tab(text: 'Gate scan'),
-              Tab(
-                text: _pendingPhones.isEmpty
-                    ? 'Phones'
-                    : 'Phones (${_pendingPhones.length})',
-              ),
-              const Tab(text: 'Setup'),
-            ],),
-        ),
-        body: TabBarView(
-          children: [
-            _registerTab(isDark, text, primary),
-            _gateTab(text, primary),
-            _phonesTab(text),
-            _setupTab(text, primary),
-          ],
-        ),
-      ),
+      ],
     );
   }
 
-  PreferredSizeWidget _bar(
-    String title,
-    Color bg,
-    Color text,
-    PreferredSizeWidget? bottom,
-  ) => AppBar(
-    title: Text(
-      title,
-      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-    ),
-    bottom: bottom,);
-
   // --- Register --------------------------------------------------------------
-  Widget _registerTab(bool isDark, Color text, Color primary) {
+  List<Widget> _registerTab(bool d) {
     final weekday = DateFormat('EEEE').format(_day);
     final closed = _offDays.contains(weekday);
     final isToday = _dayKey(_day) == _dayKey(DateTime.now());
@@ -263,100 +230,74 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
       final inAt = _ts(r?['check_in_at']);
       if (inAt != null) present++;
       if (_isLate(inAt)) late++;
-      if (r != null &&
-          (r['flags'] as List?)?.isNotEmpty == true &&
-          r['review_status'] == null) {
+      if (r != null && (r['flags'] as List?)?.isNotEmpty == true && r['review_status'] == null) {
         flagged++;
       }
     }
     final absent = closed ? 0 : _staff.length - present;
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        await _loadDay();
-        if (mounted) setState(() {});
-      },
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+    return [
+      Row(
         children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: () => _changeDay(-1),
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-              Expanded(
-                child: Text(
-                  isToday
-                      ? 'Today · ${DateFormat('EEE d MMM').format(_day)}'
-                      : DateFormat('EEEE d MMMM yyyy').format(_day),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+          TRoundButton(icon: Icons.chevron_left_rounded, tooltip: 'Previous day', onTap: () => _changeDay(-1)),
+          Expanded(
+            child: Column(
+              children: [
+                Text(
+                  isToday ? 'Today' : DateFormat('EEEE').format(_day),
+                  style: TD.t(d).copyWith(fontSize: 16),
                 ),
-              ),
-              IconButton(
-                onPressed: isToday ? null : () => _changeDay(1),
-                icon: const Icon(Icons.chevron_right_rounded),
-              ),
-            ],
-          ),
-          if (closed)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text(
-                'Not a school day.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey),
-              ),
+                Text(DateFormat('d MMMM yyyy').format(_day), style: TD.u(d, size: 12.5)),
+              ],
             ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _chip('Present', present, Colors.green),
-              _chip('Late', late, Colors.orange),
-              _chip('Absent', absent, Colors.redAccent),
-              _chip('To review', flagged, Colors.purple),
-            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Late means after ${_start.format(context)}.',
-            style: const TextStyle(fontSize: 11, color: Colors.grey),
+          Opacity(
+            opacity: isToday ? 0.35 : 1,
+            child: TRoundButton(icon: Icons.chevron_right_rounded, tooltip: 'Next day', onTap: isToday ? null : () => _changeDay(1)),
           ),
-          const SizedBox(height: 10),
-          if (_staff.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(30),
-              child: Text(
-                'No staff accounts yet.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          for (final st in _staff) _registerRow(st, isDark, text, closed),
         ],
       ),
-    );
+      const SizedBox(height: 12),
+      if (closed) ...[
+        const TNotice('Not a school day.', tone: TTone.info, icon: Icons.event_busy_rounded),
+        const SizedBox(height: 10),
+      ],
+      Row(
+        children: [
+          _stat(d, 'Present', present, TD.mint(d)),
+          const SizedBox(width: 8),
+          _stat(d, 'Late', late, TD.yellow(d)),
+          const SizedBox(width: 8),
+          _stat(d, 'Absent', absent, TD.red(d)),
+          const SizedBox(width: 8),
+          _stat(d, 'Review', flagged, TD.purple(d)),
+        ],
+      ),
+      const SizedBox(height: 6),
+      Text('Late means after ${_start.format(context)}.', style: TD.u(d, size: 12)),
+      const TLabel('Staff'),
+      if (_staff.isEmpty)
+        const TEmpty(icon: Icons.groups_outlined, title: 'No staff accounts yet')
+      else
+        TGroup(children: [for (final st in _staff) _registerRow(st, d, closed)]),
+    ];
   }
 
-  Widget _chip(String label, int n, Color c) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-    decoration: BoxDecoration(
-      color: c.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      '$label  $n',
-      style: TextStyle(color: c, fontWeight: FontWeight.bold, fontSize: 12),
+  Widget _stat(bool d, String label, int n, Color bg) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        children: [
+          Text('$n', style: TD.h(d, size: 20)),
+          const SizedBox(height: 2),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: TD.ink(d))),
+        ],
+      ),
     ),
   );
 
-  Widget _registerRow(
-    Map<String, dynamic> st,
-    bool isDark,
-    Color text,
-    bool closed,
-  ) {
+  Widget _registerRow(Map<String, dynamic> st, bool d, bool closed) {
     final id = st['id'].toString();
     final r = _records[id];
     final inAt = _ts(r?['check_in_at']);
@@ -367,195 +308,148 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
     final photo = st['passport_url']?.toString();
 
     String sub;
-    Color subColor = Colors.grey;
+    Widget? tag;
     if (inAt == null) {
-      sub = closed ? '—' : 'Absent';
-      if (!closed) subColor = Colors.redAccent;
+      sub = closed ? 'No school' : 'Not checked in';
+      if (!closed) tag = const TTag('Absent', tone: TTone.danger);
     } else {
       sub = 'In ${_time.format(inAt)}';
       if (outAt != null) sub += ' · Out ${_time.format(outAt)}';
-      if (_isLate(inAt)) {
-        sub += ' · Late';
-        subColor = Colors.orange;
-      } else {
-        subColor = Colors.green;
-      }
+      tag = _isLate(inAt) ? const TTag('Late', tone: TTone.warning) : const TTag('Present', tone: TTone.success);
     }
+    final notes = [
+      if (flags.contains('self_check')) 'Self check-in${review == null ? ' · to review' : ' · $review'}',
+      if (corrected) 'Corrected: ${r?['correction_reason'] ?? ''}',
+    ];
+    if (notes.isNotEmpty) sub += '\n${notes.join(' · ')}';
 
-    return Card(
-      color: TD.card(isDark),
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundImage: photo != null && PhotoStore.isUsable(photo)
-              ? PhotoStore.image(photo)
-              : null,
-          child: photo != null && PhotoStore.isUsable(photo)
-              ? null
-              : const Icon(Icons.person),
-        ),
-        title: Text(
-          st['full_name']?.toString() ?? '',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              sub,
-              style: TextStyle(color: subColor, fontWeight: FontWeight.w600),
-            ),
-            if (flags.contains('self_check') || corrected)
-              Text(
-                [
-                  if (flags.contains('self_check'))
-                    'Self check-in${review == null ? ' · to review' : ' · $review'}',
-                  if (corrected) 'Corrected: ${r?['correction_reason'] ?? ''}',
-                ].join('  ·  '),
-                style: const TextStyle(fontSize: 11, color: Colors.purple),
-              ),
-          ],
-        ),
-        trailing: _isAdmin ? const Icon(Icons.more_vert_rounded) : null,
-        onTap: _isAdmin ? () => _rowActions(st, r) : null,
-      ),);
+    return TRow(
+      leading: TAvatar(imageUrl: PhotoStore.isUsable(photo) ? photo : null, name: st['full_name']?.toString() ?? '?', size: 44),
+      title: st['full_name']?.toString() ?? '',
+      subtitle: sub,
+      subtitleLines: 3,
+      trailing: tag,
+      chevron: false,
+      onTap: _isAdmin ? () => _rowActions(st, r) : null,
+    );
   }
 
-  Future<void> _rowActions(
-    Map<String, dynamic> st,
-    Map<String, dynamic>? r,
-  ) async {
+  Future<void> _rowActions(Map<String, dynamic> st, Map<String, dynamic>? r) async {
     final flags = List<String>.from((r?['flags'] as List?) ?? const []);
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
+    final action = await showTSheet<String>(
+      context,
+      builder: (ctx) {
+        final d = TD.dark(ctx);
+        return Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              title: Text(
-                st['full_name']?.toString() ?? '',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text(DateFormat('EEEE d MMMM').format(_day)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_calendar_rounded),
-              title: const Text('Correct times'),
-              subtitle: const Text('A reason is required and kept'),
-              onTap: () => Navigator.pop(ctx, 'correct'),
-            ),
-            if (r != null && flags.isNotEmpty && r['review_status'] == null) ...[
-              ListTile(
-                leading: const Icon(
-                  Icons.check_circle_rounded,
-                  color: Colors.green,
+            Text(st['full_name']?.toString() ?? '', style: TD.h(d, size: 20)),
+            const SizedBox(height: 2),
+            Text(DateFormat('EEEE d MMMM').format(_day), style: TD.u(d, size: 13.5)),
+            const SizedBox(height: 14),
+            TGroup(
+              color: TD.bg(d),
+              children: [
+                TRow(
+                  icon: Icons.edit_calendar_rounded,
+                  title: 'Correct times',
+                  subtitle: 'A reason is needed and kept',
+                  onTap: () => Navigator.pop(ctx, 'correct'),
                 ),
-                title: const Text('Accept self check-in'),
-                onTap: () => Navigator.pop(ctx, 'accept'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.cancel_rounded, color: Colors.red),
-                title: const Text('Reject self check-in'),
-                onTap: () => Navigator.pop(ctx, 'reject'),
-              ),
-            ],
+                if (r != null && flags.isNotEmpty && r['review_status'] == null) ...[
+                  TRow(
+                    leading: TChip(icon: Icons.check_rounded, background: TD.mint(d), color: TD.success(d)),
+                    title: 'Accept self check-in',
+                    onTap: () => Navigator.pop(ctx, 'accept'),
+                  ),
+                  TRow(
+                    leading: TChip(icon: Icons.close_rounded, background: TD.red(d), color: TD.danger(d)),
+                    title: 'Reject self check-in',
+                    titleColor: TD.danger(d),
+                    onTap: () => Navigator.pop(ctx, 'reject'),
+                  ),
+                ],
+              ],
+            ),
           ],
-        ),
-      ),
+        );
+      },
     );
     if (action == null) return;
     if (action == 'correct') {
       await _correct(st, r);
     } else {
       await _call(
-        () => _db.rpc(
-          'review_staff_attendance',
-          params: {'p_id': r!['id'], 'p_accept': action == 'accept'},
-        ),
+        () => _db.rpc('review_staff_attendance', params: {'p_id': r!['id'], 'p_accept': action == 'accept'}),
         action == 'accept' ? 'Accepted.' : 'Rejected.',
       );
     }
   }
 
-  Future<void> _correct(
-    Map<String, dynamic> st,
-    Map<String, dynamic>? r,
-  ) async {
-    TimeOfDay? inT = _ts(r?['check_in_at']) == null
-        ? null
-        : TimeOfDay.fromDateTime(_ts(r?['check_in_at'])!);
-    TimeOfDay? outT = _ts(r?['check_out_at']) == null
-        ? null
-        : TimeOfDay.fromDateTime(_ts(r?['check_out_at'])!);
+  Future<void> _correct(Map<String, dynamic> st, Map<String, dynamic>? r) async {
+    TimeOfDay? inT = _ts(r?['check_in_at']) == null ? null : TimeOfDay.fromDateTime(_ts(r?['check_in_at'])!);
+    TimeOfDay? outT = _ts(r?['check_out_at']) == null ? null : TimeOfDay.fromDateTime(_ts(r?['check_out_at'])!);
     final reason = TextEditingController();
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: Text('Correct ${st['full_name'] ?? ''}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Check-in'),
-                trailing: Text(inT?.format(ctx) ?? 'None'),
-                onTap: () async {
-                  final t = await showTimePicker(
-                    context: ctx,
-                    initialTime: inT ?? _start,
-                  );
-                  if (t != null) setD(() => inT = t);
-                },
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Check-out'),
-                trailing: Text(outT?.format(ctx) ?? 'None'),
-                onTap: () async {
-                  final t = await showTimePicker(
-                    context: ctx,
-                    initialTime: outT ?? const TimeOfDay(hour: 14, minute: 0),
-                  );
-                  if (t != null) setD(() => outT = t);
-                },
-              ),
-              TextField(
-                controller: reason,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Reason (required)',
-                  border: OutlineInputBorder(),
+        builder: (ctx, setD) {
+          final d = TD.dark(ctx);
+          return TDialog(
+            icon: Icons.edit_calendar_rounded,
+            title: 'Correct ${st['full_name'] ?? ''}',
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TGroup(
+                  color: TD.bg(d),
+                  children: [
+                    TRow(
+                      icon: Icons.login_rounded,
+                      title: 'Check-in',
+                      trailing: TPill(inT?.format(ctx) ?? 'None', small: true),
+                      chevron: false,
+                      onTap: () async {
+                        final t = await showTimePicker(context: ctx, initialTime: inT ?? _start);
+                        if (t != null) setD(() => inT = t);
+                      },
+                    ),
+                    TRow(
+                      icon: Icons.logout_rounded,
+                      title: 'Check-out',
+                      trailing: TPill(outT?.format(ctx) ?? 'None', small: true),
+                      chevron: false,
+                      onTap: () async {
+                        final t = await showTimePicker(context: ctx, initialTime: outT ?? const TimeOfDay(hour: 14, minute: 0));
+                        if (t != null) setD(() => outT = t);
+                      },
+                    ),
+                  ],
                 ),
-                maxLines: 2,
-              ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reason,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(labelText: 'Reason (required)', fillColor: TD.bg(d)),
+                  maxLines: 2,
+                ),
+              ],
+            ),
+            actions: [
+              Expanded(child: TButton('Cancel', secondary: true, height: 52, onPressed: () => Navigator.pop(ctx, false))),
+              const SizedBox(width: 10),
+              Expanded(child: TButton('Save', height: 52, onPressed: () => Navigator.pop(ctx, true))),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
     if (ok != true) return;
-    String? iso(TimeOfDay? t) => t == null
-        ? null
-        : DateTime(
-            _day.year,
-            _day.month,
-            _day.day,
-            t.hour,
-            t.minute,
-          ).toUtc().toIso8601String();
+    String? iso(TimeOfDay? t) =>
+        t == null ? null : DateTime(_day.year, _day.month, _day.day, t.hour, t.minute).toUtc().toIso8601String();
     await _call(
       () => _db.rpc(
         'correct_staff_attendance',
@@ -578,75 +472,51 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
       await _loadPhones();
       if (!mounted) return;
       setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(okMsg)),
-      );
+      showTSnack(context, okMsg);
     } catch (e) {
       if (!mounted) return;
-      showAuthErrorDialog(
-        e is PostgrestException
-            ? friendlyDbMessage(e)
-            : 'No connection. Please try again.',
-      );
+      showAuthErrorDialog(e is PostgrestException ? friendlyDbMessage(e) : 'No connection. Please try again.');
     }
   }
 
   // --- Gate scan --------------------------------------------------------------
-  Widget _gateTab(Color text, Color primary) {
+  List<Widget> _gateTab(bool d) {
     if (!_modes.contains('gate')) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(28),
-          child: Text(
-            'Gate scanning is switched off. Turn it on in Setup.',
-            textAlign: TextAlign.center,
-          ),
+      return [
+        TEmpty(
+          icon: Icons.qr_code_scanner_rounded,
+          title: 'Gate scanning is off',
+          message: 'Turn it on in Setup.',
+          action: TButton('Open setup', secondary: true, expand: false, onPressed: () => setState(() => _tab = 3)),
         ),
-      );
+      ];
     }
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        const Text(
-          'Scan a staff ID card as the staff member arrives or leaves.',
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 20),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(
-              value: true,
-              label: Text('Arriving'),
-              icon: Icon(Icons.login_rounded),
-            ),
-            ButtonSegment(
-              value: false,
-              label: Text('Leaving'),
-              icon: Icon(Icons.logout_rounded),
-            ),
-          ],
-          selected: {_gateCheckIn},
-          onSelectionChanged: (v) => setState(() => _gateCheckIn = v.first),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          height: 56,
-          child: FilledButton.icon(
-            onPressed: _scanGate,
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            label: Text(
-              _gateCheckIn ? 'Scan card: check in' : 'Scan card: check out',
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const Text(
-          'You can\'t scan your own card. The admin, principal or bursar can scan.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: Colors.grey),
-        ),
-      ],
-    );
+    return [
+      THero(
+        color: _gateCheckIn ? TD.mint(d) : TD.blue(d),
+        label: 'Gate scan',
+        value: _gateCheckIn ? 'Arriving' : 'Leaving',
+        caption: 'Scan a staff ID card as the staff member arrives or leaves.',
+        trailing: TChip(icon: _gateCheckIn ? Icons.login_rounded : Icons.logout_rounded, size: 48),
+      ),
+      TSegmented(
+        labels: const ['Arriving', 'Leaving'],
+        index: _gateCheckIn ? 0 : 1,
+        onChanged: (i) => setState(() => _gateCheckIn = i == 0),
+      ),
+      const SizedBox(height: 16),
+      TButton(
+        _gateCheckIn ? 'Scan card to check in' : 'Scan card to check out',
+        icon: Icons.qr_code_scanner_rounded,
+        onPressed: _scanGate,
+      ),
+      const SizedBox(height: 12),
+      Text(
+        "You can't scan your own card. The admin, principal or bursar can scan.",
+        textAlign: TextAlign.center,
+        style: TD.u(d, size: 12.5),
+      ),
+    ];
   }
 
   Future<void> _scanGate() async {
@@ -663,10 +533,7 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
     );
     if (code == null || !mounted) return;
     try {
-      final res = await StaffAttendanceService.gateScan(
-        code,
-        checkIn: _gateCheckIn,
-      ).timeout(const Duration(seconds: 15));
+      final res = await StaffAttendanceService.gateScan(code, checkIn: _gateCheckIn).timeout(const Duration(seconds: 15));
       final name = res['staff_name']?.toString() ?? 'Staff member';
       final msg = switch (res['status']) {
         'checked_in' => '$name checked in.',
@@ -678,225 +545,154 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
       await _loadDay();
       if (!mounted) return;
       setState(() {});
-      final again = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          icon: const Icon(
-            Icons.check_circle_rounded,
-            color: Colors.green,
-            size: 48,
-          ),
-          title: Text(msg, textAlign: TextAlign.center),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Done'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Scan next'),
-            ),
-          ],
-        ),
+      final again = await showTConfirm(
+        context,
+        icon: Icons.check_circle_rounded,
+        title: msg,
+        confirmLabel: 'Scan next',
+        cancelLabel: 'Done',
       );
-      if (again == true) _scanGate();
+      if (again) _scanGate();
     } catch (e) {
       if (!mounted) return;
-      showAuthErrorDialog(
-        e is PostgrestException
-            ? friendlyDbMessage(e)
-            : 'No connection. Please try again.',
-      );
+      showAuthErrorDialog(e is PostgrestException ? friendlyDbMessage(e) : 'No connection. Please try again.');
     }
   }
 
   // --- Phones ------------------------------------------------------------------
-  Widget _phonesTab(Color text) {
-    return RefreshIndicator(
-      onRefresh: () async {
-        await _loadPhones();
-        if (mounted) setState(() {});
-      },
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Each staff member checks in with one phone. When someone uses a new phone, it waits here for your approval. Approving it replaces their old phone.',
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
-          const SizedBox(height: 12),
-          if (_pendingPhones.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(30),
-              child: Text(
-                'No phones waiting for approval.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          for (final p in _pendingPhones)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.smartphone_rounded),
-                title: Text(_staffName(p['staff_id'].toString())),
-                subtitle: Text(
-                  'New phone · ${DateFormat('d MMM, h:mm a').format(_ts(p['created_at']) ?? DateTime.now())}',
-                ),
+  List<Widget> _phonesTab(bool d) {
+    return [
+      const TNotice(
+        'Each staff member checks in with one phone. A new phone waits here for your approval. Approving it replaces their old phone.',
+        tone: TTone.info,
+        icon: Icons.smartphone_rounded,
+      ),
+      const TLabel('Waiting'),
+      if (_pendingPhones.isEmpty)
+        const TEmpty(icon: Icons.phonelink_lock_outlined, title: 'No phones waiting')
+      else
+        TGroup(
+          children: [
+            for (final p in _pendingPhones)
+              TRow(
+                icon: Icons.smartphone_rounded,
+                title: _staffName(p['staff_id'].toString()),
+                subtitle: 'New phone · ${DateFormat('d MMM, h:mm a').format(_ts(p['created_at']) ?? DateTime.now())}',
+                chevron: false,
                 trailing: !_isAdmin
                     ? null
                     : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconButton(
+                          TRoundButton(
+                            icon: Icons.close_rounded,
+                            size: 38,
                             tooltip: 'Reject',
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              color: Colors.red,
-                            ),
-                            onPressed: () => _decidePhone(p, false),
+                            background: TD.red(d),
+                            color: TD.danger(d),
+                            onTap: () => _decidePhone(p, false),
                           ),
-                          IconButton(
+                          const SizedBox(width: 6),
+                          TRoundButton(
+                            icon: Icons.check_rounded,
+                            size: 38,
                             tooltip: 'Approve',
-                            icon: const Icon(
-                              Icons.check_rounded,
-                              color: Colors.green,
-                            ),
-                            onPressed: () => _decidePhone(p, true),
+                            background: TD.mint(d),
+                            color: TD.success(d),
+                            onTap: () => _decidePhone(p, true),
                           ),
                         ],
                       ),
-              ),),
-        ],
-      ),
-    );
+              ),
+          ],
+        ),
+    ];
   }
 
   Future<void> _decidePhone(Map<String, dynamic> p, bool approve) => _call(
     () => _db.rpc(
       'decide_staff_device',
-      params: {
-        'p_staff_id': p['staff_id'],
-        'p_device_id': p['device_id'],
-        'p_approve': approve,
-      },
+      params: {'p_staff_id': p['staff_id'], 'p_device_id': p['device_id'], 'p_approve': approve},
     ),
     approve ? 'Phone approved.' : 'Phone rejected.',
   );
 
   // --- Setup --------------------------------------------------------------------
-  Widget _setupTab(Color text, Color primary) {
+  List<Widget> _setupTab(bool d) {
     final canEdit = _isAdmin;
-    Widget modeTile(String mode, String title, String sub) => CheckboxListTile(
-      value: _modes.contains(mode),
-      onChanged: !canEdit
-          ? null
-          : (v) => setState(() {
-              if (v == true) {
-                _modes.add(mode);
-              } else if (_modes.length > 1) {
-                _modes.remove(mode);
-              }
-            }),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text(sub, style: const TextStyle(fontSize: 12)),
+    Widget modeRow(String mode, IconData icon, String title, String sub) => TRow(
+      icon: icon,
+      title: title,
+      subtitle: sub,
+      subtitleLines: 3,
+      chevron: false,
+      trailing: Switch(
+        value: _modes.contains(mode),
+        onChanged: !canEdit
+            ? null
+            : (v) => setState(() {
+                if (v) {
+                  _modes.add(mode);
+                } else if (_modes.length > 1) {
+                  _modes.remove(mode);
+                }
+              }),
+      ),
     );
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text(
-          'HOW STAFF CHECK IN',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-        ),
-        modeTile(
-          'gate',
-          'Gate scan',
-          'The admin, principal or bursar scans the staff ID card.',
-        ),
-        modeTile(
-          'screen',
-          'Check-in screen',
-          'A spare device shows a code that changes every 20 seconds; staff scan it with their phone.',
-        ),
-        modeTile(
-          'self',
-          'Self check-in',
-          'Staff tap Check in without scanning. Every such record is marked for your review.',
-        ),
-        ListTile(
-          title: const Text(
-            'School starts at',
-            style: TextStyle(fontWeight: FontWeight.bold),
+    return [
+      const TLabel('How staff check in'),
+      TGroup(
+        children: [
+          modeRow('gate', Icons.qr_code_scanner_rounded, 'Gate scan', 'The admin, principal or bursar scans the staff ID card.'),
+          modeRow('screen', Icons.tv_rounded, 'Check-in screen', 'A spare device shows a code that changes every 20 seconds; staff scan it with their phone.'),
+          modeRow('self', Icons.touch_app_rounded, 'Self check-in', 'Staff tap Check in without scanning. Each one is marked for your review.'),
+          TRow(
+            icon: Icons.schedule_rounded,
+            title: 'School starts at',
+            subtitle: 'Check-ins after this count as late',
+            trailing: TPill(_start.format(context), small: true),
+            chevron: false,
+            onTap: !canEdit
+                ? null
+                : () async {
+                    final t = await showTimePicker(context: context, initialTime: _start);
+                    if (t != null) setState(() => _start = t);
+                  },
           ),
-          subtitle: const Text('Check-ins after this time count as late'),
-          trailing: Text(_start.format(context)),
-          onTap: !canEdit
-              ? null
-              : () async {
-                  final t = await showTimePicker(
-                    context: context,
-                    initialTime: _start,
-                  );
-                  if (t != null) setState(() => _start = t);
-                },
-        ),
-        if (canEdit)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: FilledButton(
-              onPressed: _saveSettings,
-              child: const Text('Save settings'),
-            ),
-          ),
-        const Divider(height: 32),
-        const Text(
-          'CHECK-IN SCREEN',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'On the spare device, open Trideta and tap "Staff check-in screen" on the sign-in page (no login needed), then scan the pairing code. Pairing again disconnects the previous screen.',
-          style: TextStyle(fontSize: 12, color: Colors.grey),
-        ),
-        const SizedBox(height: 8),
-        if (canEdit)
-          Wrap(
-            spacing: 10,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _pairScreen,
-                icon: const Icon(Icons.qr_code_2_rounded),
-                label: const Text('Pair a check-in screen'),
-              ),
-              TextButton(
-                onPressed: () => _call(
-                  () => _db.rpc('revoke_checkin_screens'),
-                  'Check-in screen disconnected.',
-                ),
-                child: const Text('Disconnect screen'),
-              ),
-            ],
-          ),
-        const Divider(height: 32),
-        const Text(
-          'STAFF ID CARDS',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Needed for gate scanning. Each card carries a private staff code.',
-          style: TextStyle(fontSize: 12, color: Colors.grey),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const StaffIdCardsScreen()),
-          ),
-          icon: const Icon(Icons.badge_rounded),
-          label: const Text('Print staff ID cards'),
-        ),
+        ],
+      ),
+      if (canEdit) ...[
+        const SizedBox(height: 12),
+        TButton('Save settings', icon: Icons.check_rounded, onPressed: _saveSettings),
       ],
-    );
+      const TLabel('Check-in screen'),
+      Text(
+        'On the spare device, open Trideta and tap "Staff check-in screen" on the sign-in page (no login needed), then scan the pairing code. Pairing again disconnects the previous screen.',
+        style: TD.u(d, size: 13),
+      ),
+      const SizedBox(height: 10),
+      if (canEdit)
+        TGroup(
+          children: [
+            TRow(icon: Icons.qr_code_2_rounded, title: 'Pair a check-in screen', onTap: _pairScreen),
+            TRow(
+              leading: TChip(icon: Icons.link_off_rounded, background: TD.red(d), color: TD.danger(d)),
+              title: 'Disconnect screen',
+              titleColor: TD.danger(d),
+              onTap: () => _call(() => _db.rpc('revoke_checkin_screens'), 'Check-in screen disconnected.'),
+            ),
+          ],
+        ),
+      const TLabel('Staff ID cards'),
+      TCard(
+        color: TD.purple(d),
+        icon: Icons.badge_rounded,
+        title: 'Print staff ID cards',
+        subtitle: 'Needed for gate scanning. Each card carries a private staff code.',
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffIdCardsScreen())),
+      ),
+    ];
   }
 
   Future<void> _saveSettings() async {
@@ -906,10 +702,7 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
       () => _db
           .from('schools')
           .update({
-            'staff_attendance_settings': {
-              'modes': _modes.toList(),
-              'start_time': '$hh:$mm',
-            },
+            'staff_attendance_settings': {'modes': _modes.toList(), 'start_time': '$hh:$mm'},
           })
           .eq('id', _schoolId!),
       'Settings saved.',
@@ -920,48 +713,26 @@ class _StaffAttendanceAdminScreenState extends State<StaffAttendanceAdminScreen>
 
   Future<void> _pairScreen() async {
     try {
-      final key = await _db
-          .rpc('create_checkin_screen_key')
-          .timeout(const Duration(seconds: 15));
+      final key = await _db.rpc('create_checkin_screen_key').timeout(const Duration(seconds: 15));
       if (!mounted) return;
-      await showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Scan with the check-in screen'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 220,
-                height: 220,
-                child: QrImageView(
-                  data: key.toString(),
-                  backgroundColor: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Keep this code private: anyone who scans it can show your school\'s check-in code.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12),
-              ),
-            ],
+      await showTConfirm(
+        context,
+        icon: Icons.qr_code_2_rounded,
+        cancelLabel: null,
+        title: 'Scan with the check-in screen',
+        message: "Keep this code private: anyone who scans it can show your school's check-in code.",
+        confirmLabel: 'Done',
+        content: Center(
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+            child: SizedBox(width: 220, height: 220, child: QrImageView(data: key.toString(), backgroundColor: Colors.white)),
           ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Done'),
-            ),
-          ],
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      showAuthErrorDialog(
-        e is PostgrestException
-            ? friendlyDbMessage(e)
-            : 'No connection. Please try again.',
-      );
+      showAuthErrorDialog(e is PostgrestException ? friendlyDbMessage(e) : 'No connection. Please try again.');
     }
   }
 }

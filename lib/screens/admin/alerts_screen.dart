@@ -2,8 +2,7 @@ import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -195,34 +194,13 @@ class _AlertsScreenState extends State<AlertsScreen>
   }
 
   Future<void> _deleteSelectedAlerts() async {
-    bool? confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          "Delete Alerts?",
-          style: TextStyle(
-            color: Colors.redAccent,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: Text(
-          "Are you sure you want to permanently delete ${_selectedAlertKeys.length} selected alert(s)?",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              "Delete",
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],),
+    final bool confirm = await showTConfirm(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: "Delete alerts?",
+      message: "This permanently deletes ${_selectedAlertKeys.length} selected alert${_selectedAlertKeys.length == 1 ? '' : 's'}.",
+      confirmLabel: "Delete",
+      danger: true,
     );
 
     if (confirm == true) {
@@ -251,55 +229,16 @@ class _AlertsScreenState extends State<AlertsScreen>
     }
   }
 
-  void _showDebtorOptions() {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
-            SizedBox(width: 10),
-            Text(
-              "Targeted Debtor Alert",
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-            ),
-          ],
-        ),
-        content: Text(
-          "The system will automatically calculate the wallet balance of every student. Only parents with an outstanding balance for $_currentTerm, $_currentSession will receive this alert, in the app and as a phone notification.",
-          style: TextStyle(
-            color: TD.ink(isDark),
-            height: 1.5,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-            },
-            child: const Text(
-              "Cancel",
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _executeDebtorAlert();
-            },
-            icon: const Icon(Icons.notifications_active_rounded, size: 18),
-            label: const Text(
-              "Send Reminder",
-              style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
-            ),
-          ),
-        ],),
+  Future<void> _showDebtorOptions() async {
+    final ok = await showTConfirm(
+      context,
+      icon: Icons.notifications_active_rounded,
+      title: "Remind parents who owe",
+      message:
+          "Trideta works out every student's balance. Only parents with an outstanding balance for $_currentTerm, $_currentSession get this alert, in the app and as a phone notification.",
+      confirmLabel: "Send reminder",
     );
+    if (ok) _executeDebtorAlert();
   }
 
   Future<void> _executeDebtorAlert() async {
@@ -370,444 +309,184 @@ class _AlertsScreenState extends State<AlertsScreen>
     final titleCtrl = TextEditingController();
     final msgCtrl = TextEditingController();
     bool isSubmitting = false;
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
+    const audiences = {
+      'parent_alert': "Parents",
+      'teacher_alert': "Teachers",
+      'general': "Everyone",
+      'school_website': "School website (public)",
+    };
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+    showTSheet(
+      context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
-          return Container(
-            decoration: BoxDecoration(
-              color: TD.bg(isDark),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(30),
+          final d = TD.dark(context);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text("New alert", style: TD.h(d, size: 22)),
+              const SizedBox(height: 16),
+              TDropdown<String>(
+                label: "Who gets it",
+                icon: Icons.group_rounded,
+                items: audiences.keys.toList(),
+                itemLabel: (k) => audiences[k]!,
+                value: selectedAudience,
+                onChanged: (val) => setModalState(() => selectedAudience = val ?? selectedAudience),
               ),
-            ),
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).viewInsets.bottom,
-              left: 24,
-              right: 24,
-              top: 12,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  "Create Custom Alert",
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 24),
+              TextField(
+                controller: titleCtrl,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(labelText: "Title", fillColor: TD.bg(d)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: msgCtrl,
+                textCapitalization: TextCapitalization.sentences,
+                maxLines: 4,
+                decoration: InputDecoration(labelText: "Message", alignLabelWithHint: true, fillColor: TD.bg(d)),
+              ),
+              const SizedBox(height: 18),
+              TButton(
+                isSubmitting ? "Posting…" : "Post alert",
+                icon: Icons.send_rounded,
+                loading: isSubmitting,
+                onPressed: isSubmitting
+                    ? null
+                    : () async {
+                        if (titleCtrl.text.isEmpty || msgCtrl.text.isEmpty) {
+                          showAuthErrorDialog("Title and message are required.");
+                          return;
+                        }
+                        final subGuard = SubscriptionGuard();
+                        bool canProceed = await subGuard.canPerformAction(context);
+                        if (!canProceed) return;
 
-                DropdownButtonFormField<String>(
-                  initialValue: selectedAudience,
-                  decoration: InputDecoration(
-                    labelText: "Target Audience",
-                    labelStyle: TextStyle(color: Colors.grey.shade500),
-                    prefixIcon: Icon(Icons.group_rounded, color: primaryColor),
-                    filled: true,
-                    fillColor: isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.grey.shade50,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'parent_alert',
-                      child: Text(
-                        "Parents Only",
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    DropdownMenuItem(
-                      value: 'teacher_alert',
-                      child: Text(
-                        "Teachers Only",
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    DropdownMenuItem(
-                      value: 'general',
-                      child: Text(
-                        "General (All Users)",
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    DropdownMenuItem(
-                      value: 'school_website',
-                      child: Text(
-                        "School Website (Public)",
-                        style: TextStyle(
-                          color: Colors.teal,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
-                  onChanged: (val) =>
-                      setModalState(() => selectedAudience = val!),
-                ),
-                const SizedBox(height: 16),
-
-                TextField(
-                  controller: titleCtrl,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: "Alert Title",
-                    labelStyle: TextStyle(color: Colors.grey.shade500),
-                    filled: true,
-                    fillColor: isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.grey.shade50,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                TextField(
-                  controller: msgCtrl,
-                  textCapitalization: TextCapitalization.sentences,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    labelText: "Message Body",
-                    alignLabelWithHint: true,
-                    labelStyle: TextStyle(color: Colors.grey.shade500),
-                    filled: true,
-                    fillColor: isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.grey.shade50,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 55,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(),
-                    onPressed: isSubmitting
-                        ? null
-                        : () async {
-                            if (titleCtrl.text.isEmpty ||
-                                msgCtrl.text.isEmpty) {
-                              showAuthErrorDialog(
-                                "Title and message are required.",
-                              );
-                              return;
-                            }
-
-                            final subGuard = SubscriptionGuard();
-                            bool canProceed = await subGuard.canPerformAction(
-                              context,
-                            );
-                            if (!canProceed) return;
-
-                            setModalState(() => isSubmitting = true);
-                            try {
-                              await _supabase.from('alerts').insert({
-                                'school_id': _schoolId,
-                                'title': titleCtrl.text.trim(),
-                                'message': msgCtrl.text.trim(),
-                                'type': selectedAudience,
-                              });
-
-                              // 🚨 INJECTED LOGGER
-                              if (_schoolId != null) {
-                                AppActivityLogger.log(
-                                  schoolId: _schoolId!,
-                                  module: 'communication',
-                                  action: 'create_alert',
-                                );
-                              }
-
-                              if (context.mounted) {
-                                Navigator.pop(context);
-                                showSuccessDialog(
-                                  "Alert Created",
-                                  "Your custom alert has been broadcasted.",
-                                );
-                                _handleRefresh();
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                showAuthErrorDialog("Failed to post alert: $e");
-                              }
-                            } finally {
-                              setModalState(() => isSubmitting = false);
-                            }
-                          },
-                    icon: isSubmitting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: TridetaLoader(),
-                          )
-                        : const Icon(Icons.send_rounded),
-                    label: Text(
-                      isSubmitting ? "POSTING..." : "POST ALERT",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-              ],
-            ),
+                        setModalState(() => isSubmitting = true);
+                        try {
+                          await _supabase.from('alerts').insert({
+                            'school_id': _schoolId,
+                            'title': titleCtrl.text.trim(),
+                            'message': msgCtrl.text.trim(),
+                            'type': selectedAudience,
+                          });
+                          if (_schoolId != null) {
+                            AppActivityLogger.log(schoolId: _schoolId!, module: 'communication', action: 'create_alert');
+                          }
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            showSuccessDialog("Alert posted", "Your alert has been sent.");
+                            _handleRefresh();
+                          }
+                        } catch (e) {
+                          if (context.mounted) showAuthErrorDialog("Failed to post alert: $e");
+                        } finally {
+                          if (context.mounted) setModalState(() => isSubmitting = false);
+                        }
+                      },
+              ),
+            ],
           );
         },
       ),
     );
   }
 
-  // ===========================================================================
-  // 🖼️ UI ONLY — presentation below. Alert loading, the financial health
-  // calculation, selection/deletion, debtor alerts and the "post alert"
-  // dialog above are untouched.
-  // ===========================================================================
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = PUi.bg(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
-      );
-    }
+    final d = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "Alerts");
+    final int tab = _tabController.index;
 
     return Scaffold(
-      backgroundColor: bgColor,
-      body: PBackdrop(
-        accent: primaryColor,
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
-              child: Column(
-                children: [
-                  // ─── HEADER ───
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 20, 16, 0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _isSelecting
-                                ? "${_selectedAlertKeys.length} Selected"
-                                : "Action Center",
-                            style: PUi.title(isDark, size: 30),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (_isSelecting)
-                          IconButton(
-                            style: IconButton.styleFrom(
-                              backgroundColor: PUi.tint(
-                                Colors.redAccent,
-                                isDark,
-                                0.1,
-                              ),
-                              minimumSize: const Size(46, 46),
-                            ),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: Colors.redAccent,
-                            ),
-                            onPressed: _deleteSelectedAlerts,
-                          ),
-                        if (_isSelecting) const SizedBox(width: 8),
-                        if (_isSelecting)
-                          IconButton(
-                            style: IconButton.styleFrom(
-                              backgroundColor: PUi.surface(isDark),
-                              side: BorderSide(color: PUi.border(isDark)),
-                              minimumSize: const Size(46, 46),
-                            ),
-                            icon: Icon(
-                              Icons.close_rounded,
-                              color: PUi.ink(isDark),
-                            ),
-                            onPressed: () => setState(() {
-                              _selectedAlertKeys.clear();
-                              _selectedAlertsData.clear();
-                              _isSelecting = false;
-                            }),
-                          ),
-                        if (!_isSelecting && _tabController.index == 0)
-                          IconButton(
-                            style: IconButton.styleFrom(
-                              backgroundColor: primaryColor,
-                              minimumSize: const Size(48, 48),
-                            ),
-                            icon: const Icon(
-                              Icons.add_rounded,
-                              color: Colors.white,
-                              size: 28,
-                            ),
-                            tooltip: "Post New Alert",
-                            onPressed: _showCreateAlertDialog,
-                          ),
-                      ],
+      body: SafeArea(
+        child: TMaxWidth(
+          maxWidth: 860,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _isSelecting ? "${_selectedAlertKeys.length} selected" : "Alerts",
+                        style: TD.h(d, size: 30),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-
-                  // ─── PILL TABS ───
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(24, 18, 24, 8),
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: PUi.surfaceAlt(isDark),
-                      borderRadius: BorderRadius.circular(40),
-                    ),
-                    child: TabBar(
-                      controller: _tabController,
-                      splashBorderRadius: BorderRadius.circular(40),
-                      tabs: const [
-                        Tab(
-                          height: 42,
-                          text: "Alerts",
-                          iconMargin: EdgeInsets.zero,
-                        ),
-                        Tab(
-                          height: 42,
-                          text: "Social",
-                          iconMargin: EdgeInsets.zero,
-                        ),
-                      ],),
-                  ),
-
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildAlertsTab(isDark, primaryColor),
-                        _buildSocialFeedsPlaceholderTab(isDark, primaryColor),
-                      ],
-                    ),
-                  ),
-                ],
+                    if (_isSelecting) ...[
+                      TRoundButton(
+                        icon: Icons.delete_outline_rounded,
+                        tooltip: "Delete",
+                        background: TD.red(d),
+                        color: TD.danger(d),
+                        onTap: _deleteSelectedAlerts,
+                      ),
+                      const SizedBox(width: 8),
+                      TRoundButton(
+                        icon: Icons.close_rounded,
+                        tooltip: "Cancel",
+                        onTap: () => setState(() {
+                          _selectedAlertKeys.clear();
+                          _selectedAlertsData.clear();
+                          _isSelecting = false;
+                        }),
+                      ),
+                    ] else if (tab == 0)
+                      TRoundButton(
+                        icon: Icons.add_rounded,
+                        tooltip: "New alert",
+                        background: TD.ink(d),
+                        color: TD.onInk(d),
+                        onTap: _showCreateAlertDialog,
+                      ),
+                  ],
+                ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+                child: TSegmented(
+                  labels: const ["Alerts", "Social"],
+                  index: tab,
+                  onChanged: (i) => setState(() => _tabController.index = i),
+                ),
+              ),
+              Expanded(child: tab == 0 ? _buildAlertsTab(d) : _buildSocialFeedsPlaceholderTab(d)),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHealthCard(bool isDark) {
+  Widget _buildHealthCard(bool d) {
     if (_totalExpectedFees == 0) {
-      return Container(
-        margin: const EdgeInsets.only(top: 8, bottom: 20),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: PUi.surfaceAlt(isDark),
-          borderRadius: BorderRadius.circular(26),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.info_outline_rounded, color: PUi.muted(isDark)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                "Awaiting financial data for $_currentTerm, $_currentSession.",
-                style: TextStyle(
-                  color: PUi.muted(isDark),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
+      return Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 12),
+        child: TNotice("Waiting for fee data for $_currentTerm, $_currentSession.", tone: TTone.info, icon: Icons.info_outline_rounded),
       );
     }
 
-    // ignore: unused_local_variable
-    Color cardColor;
-    Color textColor;
-    IconData icon;
-    String title;
-    String subtitle;
-    bool showButton = false;
-
-    if (_collectionPercentage < 50.0) {
-      cardColor = Colors.redAccent.withValues(alpha: 0.05);
-      textColor = Colors.redAccent;
-      icon = Icons.warning_amber_rounded;
-      title = "CRITICAL REVENUE";
-      subtitle =
-          "Collection is only ${_collectionPercentage.toStringAsFixed(1)}%. Expected is 50% or more. High outstanding debt detected.";
-      showButton = true;
-    } else if (_collectionPercentage < 60.0) {
-      cardColor = Colors.orange.withValues(alpha: 0.05);
-      textColor = Colors.orange;
-      icon = Icons.health_and_safety_outlined;
-      title = "SYSTEM STABLE";
-      subtitle =
-          "Collection is at ${_collectionPercentage.toStringAsFixed(1)}%. Minimum operational threshold met.";
-    } else if (_collectionPercentage < 70.0) {
-      cardColor = Colors.teal.withValues(alpha: 0.05);
-      textColor = Colors.teal;
-      icon = Icons.trending_up_rounded;
-      title = "HEALTHY REVENUE";
-      subtitle =
-          "Collection is at ${_collectionPercentage.toStringAsFixed(1)}%. Financial health is looking very good.";
-    } else {
-      cardColor = Colors.green.withValues(alpha: 0.05);
-      textColor = Colors.green;
-      icon = Icons.verified_user_rounded;
-      title = "EXCELLENT REVENUE";
-      subtitle =
-          "Great job! Collection is at ${_collectionPercentage.toStringAsFixed(1)}%. The school's finances are highly stable.";
-    }
+    final pct = _collectionPercentage;
+    final (Color bg, TTone tone, IconData icon, String title, String sub) = pct < 50
+        ? (TD.red(d), TTone.danger, Icons.warning_amber_rounded, "Low collection", "Only ${pct.toStringAsFixed(1)}% of fees collected. Aim for 50% or more.")
+        : pct < 60
+        ? (TD.yellow(d), TTone.warning, Icons.health_and_safety_outlined, "Steady", "${pct.toStringAsFixed(1)}% collected. The minimum is met.")
+        : pct < 70
+        ? (TD.blue(d), TTone.info, Icons.trending_up_rounded, "Healthy", "${pct.toStringAsFixed(1)}% collected. Looking good.")
+        : (TD.mint(d), TTone.success, Icons.verified_user_rounded, "Excellent", "${pct.toStringAsFixed(1)}% collected. Finances are very stable.");
 
     return Container(
-      margin: const EdgeInsets.only(top: 8, bottom: 20),
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: PUi.surface(isDark),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: textColor.withValues(alpha: 0.35),
-          width: 1.5,
-        ),),
+      margin: const EdgeInsets.only(top: 8, bottom: 16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(28)),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
                 width: 64,
@@ -816,71 +495,37 @@ class _AlertsScreenState extends State<AlertsScreen>
                   fit: StackFit.expand,
                   children: [
                     CircularProgressIndicator(
-                      value: _collectionPercentage / 100,
+                      value: (pct / 100).clamp(0.0, 1.0),
                       strokeWidth: 6,
-                      backgroundColor: textColor.withValues(alpha: 0.1),
-                      valueColor: AlwaysStoppedAnimation<Color>(textColor),
+                      backgroundColor: TD.card(d),
+                      valueColor: AlwaysStoppedAnimation<Color>(TD.toneFg(tone, d)),
                       strokeCap: StrokeCap.round,
                     ),
-                    Center(child: Icon(icon, color: textColor, size: 26)),
+                    Center(child: Icon(icon, color: TD.ink(d), size: 26)),
                   ],
                 ),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: textColor,
-                        fontSize: 16,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: PUi.muted(isDark),
-                        height: 1.45,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
+                    Text("Fee collection · $_currentTerm", style: TextStyle(fontSize: 12.5, color: TD.ink(d).withValues(alpha: 0.75), fontWeight: FontWeight.w600)),
+                    Text(title, style: TD.h(d, size: 20)),
+                    const SizedBox(height: 4),
+                    Text(sub, style: TextStyle(fontSize: 13, color: TD.ink(d), height: 1.4)),
                   ],
                 ),
               ),
             ],
           ),
-          if (showButton) ...[
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: textColor,
-                  foregroundColor: Colors.white,
-                  shape: const StadiumBorder(),),
-                onPressed: _isSendingDebtorAlert ? null : _showDebtorOptions,
-                icon: _isSendingDebtorAlert
-                    ? const SizedBox(
-                        width: 15,
-                        height: 15,
-                        child: TridetaLoader(color: Colors.white),
-                      )
-                    : const Icon(Icons.notifications_active_rounded, size: 18),
-                label: Text(
-                  _isSendingDebtorAlert ? "PROCESSING..." : "ALERT ALL DEBTORS",
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
+          if (pct < 50) ...[
+            const SizedBox(height: 16),
+            TButton(
+              _isSendingDebtorAlert ? "Sending…" : "Remind parents who owe",
+              icon: Icons.notifications_active_rounded,
+              loading: _isSendingDebtorAlert,
+              onPressed: _isSendingDebtorAlert ? null : _showDebtorOptions,
             ),
           ],
         ],
@@ -888,133 +533,53 @@ class _AlertsScreenState extends State<AlertsScreen>
     );
   }
 
-  Widget _buildAlertsTab(bool isDark, Color primaryColor) {
+  Widget _buildAlertsTab(bool d) {
     return RefreshIndicator(
       onRefresh: _handleRefresh,
-      color: primaryColor,
-      child: _hasError && _alerts.isEmpty
-          ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              children: [
-                _buildHealthCard(isDark),
-                SizedBox(
-                  height: 250,
-                  child: _buildEmptyState(
-                    "Connection Lost",
-                    "We couldn't load the alerts. Pull down to refresh.",
-                    Icons.cloud_off_rounded,
-                    isDark,
-                  ),
-                ),
-              ],
-            )
-          : ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
-              children: [
-                _buildHealthCard(isDark),
-                if (_alerts.isEmpty)
-                  SizedBox(
-                    height: 250,
-                    child: _buildEmptyState(
-                      "No Custom Alerts",
-                      "Manual notifications will appear here.",
-                      Icons.campaign_rounded,
-                      isDark,
-                    ),
-                  )
-                else
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.zero,
-                    itemCount: _alerts.length,
-                    itemBuilder: (context, index) {
-                      final alert = _alerts[index];
-                      return _CollapsibleAlertCard(
-                        alert: alert,
-                        primaryColor: primaryColor,
-                        isDark: isDark,
-                        isSelected: _selectedAlertKeys.contains(
-                          _getAlertKey(alert),
-                        ),
-                        isSelecting: _isSelecting,
-                        onToggleSelection: _toggleSelection,
-                      );
-                    },
-                  ),
-              ],
-            ),
-    );
-  }
-
-  Widget _buildSocialFeedsPlaceholderTab(bool isDark, Color primaryColor) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            PIconBadge(
-              icon: Icons.dynamic_feed_rounded,
-              color: primaryColor,
-              size: 120,
-              iconSize: 56,
-            ),
-            const SizedBox(height: 24),
-            Text("Social Feeds", style: PUi.title(isDark, size: 24)),
-            const SizedBox(height: 12),
-            Text(
-              "We are building a vibrant community space. Soon, you'll be able to share pictures, events, and school highlights directly with parents and students right here.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: PUi.muted(isDark),
-                fontSize: 14,
-                height: 1.55,
-                fontWeight: FontWeight.w500,
+      color: TD.ink(d),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+        children: [
+          _buildHealthCard(d),
+          if (_hasError && _alerts.isEmpty)
+            const TEmpty(icon: Icons.cloud_off_rounded, title: "Could not load alerts", message: "Pull down to try again.")
+          else if (_alerts.isEmpty)
+            const TEmpty(icon: Icons.campaign_outlined, title: "No alerts yet", message: "Alerts you post will show here.")
+          else ...[
+            if (!_isSelecting) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text("Hold an alert to select it.", style: TD.u(d, size: 12))),
+            for (final alert in _alerts)
+              _CollapsibleAlertCard(
+                alert: alert,
+                isDark: d,
+                isSelected: _selectedAlertKeys.contains(_getAlertKey(alert)),
+                isSelecting: _isSelecting,
+                onToggleSelection: _toggleSelection,
               ),
-            ),
-            const SizedBox(height: 28),
-            PPill(text: "COMING SOON", color: primaryColor),
           ],
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildEmptyState(String t, String s, IconData i, bool d) => Center(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+  Widget _buildSocialFeedsPlaceholderTab(bool d) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
       children: [
-        PIconBadge(icon: i, color: PUi.muted(d), size: 88, iconSize: 40),
-        const SizedBox(height: 20),
-        Text(
-          t,
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 18,
-            color: PUi.ink(d),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          s,
-          style: TextStyle(
-            color: PUi.muted(d),
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-          textAlign: TextAlign.center,
+        THero(
+          color: TD.purple(d),
+          label: "Coming soon",
+          value: "Social feed",
+          caption: "Share pictures, events and school highlights with parents and students, right here.",
+          trailing: const TChip(icon: Icons.dynamic_feed_rounded, size: 48),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _CollapsibleAlertCard extends StatefulWidget {
   final Map<String, dynamic> alert;
-  final Color primaryColor;
   final bool isDark;
   final bool isSelected;
   final bool isSelecting;
@@ -1022,7 +587,6 @@ class _CollapsibleAlertCard extends StatefulWidget {
 
   const _CollapsibleAlertCard({
     required this.alert,
-    required this.primaryColor,
     required this.isDark,
     required this.isSelected,
     required this.isSelecting,
@@ -1038,155 +602,77 @@ class _CollapsibleAlertCardState extends State<_CollapsibleAlertCard> {
 
   @override
   Widget build(BuildContext context) {
-    String type = widget.alert['type'] ?? '';
-    IconData typeIcon = Icons.notifications_rounded;
-    Color typeColor = widget.primaryColor;
-    String badgeText = "General";
-
-    if (type == 'parent_alert') {
-      typeIcon = Icons.family_restroom_rounded;
-      typeColor = Colors.blue;
-      badgeText = "Parents";
-    } else if (type == 'teacher_alert') {
-      typeIcon = Icons.school_rounded;
-      typeColor = Colors.purple;
-      badgeText = "Teachers";
-    } else if (type == 'fee_urgent') {
-      typeIcon = Icons.warning_rounded;
-      typeColor = Colors.redAccent;
-      badgeText = "Debtors";
-    } else if (type == 'school_website') {
-      typeIcon = Icons.public_rounded;
-      typeColor = Colors.teal;
-      badgeText = "Website";
-    }
-
-    final bool d = widget.isDark;
-    final BorderRadius br = BorderRadius.circular(26);
+    final d = widget.isDark;
+    final type = widget.alert['type'] ?? '';
+    final (IconData icon, String badge, TTone tone, Color chipBg) = switch (type) {
+      'parent_alert' => (Icons.family_restroom_rounded, "Parents", TTone.info, TD.blue(d)),
+      'teacher_alert' => (Icons.school_rounded, "Teachers", TTone.purple, TD.purple(d)),
+      'fee_urgent' => (Icons.warning_rounded, "Debtors", TTone.danger, TD.red(d)),
+      'school_website' => (Icons.public_rounded, "Website", TTone.success, TD.mint(d)),
+      _ => (Icons.notifications_rounded, "Everyone", TTone.neutral, TD.yellow(d)),
+    };
+    final created = DateTime.tryParse(widget.alert['created_at']?.toString() ?? '')?.toLocal();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        decoration: BoxDecoration(
-          color: widget.isSelected
-              ? PUi.tint(widget.primaryColor, d, 0.08)
-              : PUi.surface(d),
-          borderRadius: br,
-          border: Border.all(
-            color: widget.isSelected
-                ? widget.primaryColor.withValues(alpha: 0.6)
-                : PUi.border(d),
-            width: widget.isSelected ? 1.6 : 1,
-          ),),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: br,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onLongPress: () => widget.onToggleSelection(widget.alert),
-            onTap: () {
-              if (widget.isSelecting) {
-                widget.onToggleSelection(widget.alert);
-              } else {
-                setState(() => _isExpanded = !_isExpanded);
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (widget.isSelecting) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6.0, right: 12.0),
-                      child: Checkbox(
-                        value: widget.isSelected,
-                        onChanged: (_) =>
-                            widget.onToggleSelection(widget.alert),
-                        activeColor: widget.primaryColor,
-                        shape: const CircleBorder(),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: widget.isSelected ? TD.chip(d) : TD.card(d),
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onLongPress: () => widget.onToggleSelection(widget.alert),
+          onTap: () {
+            if (widget.isSelecting) {
+              widget.onToggleSelection(widget.alert);
+            } else {
+              setState(() => _isExpanded = !_isExpanded);
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                widget.isSelecting
+                    ? TChip(
+                        icon: widget.isSelected ? Icons.check_rounded : Icons.circle_outlined,
+                        background: widget.isSelected ? TD.ink(d) : TD.chip(d),
+                        color: widget.isSelected ? TD.onInk(d) : TD.muted(d),
+                      )
+                    : TChip(icon: icon, background: chipBg),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          TTag(badge, tone: tone),
+                          const Spacer(),
+                          if (created != null) Text(DateFormat('d MMM, h:mm a').format(created), style: TD.u(d, size: 11.5)),
+                        ],
                       ),
-                    ),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            PPill(
-                              text: badgeText,
-                              color: typeColor,
-                              icon: typeIcon,
-                            ),
-                            const Spacer(),
-                            Text(
-                              widget.alert['created_at'] != null
-                                  ? DateFormat('MMM dd, hh:mm a').format(
-                                      DateTime.parse(
-                                        widget.alert['created_at'],
-                                      ).toLocal(),
-                                    )
-                                  : '',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: PUi.muted(d),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: Text(widget.alert['title'] ?? 'Notice', style: TD.t(d).copyWith(fontSize: 15.5))),
+                          Icon(_isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: TD.muted(d)),
+                        ],
+                      ),
+                      AnimatedCrossFade(
+                        duration: const Duration(milliseconds: 250),
+                        crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                        firstChild: const SizedBox(width: double.infinity, height: 0),
+                        secondChild: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(widget.alert['message'] ?? '', style: TextStyle(color: TD.ink(d), height: 1.5, fontSize: 13.5)),
                         ),
-                        const SizedBox(height: 14),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                widget.alert['title'] ?? 'Notice',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16,
-                                  letterSpacing: -0.3,
-                                  color: PUi.ink(d),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Icon(
-                              _isExpanded
-                                  ? Icons.keyboard_arrow_up_rounded
-                                  : Icons.keyboard_arrow_down_rounded,
-                              color: PUi.muted(d),
-                            ),
-                          ],
-                        ),
-                        AnimatedCrossFade(
-                          duration: const Duration(milliseconds: 300),
-                          crossFadeState: _isExpanded
-                              ? CrossFadeState.showSecond
-                              : CrossFadeState.showFirst,
-                          firstChild: const SizedBox(
-                            width: double.infinity,
-                            height: 0,
-                          ),
-                          secondChild: Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              widget.alert['message'] ?? '',
-                              style: TextStyle(
-                                color: d ? Colors.white70 : Colors.black87,
-                                height: 1.55,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

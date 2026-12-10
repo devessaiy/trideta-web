@@ -555,12 +555,20 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
           context,
           MaterialPageRoute(
             builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text("Report Sheet / Dossier")),
-              body: PdfPreview(
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    const Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 6), child: THeader(title: "Record sheet")),
+                    Expanded(
+                      child: PdfPreview(
                 build: (format) => bytes,
                 pdfFileName: "${widget.childData['first_name']}_Report.pdf",
                 allowPrinting: true,
                 allowSharing: true,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

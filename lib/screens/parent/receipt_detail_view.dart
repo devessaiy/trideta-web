@@ -1,8 +1,7 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
-import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
@@ -127,42 +126,30 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = PUi.bg(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
 
-    if (_loading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
-      );
-    }
+    if (_loading) return const TLoading(title: "Receipt");
 
     final payDate = DateFormat(
       'dd MMM yyyy, hh:mm a',
     ).format(DateTime.parse(widget.tx['created_at']));
 
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: Text(
-          "Digital Receipt",
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 17,
-            color: PUi.ink(isDark),
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: PUi.border(isDark)),
-        ),),
-      body: Column(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
         children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
+            child: THeader(title: "Receipt", trailing: TTag("Paid", tone: TTone.success, icon: Icons.check_circle_rounded)),
+          ),
           Expanded(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Screenshot(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: TD.card(isDark), borderRadius: BorderRadius.circular(32)),
+                  child: Screenshot(
                   controller: _screenCtrl,
                   child: Container(
                     width: 340,
@@ -353,7 +340,7 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
                                       ),
                                     ),
                                     child: CustomPaint(
-                                      painter: ZigZagPainter(bgColor),
+                                      painter: ZigZagPainter(TD.card(isDark)),
                                     ),
                                   ),
                                 ),
@@ -365,58 +352,28 @@ class _ReceiptDetailViewState extends State<ReceiptDetailView>
                     ),
                   ),
                 ),
+                ),
               ),
             ),
           ),
-          // ─── ACTION BAR (UI only — same _share() calls as before) ───
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            decoration: BoxDecoration(
-              color: PUi.surface(isDark),
-              border: Border(top: BorderSide(color: PUi.border(isDark))),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: _busy
-                      ? Center(child: TridetaLoader(color: primaryColor))
-                      : Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _share(false),
-                                icon: const Icon(Icons.image_rounded),
-                                label: const Text("Share Image"),
-                                style: PUi.outlinedPill(primaryColor).copyWith(
-                                  padding: const WidgetStatePropertyAll(
-                                    EdgeInsets.symmetric(horizontal: 12),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: FilledButton.icon(
-                                onPressed: () => _share(true),
-                                icon: const Icon(Icons.picture_as_pdf_rounded),
-                                label: const Text("Share PDF"),
-                                style: PUi.filledPill(primaryColor).copyWith(
-                                  padding: const WidgetStatePropertyAll(
-                                    EdgeInsets.symmetric(horizontal: 12),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: TMaxWidth(
+                maxWidth: 520,
+                child: Row(
+                  children: [
+                    Expanded(child: TButton("Image", icon: Icons.image_rounded, secondary: true, onPressed: _busy ? null : () => _share(false))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TButton("PDF", icon: Icons.picture_as_pdf_rounded, loading: _busy, onPressed: _busy ? null : () => _share(true))),
+                  ],
                 ),
               ),
             ),
           ),
         ],
+      ),
       ),
     );
   }

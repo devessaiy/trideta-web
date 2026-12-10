@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:intl/intl.dart';
-import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/parent/quiz/child_quiz_screens.dart';
 
 class ParentHomeTab extends StatelessWidget {
@@ -30,582 +30,199 @@ class ParentHomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = PUi.bg(isDark);
-
-    // Calculate unread alerts
-    List<Map<String, dynamic>> unreadAlerts = alerts
-        .where((a) => !(a['is_read'] ?? false))
-        .toList();
-    int unreadCount = unreadAlerts.length;
-
-    // Grab the first name for the greeting
+    final bool d = TD.dark(context);
+    final int unreadCount = alerts.where((a) => !(a['is_read'] ?? false)).length;
     String firstName = parentName.split(' ').first;
     if (firstName.isEmpty) firstName = "Parent";
+    final Map<String, dynamic>? latestAlert = alerts.isNotEmpty ? alerts.first : null;
+    final List<Map<String, dynamic>> recentAlerts = alerts.length > 1 ? alerts.sublist(1) : [];
 
-    // Split alerts: 1 for the prominent card, the rest for the list
-    Map<String, dynamic>? latestAlert = alerts.isNotEmpty ? alerts.first : null;
-    List<Map<String, dynamic>> recentAlerts = alerts.length > 1
-        ? alerts.sublist(1)
-        : [];
+    return SafeArea(
+      child: RefreshIndicator(
+        color: TD.ink(d),
+        onRefresh: onRefresh,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final bool wide = constraints.maxWidth >= 820;
+            final header = _buildHeader(firstName, unreadCount, d);
+            final hero = _buildHeroCard(unreadCount, d);
+            final hasQuiz = quizChildren(myChildren).isNotEmpty;
+            final quizCard = ChildQuizCard(children: myChildren);
+            final latest = latestAlert == null ? null : _buildLatestAlert(latestAlert, d);
+            final announcements = _buildAnnouncementsSection(recentAlerts, d);
 
-    return Container(
-      color: bgColor,
-      child: PBackdrop(
-        accent: primaryColor,
-        child: SafeArea(
-          child: RefreshIndicator(
-            color: primaryColor,
-            onRefresh: onRefresh,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final bool wide = constraints.maxWidth >= 820;
-
-                final header = _buildHeader(
-                  firstName,
-                  unreadCount,
-                  primaryColor,
-                  isDark,
-                  bgColor,
-                );
-                final hero = _buildHeroCard(primaryColor, unreadCount, isDark);
-                final quizCard = ChildQuizCard(children: myChildren);
-                final hasQuiz = quizChildren(myChildren).isNotEmpty;
-                final latest = latestAlert == null
-                    ? null
-                    : _buildLatestAlert(
-                        latestAlert,
-                        primaryColor,
-                        isDark,
-                      );
-                final announcements = _buildAnnouncementsSection(
-                  recentAlerts,
-                  primaryColor,
-                  isDark,
-                );
-
-                final Widget body = wide
-                    ? Column(
+            final Widget body = wide
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header,
+                      const SizedBox(height: 24),
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          header,
-                          const SizedBox(height: 32),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 5,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    hero,
-                                    if (hasQuiz) ...[
-                                      const SizedBox(height: 20),
-                                      quizCard,
-                                    ],
-                                    if (latest != null) ...[
-                                      const SizedBox(height: 24),
-                                      latest,
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 28),
-                              Expanded(flex: 6, child: announcements),
-                            ],
+                          Expanded(
+                            flex: 5,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [hero, if (hasQuiz) ...[const SizedBox(height: 12), quizCard], ?latest],
+                            ),
                           ),
+                          const SizedBox(width: 24),
+                          Expanded(flex: 6, child: announcements),
                         ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          header,
-                          const SizedBox(height: 24),
-                          hero,
-                          if (hasQuiz) ...[
-                            const SizedBox(height: 16),
-                            quizCard,
-                          ],
-                          if (latest != null) ...[
-                            const SizedBox(height: 20),
-                            latest,
-                          ],
-                          const SizedBox(height: 28),
-                          announcements,
-                        ],
-                      );
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header,
+                      const SizedBox(height: 18),
+                      hero,
+                      if (hasQuiz) ...[const SizedBox(height: 12), quizCard],
+                      if (latest != null) ...[const SizedBox(height: 4), latest],
+                      announcements,
+                    ],
+                  );
 
-                return SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: wide ? 40 : 20,
-                    vertical: wide ? 32 : 16,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
-                      child: body,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(wide ? 40 : 20, wide ? 28 : 12, wide ? 40 : 20, 120),
+              child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: body)),
+            );
+          },
         ),
       ),
     );
   }
 
-  // ===========================================================================
-  // WIDGET BUILDERS
-  // ===========================================================================
-
-  Widget _buildHeader(
-    String firstName,
-    int unreadCount,
-    Color primaryColor,
-    bool isDark,
-    Color bgColor,
-  ) {
-    final String initial = firstName.isNotEmpty
-        ? firstName[0].toUpperCase()
-        : 'P';
-
+  Widget _buildHeader(String firstName, int unreadCount, bool d) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        TAvatar(name: firstName, size: 48, background: TD.mint(d)),
+        const SizedBox(width: 12),
         Expanded(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: PUi.tint(primaryColor, isDark, 0.14),
-                child: Text(
-                  initial,
-                  style: TextStyle(
-                    color: primaryColor,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  "Hello, $firstName",
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: PUi.title(isDark, size: 26),
-                ),
-              ),
+              Text("Welcome back", style: TD.u(d, size: 13)),
+              Text("Hello, $firstName", maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.h(d, size: 26)),
             ],
           ),
         ),
-        const SizedBox(width: 12),
-
-        // Notification bell with unread badge
-        GestureDetector(
-          onTap: () => onNavigate(2),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: PUi.surface(isDark),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: PUi.border(isDark)),
-                ),
-                child: Icon(
-                  Icons.notifications_rounded,
-                  color: primaryColor,
-                  size: 24,
-                ),
-              ),
-              if (unreadCount > 0)
-                Positioned(
-                  top: -3,
-                  right: -3,
-                  child: Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: Colors.redAccent,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: bgColor, width: 2.5),
-                    ),
-                    child: Text(
-                      unreadCount > 9 ? '9+' : unreadCount.toString(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        Badge(
+          isLabelVisible: unreadCount > 0,
+          label: Text(unreadCount > 9 ? '9+' : '$unreadCount'),
+          backgroundColor: TD.danger(d),
+          child: TRoundButton(icon: Icons.notifications_none_rounded, tooltip: "Alerts", onTap: () => onNavigate(2)),
         ),
       ],
     );
   }
 
-  Widget _buildHeroCard(Color primaryColor, int unreadCount, [bool d = false]) {
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: TD.mint(d),
-        borderRadius: BorderRadius.circular(30),),
-      child: Stack(
-        children: [
-          // Faint study illustration (top-right)
-          Positioned(
-            top: 6,
-            right: 8,
-            width: 150,
-            child: IgnorePointer(
-              child: AspectRatio(
-                aspectRatio: 300 / 190,
-                child: CustomPaint(
-                  painter: PScenePainter(
-                    scene: PScene.hero,
-                    line: TD.chip(d),
-                    tint: TD.chip(d),
-                    paper: primaryColor,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.all(22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Current Academic Session",
-                  style: TextStyle(
-                    color: TD.muted(d),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  primarySession,
-                  style: TextStyle(
-                    color: TD.ink(d),
-                    fontSize: 34,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1,
-                  ),
-                ),
-                SizedBox(height: 26),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildHeroStat(
-                        "Linked Wards",
-                        myChildren.length.toString(),
-                      ),
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: _buildHeroStat(
-                        "Total Alerts",
-                        alerts.length.toString(),
-                      ),
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: _buildHeroStat("Unread", unreadCount.toString()),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+  Widget _buildHeroCard(int unreadCount, bool d) {
+    return THero(
+      color: TD.mint(d),
+      label: "Current session",
+      value: primarySession,
+      trailing: const TChip(icon: Icons.calendar_month_rounded, size: 48),
+      children: [
+        Row(
+          children: [
+            Expanded(child: _buildHeroStat("Children", myChildren.length.toString(), d)),
+            const SizedBox(width: 8),
+            Expanded(child: _buildHeroStat("Alerts", alerts.length.toString(), d)),
+            const SizedBox(width: 8),
+            Expanded(child: _buildHeroStat("Unread", unreadCount.toString(), d)),
+          ],
+        ),
+      ],
     );
   }
 
-  Widget _buildHeroStat(String label, String value) {
+  Widget _buildHeroStat(String label, String value, bool d) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(20),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: TD.card(d), borderRadius: BorderRadius.circular(18)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.u(d, size: 12)),
+          const SizedBox(height: 2),
+          Text(value, style: TD.h(d, size: 20)),
         ],
       ),
     );
   }
 
-  Widget _buildLatestAlert(
-    Map<String, dynamic> alert,
-    Color primaryColor,
-    bool isDark,
-  ) {
-    bool isUnread = !(alert['is_read'] ?? false);
-
-    return PCard(
-      radius: 26,
-      onTap: () => onNavigate(2), // Navigate to alerts tab
-      borderColor: isUnread
-          ? primaryColor.withValues(alpha: 0.4)
-          : PUi.border(isDark),
-      borderWidth: isUnread ? 1.5 : 1,
+  Widget _buildLatestAlert(Map<String, dynamic> alert, bool d) {
+    final bool isUnread = !(alert['is_read'] ?? false);
+    return TCard(
+      color: TD.yellow(d),
+      onTap: () => onNavigate(2),
       child: Row(
         children: [
-          PIconBadge(
-            icon: Icons.campaign_rounded,
-            color: primaryColor,
-            size: 50,
-            iconSize: 24,
-          ),
-          const SizedBox(width: 16),
+          const TChip(icon: Icons.campaign_rounded, size: 46),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Text(
-                      "LATEST ANNOUNCEMENT",
-                      style: TextStyle(
-                        color: primaryColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    if (isUnread) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Colors.redAccent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ],
+                    Text("Latest announcement", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: TD.ink(d))),
+                    if (isUnread) ...[const SizedBox(width: 6), TDot(TD.danger(d))],
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  alert['title'] ?? 'Notice',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    color: PUi.ink(isDark),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  alert['message'] ?? 'Tap to read more.',
-                  style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                const SizedBox(height: 3),
+                Text(alert['title'] ?? 'Notice', maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.t(d).copyWith(fontSize: 15.5)),
+                const SizedBox(height: 2),
+                Text(alert['message'] ?? 'Tap to read more.', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: TD.ink(d), height: 1.35)),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Icon(Icons.chevron_right_rounded, color: PUi.muted(isDark)),
+          Icon(Icons.chevron_right_rounded, color: TD.ink(d)),
         ],
       ),
     );
   }
 
-  Widget _buildAnnouncementsSection(
-    List<Map<String, dynamic>> recentAlerts,
-    Color primaryColor,
-    bool isDark,
-  ) {
+  Widget _buildAnnouncementsSection(List<Map<String, dynamic>> recentAlerts, bool d) {
+    final int displayCount = recentAlerts.length > 3 ? 3 : recentAlerts.length;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              "Recent Announcements",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
-                color: PUi.ink(isDark),
-              ),
-            ),
-            GestureDetector(
-              onTap: () => onNavigate(2),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  "See all",
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: primaryColor,
-                    decoration: TextDecoration.underline,
-                    decorationColor: primaryColor,
-                  ),
-                ),
-              ),
-            ),
+            const Expanded(child: TLabel("Earlier announcements")),
+            TPill("See all", small: true, onTap: () => onNavigate(2)),
           ],
         ),
-        const SizedBox(height: 14),
-        _buildRecentAlertsList(recentAlerts, primaryColor, isDark),
+        if (recentAlerts.isEmpty)
+          TCard(child: Text("No earlier announcements.", style: TD.u(d, size: 13.5)))
+        else
+          TGroup(children: [for (int i = 0; i < displayCount; i++) _buildAlertRow(recentAlerts[i], d)]),
       ],
     );
   }
 
-  Widget _buildRecentAlertsList(
-    List<Map<String, dynamic>> recentAlerts,
-    Color primaryColor,
-    bool isDark,
-  ) {
-    if (recentAlerts.isEmpty) {
-      return PCard(
-        radius: 26,
-        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-        child: SizedBox(
-          width: double.infinity,
-          child: Center(
-            child: Text(
-              "No older announcements.",
-              style: TextStyle(color: PUi.muted(isDark)),
-            ),
-          ),
-        ),
-      );
-    }
+  Widget _buildAlertRow(Map<String, dynamic> alert, bool d) {
+    final bool isUnread = !(alert['is_read'] ?? false);
+    final String type = (alert['type'] ?? '').toString().toLowerCase();
+    final (IconData icon, Color bg) = type.contains('urgent') || type.contains('fee')
+        ? (Icons.warning_rounded, TD.red(d))
+        : type.contains('academic')
+        ? (Icons.school_rounded, TD.mint(d))
+        : (Icons.notifications_rounded, TD.blue(d));
+    final created = DateTime.tryParse(alert['created_at']?.toString() ?? '');
 
-    // Show only the next 3 alerts to keep it clean
-    int displayCount = recentAlerts.length > 3 ? 3 : recentAlerts.length;
-
-    return PCard(
-      radius: 26,
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          for (int index = 0; index < displayCount; index++) ...[
-            if (index > 0)
-              Divider(
-                height: 1,
-                color: PUi.border(isDark),
-                indent: 20,
-                endIndent: 20,
-              ),
-            _buildAlertRow(recentAlerts[index], primaryColor, isDark),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAlertRow(
-    Map<String, dynamic> alert,
-    Color primaryColor,
-    bool isDark,
-  ) {
-    bool isUnread = !(alert['is_read'] ?? false);
-
-    String type = (alert['type'] ?? '').toString().toLowerCase();
-    Color iconColor = primaryColor;
-    IconData icon = Icons.notifications_rounded;
-
-    if (type.contains('urgent') || type.contains('fee')) {
-      iconColor = Colors.red;
-      icon = Icons.warning_rounded;
-    } else if (type.contains('academic')) {
-      iconColor = Colors.green;
-      icon = Icons.school_rounded;
-    }
-
-    String dateStr = "";
-    if (alert['created_at'] != null) {
-      dateStr = DateFormat(
-        'MMMM d, yyyy',
-      ).format(DateTime.parse(alert['created_at']));
-    }
-
-    return InkWell(
+    return TRow(
+      leading: TChip(icon: icon, background: bg),
+      title: alert['title'] ?? 'Announcement',
+      subtitle: created == null ? null : DateFormat('d MMMM yyyy').format(created),
+      trailing: isUnread ? const TTag("New", tone: TTone.info) : Icon(Icons.check_circle_rounded, color: TD.success(d), size: 20),
+      chevron: false,
       onTap: () => onNavigate(2),
-      borderRadius: BorderRadius.circular(26),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
-          children: [
-            PIconBadge(icon: icon, color: iconColor, size: 44, iconSize: 20),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    alert['title'] ?? 'Announcement',
-                    style: TextStyle(
-                      fontWeight: isUnread ? FontWeight.w800 : FontWeight.w600,
-                      fontSize: 14.5,
-                      color: PUi.ink(isDark),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    dateStr,
-                    style: TextStyle(fontSize: 12, color: PUi.muted(isDark)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            isUnread
-                ? const PPill(text: "NEW", color: Colors.orange)
-                : Icon(
-                    Icons.check_circle_rounded,
-                    color: Colors.green.shade400,
-                    size: 20,
-                  ),
-          ],
-        ),
-      ),
     );
   }
 }

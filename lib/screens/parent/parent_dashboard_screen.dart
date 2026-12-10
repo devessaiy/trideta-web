@@ -1,5 +1,6 @@
 import 'dart:convert'; // 🚨 IMPORTED: For the Smart Shield JSON decoding
 import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
@@ -212,8 +213,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = PUi.bg(isDark);
-    Color navBarColor = PUi.surface(isDark);
+    Color bgColor = TD.bg(isDark);
+    Color navBarColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     final List<Widget> mobilePages = [
@@ -313,7 +314,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       width: expanded ? 264 : 92,
       decoration: BoxDecoration(
         color: navBarColor,
-        border: Border(right: BorderSide(color: PUi.border(isDark))),
+        border: Border(right: BorderSide(color: TD.line(isDark))),
       ),
       child: SafeArea(
         child: Padding(
@@ -339,11 +340,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
                     height: 46,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: PUi.tint(primaryColor, isDark, 0.12),
+                      color: TD.mint(isDark),
                     ),
                     child: Icon(
                       Icons.school_rounded,
-                      color: primaryColor,
+                      color: TD.ink(isDark),
                       size: 24,
                     ),
                   ),
@@ -355,7 +356,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
                         fontWeight: FontWeight.w900,
                         fontSize: 19,
                         letterSpacing: 2,
-                        color: PUi.ink(isDark),
+                        color: TD.ink(isDark),
                       ),
                     ),
                   ],
@@ -410,18 +411,18 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: PUi.surfaceAlt(isDark),
+                    color: TD.chip(isDark),
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: Row(
                     children: [
                       CircleAvatar(
                         radius: 19,
-                        backgroundColor: PUi.tint(primaryColor, isDark, 0.14),
+                        backgroundColor: TD.mint(isDark),
                         child: Text(
                           initial,
                           style: TextStyle(
-                            color: primaryColor,
+                            color: TD.ink(isDark),
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -438,7 +439,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
-                                color: PUi.ink(isDark),
+                                color: TD.ink(isDark),
                               ),
                             ),
                             if (_parentEmail.isNotEmpty)
@@ -448,7 +449,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: PUi.muted(isDark),
+                                  color: TD.muted(isDark),
                                 ),
                               ),
                           ],
@@ -460,11 +461,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
               else
                 CircleAvatar(
                   radius: 21,
-                  backgroundColor: PUi.tint(primaryColor, isDark, 0.14),
+                  backgroundColor: TD.mint(isDark),
                   child: Text(
                     initial,
                     style: TextStyle(
-                      color: primaryColor,
+                      color: TD.ink(isDark),
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -485,7 +486,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     bool expanded,
   ) {
     final bool isSelected = _currentIndex == index;
-    final Color fg = isSelected ? Colors.white : PUi.muted(isDark);
+    final Color fg = isSelected ? TD.onInk(isDark) : TD.muted(isDark);
 
     void select() {
       setState(() => _currentIndex = index);
@@ -497,7 +498,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         child: Tooltip(
           message: title,
           child: Material(
-            color: isSelected ? primaryColor : Colors.transparent,
+            color: isSelected ? TD.ink(isDark) : Colors.transparent,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -516,7 +517,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: isSelected ? primaryColor : Colors.transparent,
+        color: isSelected ? TD.ink(isDark) : Colors.transparent,
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),

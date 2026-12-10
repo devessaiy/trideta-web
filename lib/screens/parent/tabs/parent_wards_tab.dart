@@ -7,8 +7,6 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/parent/parent_child_detail_screen.dart';
-import 'package:trideta_v2/screens/parent/parent_ui_kit.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
 
 class ParentWardsTab extends StatefulWidget {
   final List<Map<String, dynamic>> myChildren;
@@ -67,9 +65,7 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
       await launchUrl(url);
     } else {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Could not open contact app.")),
-        );
+        showTSnack(context, "Could not open the contact app.", error: true);
       }
     }
   }
@@ -77,18 +73,11 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
   // ===========================================================================
   // CONTACT ADMIN BOTTOM SHEET
   // ===========================================================================
-  void _showContactAdminSheet(
-    BuildContext context,
-    Map<String, dynamic> school,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 520),
+  void _showContactAdminSheet(BuildContext context, Map<String, dynamic> school, bool isDark, Color primaryColor) {
+    showTSheet(
+      context,
       builder: (ctx) {
+        final d = TD.dark(ctx);
         return FutureBuilder<Map<String, dynamic>?>(
           future: Supabase.instance.client
               .from('profiles')
@@ -98,87 +87,39 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
               .limit(1)
               .maybeSingle(),
           builder: (context, snapshot) {
-            Widget content;
-
             if (snapshot.connectionState == ConnectionState.waiting) {
-              content = SizedBox(
-                height: 250,
-                child: Center(child: TridetaLoader(color: primaryColor)),
-              );
-            } else {
-              final adminProfile = snapshot.data;
-              final phone = adminProfile?['phone'];
-              final email = adminProfile?['email'];
-              final adminName =
-                  adminProfile?['full_name'] ?? 'School Administration';
-
-              content = Padding(
-                padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+              return SizedBox(height: 200, child: Center(child: CircularProgressIndicator(color: TD.ink(d))));
+            }
+            final adminProfile = snapshot.data;
+            final phone = adminProfile?['phone'];
+            final email = adminProfile?['email'];
+            final adminName = adminProfile?['full_name'] ?? 'School administration';
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text("Contact the school", style: TD.h(d, size: 22)),
+                const SizedBox(height: 2),
+                Text(adminName, style: TD.u(d, size: 13.5)),
+                const SizedBox(height: 16),
+                TGroup(
+                  color: TD.bg(d),
                   children: [
-                    Container(
-                      width: 44,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: PUi.border(isDark),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                    TRow(
+                      leading: TChip(icon: Icons.phone_rounded, background: TD.mint(d)),
+                      title: "Call",
+                      subtitle: phone ?? 'No phone number',
+                      onTap: phone != null && phone.toString().isNotEmpty ? () => _launchContact(context, 'tel', phone) : null,
                     ),
-                    const SizedBox(height: 26),
-                    PIconBadge(
-                      icon: Icons.support_agent_rounded,
-                      color: primaryColor,
-                      size: 68,
-                      iconSize: 32,
-                    ),
-                    const SizedBox(height: 16),
-                    Text("Contact Admin", style: PUi.title(isDark, size: 24)),
-                    const SizedBox(height: 4),
-                    Text(
-                      adminName,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: PUi.muted(isDark),
-                      ),
-                    ),
-                    const SizedBox(height: 26),
-                    _buildContactTile(
-                      icon: Icons.phone_rounded,
-                      title: "Call Phone",
-                      subtitle: phone ?? 'No phone provided',
-                      color: Colors.green,
-                      isDark: isDark,
-                      onTap: phone != null && phone.toString().isNotEmpty
-                          ? () => _launchContact(context, 'tel', phone)
-                          : null,
-                    ),
-                    const SizedBox(height: 12),
-                    _buildContactTile(
-                      icon: Icons.email_rounded,
-                      title: "Send Email",
-                      subtitle: email ?? 'No email provided',
-                      color: Colors.blue,
-                      isDark: isDark,
-                      onTap: email != null && email.toString().isNotEmpty
-                          ? () => _launchContact(context, 'mailto', email)
-                          : null,
+                    TRow(
+                      leading: TChip(icon: Icons.email_rounded, background: TD.blue(d)),
+                      title: "Email",
+                      subtitle: email ?? 'No email address',
+                      onTap: email != null && email.toString().isNotEmpty ? () => _launchContact(context, 'mailto', email) : null,
                     ),
                   ],
                 ),
-              );
-            }
-
-            return Container(
-              decoration: BoxDecoration(
-                color: PUi.surface(isDark),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(32),
-                ),
-                border: Border.all(color: PUi.border(isDark)),
-              ),
-              child: SafeArea(child: content),
+              ],
             );
           },
         );
@@ -186,54 +127,7 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
     );
   }
 
-  Widget _buildContactTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required bool isDark,
-    required VoidCallback? onTap,
-  }) {
-    return PCard(
-      radius: 22,
-      shadow: false,
-      color: PUi.surfaceAlt(isDark),
-      borderColor: Colors.transparent,
-      padding: const EdgeInsets.all(14),
-      onTap: onTap,
-      child: Row(
-        children: [
-          PIconBadge(icon: icon, color: color, size: 44, iconSize: 20),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: PUi.ink(isDark),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
-                ),
-              ],
-            ),
-          ),
-          if (onTap != null)
-            Icon(Icons.chevron_right_rounded, color: PUi.muted(isDark)),
-        ],
-      ),
-    );
-  }
-
+  // ===========================================================================
   // ===========================================================================
   // WARD CARD
   // ===========================================================================
@@ -481,106 +375,51 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = PUi.bg(isDark);
+    final bool isDark = TD.dark(context);
+    final Color primaryColor = Theme.of(context).primaryColor;
 
     return SafeArea(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          bool isMobile = constraints.maxWidth < 900;
+          final bool isMobile = constraints.maxWidth < 900;
           final double listWidth = constraints.maxWidth >= 1250 ? 400 : 350;
 
-          Widget wardsList = Container(
+          final Widget wardsList = SizedBox(
             width: isMobile ? double.infinity : listWidth,
-            decoration: BoxDecoration(
-              color: bgColor,
-              border: isMobile
-                  ? null
-                  : Border(right: BorderSide(color: PUi.border(isDark))),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text("My Linked Wards", style: PUi.title(isDark, size: 30)),
-                      const SizedBox(height: 8),
-                      Text(
-                        "Manage academic & financial records",
-                        style: TextStyle(
-                          color: PUi.muted(isDark),
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    color: primaryColor,
-                    onRefresh: () async => widget.onRefresh(),
-                    child: widget.myChildren.isEmpty
-                        ? ListView(
-                            children: [
-                              SizedBox(
-                                height:
-                                    MediaQuery.of(context).size.height * 0.1,
-                              ),
-                              Center(
-                                child: PEmptyState(
-                                  title: "No children linked to your account yet.",
-                                  accent: primaryColor,
-                                ),
-                              ),
-                            ],
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                            itemCount: widget.myChildren.length,
-                            itemBuilder: (context, index) {
-                              return _buildWardCard(
-                                widget.myChildren[index],
-                                index,
-                                isMobile,
-                                isDark,
-                                primaryColor,
-                              );
-                            },
-                          ),
-                  ),
-                ),
-              ],
+            child: RefreshIndicator(
+              color: TD.ink(isDark),
+              onRefresh: () async => widget.onRefresh(),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
+                children: [
+                  Text("My children", style: TD.h(isDark, size: 30)),
+                  const SizedBox(height: 4),
+                  Text("Results, fees and attendance", style: TD.u(isDark, size: 13.5)),
+                  const SizedBox(height: 16),
+                  if (widget.myChildren.isEmpty)
+                    const TEmpty(
+                      icon: Icons.family_restroom_rounded,
+                      title: "No children linked yet",
+                      message: "Ask your child's school to link your account.",
+                    )
+                  else
+                    for (int i = 0; i < widget.myChildren.length; i++)
+                      _buildWardCard(widget.myChildren[i], i, isMobile, isDark, primaryColor),
+                ],
+              ),
             ),
           );
 
-          if (isMobile) {
-            return Scaffold(
-              backgroundColor: bgColor,
-              body: PBackdrop(accent: primaryColor, child: wardsList),
-            );
-          }
+          if (isMobile) return Scaffold(body: wardsList);
 
           return Scaffold(
-            backgroundColor: bgColor,
             body: Row(
               children: [
                 wardsList,
                 Expanded(
                   child: _selectedChild == null
-                      ? Center(
-                          child: PEmptyState(
-                            title: "Select a ward to view records",
-                            accent: primaryColor,
-                          ),
-                        )
-                      : ParentChildDetailScreen(
-                          key: ValueKey(_selectedChild!['id']),
-                          childData: _selectedChild!,
-                        ),
+                      ? const TEmpty(icon: Icons.touch_app_outlined, title: "Pick a child to see their records")
+                      : ParentChildDetailScreen(key: ValueKey(_selectedChild!['id']), childData: _selectedChild!),
                 ),
               ],
             ),

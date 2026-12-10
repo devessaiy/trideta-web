@@ -72,7 +72,19 @@ class AuthService {
       if (response.user == null) return "Google Sign-In Failed: Unknown error.";
       return null;
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) return googleCancelled;
+      final desc = (e.description ?? '').toLowerCase();
+      // Android reports a Google Cloud set-up problem (package name or SHA-1
+      // not registered for this app) as a "cancel" with "[16] Account reauth
+      // failed". Show it instead of silently doing nothing.
+      final setupProblem = desc.contains('[16]') || desc.contains('reauth');
+      if (e.code == GoogleSignInExceptionCode.canceled && !setupProblem) return googleCancelled;
+      if (setupProblem ||
+          e.code == GoogleSignInExceptionCode.clientConfigurationError ||
+          e.code == GoogleSignInExceptionCode.providerConfigurationError) {
+        return "Google sign-in is not set up for this version of the app yet. "
+            "Please sign in with your email and password for now.\n\n"
+            "(Details: ${e.description ?? e.code.name})";
+      }
       return "Google Sign-In Error: ${e.description ?? e.code.name}";
     } on AuthException catch (e) {
       return "Google Sign-In Error: ${e.message}";

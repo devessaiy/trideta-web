@@ -73,22 +73,22 @@ class THeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = TD.dark(context);
+    // NavigationToolbar keeps the title centred while the side slots take the
+    // width they need (a "Log in" pill or two buttons used to overflow a
+    // fixed 44 px slot).
     return SizedBox(
       height: 44,
-      child: Row(
-        children: [
-          if (showBack) TBackButton(onTap: onBack) else const SizedBox(width: 44),
-          Expanded(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TD.h(d, size: 18),
-            ),
-          ),
-          SizedBox(width: 44, child: trailing),
-        ],
+      child: NavigationToolbar(
+        middleSpacing: 10,
+        leading: showBack ? TBackButton(onTap: onBack) : const SizedBox(width: 44),
+        middle: Text(
+          title,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TD.h(d, size: 18),
+        ),
+        trailing: trailing == null ? const SizedBox(width: 44) : ConstrainedBox(constraints: const BoxConstraints(minWidth: 44), child: Align(alignment: Alignment.centerRight, widthFactor: 1, child: trailing)),
       ),
     );
   }

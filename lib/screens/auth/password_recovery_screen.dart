@@ -4,7 +4,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 // ============================================================================
 // 1. REQUEST OTP SCREEN
@@ -38,7 +38,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   }
 
   void _showRateLimitCountdownDialog(int initialSeconds) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
     Timer? dialogTimer;
 
     showDialog(
@@ -56,49 +55,28 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                 if (Navigator.canPop(ctx)) Navigator.pop(ctx);
               }
             });
-
-            return AlertDialog(
-              title: Column(
-                children: [
-                  const Icon(Icons.timer, color: Colors.orange, size: 50),
-                  const SizedBox(height: 10),
-                  Text(
-                    "Please Wait",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                      color: TD.ink(isDark),
-                    ),
-                  ),
-                ],
-              ),
-              content: Text(
-                "You recently requested a code.\nPlease wait before requesting another one:\n\n00:${secondsLeft.toString().padLeft(2, '0')}",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: TD.ink(isDark),
-                  fontSize: 14,
-                ),
+            final d = TD.dark(context);
+            return TDialog(
+              icon: Icons.timer_rounded,
+              iconBackground: TD.yellow(d),
+              title: "Please wait",
+              message: "You recently asked for a code. Please wait before asking for another one.",
+              content: Center(
+                child: Text("00:${secondsLeft.toString().padLeft(2, '0')}", style: TD.h(d, size: 34)),
               ),
               actions: [
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(),
+                Expanded(
+                  child: TButton(
+                    "Got it",
+                    height: 52,
                     onPressed: () {
                       dialogTimer?.cancel();
                       Navigator.pop(ctx);
                     },
-                    child: const Text(
-                      "GOT IT",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
                   ),
                 ),
-              ],);
+              ],
+            );
           },
         );
       },
@@ -116,43 +94,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     final isPhoneLogin = !email.contains('@');
 
     if (isPhoneLogin) {
-
-      // It's a phone number! Stop them and show the Admin message.
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Column(
-            children: [
-              Icon(Icons.admin_panel_settings, size: 50, color: Colors.orange),
-              SizedBox(height: 10),
-              Text(
-                "Admin Assistance Required",
-                textAlign: TextAlign.center,
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          content: const Text(
-            "For security reasons, phone number logins cannot be reset via SMS.\n\nPlease contact your School Administrator to securely reset your password.",
-            textAlign: TextAlign.center,
-            style: TextStyle(height: 1.5),
-          ),
-          actions: [
-            Center(
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(),
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text(
-                  "GOT IT",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ],),
+      // Phone logins cannot be reset by SMS: send them to the school admin.
+      await showTNotice(
+        context,
+        icon: Icons.admin_panel_settings_rounded,
+        title: "Ask your school admin",
+        message: "For security, phone number logins cannot be reset by SMS.\n\nPlease contact your school administrator to reset your password.",
+        buttonLabel: "Got it",
       );
-      return; // 🚨 Stop the function here so it doesn't contact Supabase!
+      return;
     }
 
     if (ForgotPasswordScreen.globalLastOtpRequestTime != null &&
@@ -177,73 +127,41 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       }
     }
 
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    bool? proceed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: TD.card(isDark),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(
+    bool? proceed = await showTSheet<bool>(
+      context,
+      builder: (ctx) {
+        final d = TD.dark(ctx);
+        return Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(10),
+            Text("Which account?", style: TD.h(d, size: 20)),
+            const SizedBox(height: 14),
+            TGroup(
+              color: TD.bg(d),
+              children: [
+                TRow(
+                  leading: TChip(icon: Icons.admin_panel_settings_rounded, background: TD.blue(d)),
+                  title: "School staff account",
+                  subtitle: "Admin, bursar or teacher",
+                  onTap: () => Navigator.pop(ctx, true),
                 ),
-              ),
+                TRow(
+                  leading: TChip(icon: Icons.family_restroom_rounded, background: TD.mint(d)),
+                  title: "Parent account",
+                  onTap: () => Navigator.pop(ctx, true),
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
-            const Text(
-              "Select Account to Reset",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: primaryColor.withValues(alpha: 0.1),
-                child: Icon(Icons.admin_panel_settings, color: primaryColor),
-              ),
-              title: const Text(
-                "School Administrative Account",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              onTap: () => Navigator.pop(ctx, true),
-            ),
-            const Divider(),
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: Colors.green.withValues(alpha: 0.1),
-                child: const Icon(Icons.family_restroom, color: Colors.green),
-              ),
-              title: const Text(
-                "Parent Dashboard Account",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              onTap: () => Navigator.pop(ctx, true),
-            ),
-            const SizedBox(height: 15),
-            const Text(
-              "*Note: If you use this email for both the Admin and Parent portals, your new password will securely update your login access for BOTH dashboards.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey,
-                fontStyle: FontStyle.italic,
-              ),
+            const SizedBox(height: 12),
+            const TNotice(
+              "If you use this email for both a staff and a parent account, the new password works for both.",
+              tone: TTone.info,
+              icon: Icons.info_outline_rounded,
             ),
           ],
-        ),
-      ),
+        );
+      },
     );
 
     if (proceed != true) return;
@@ -277,85 +195,33 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
-    Color subTextColor = TD.muted(isDark);
-    Color fieldColor = TD.card(isDark);
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 20),
-                  Text(
-                    "Reset Password",
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    "Enter your Email or Phone Number to recover your account.",
-                    style: TextStyle(fontSize: 16, color: subTextColor),
-                  ),
-                  const SizedBox(height: 40),
-                  TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    style: TextStyle(color: textColor),
-                    decoration: InputDecoration(
-                      labelText: "Email or Phone Number",
-                      prefixIcon: Icon(
-                        Icons.person_outline,
-                        color: subTextColor,
-                      ),
-                      labelStyle: TextStyle(color: subTextColor),
-                      filled: true,
-                      fillColor: fieldColor,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-                  SizedBox(
-                    height: 55,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(),
-                      onPressed: _isLoading ? null : _requestOTP,
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: TridetaLoader(),
-                            )
-                          : const Text(
-                              "SEND RECOVERY CODE",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
+    final d = TD.dark(context);
+    return TPage(
+      title: "Reset password",
+      children: [
+        TMaxWidth(
+          maxWidth: 500,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              THero(
+                color: TD.blue(d),
+                label: "Forgot your password?",
+                value: "We'll send a code",
+                caption: "Enter the email you log in with. Phone number logins are reset by the school admin.",
+                trailing: const TChip(icon: Icons.lock_reset_rounded, size: 48),
               ),
-            ),
+              TextField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: "Email or phone number", prefixIcon: Icon(Icons.person_outline_rounded)),
+              ),
+              const SizedBox(height: 20),
+              TButton("Send recovery code", icon: Icons.send_rounded, loading: _isLoading, onPressed: _isLoading ? null : _requestOTP),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -460,138 +326,75 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
-    Color subTextColor = TD.muted(isDark);
-    Color boxColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    final d = TD.dark(context);
+    return TPage(
+      title: "Enter code",
+      children: [
+        TMaxWidth(
+          maxWidth: 500,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              THero(
+                color: TD.mint(d),
+                label: "Check your email",
+                value: "6-digit code",
+                caption: "We sent it to ${widget.email}. Look in spam too.",
+                trailing: const TChip(icon: Icons.mark_email_read_rounded, size: 48),
+              ),
+              Stack(
                 children: [
-                  const SizedBox(height: 20),
-                  Text(
-                    "Enter Code",
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    "We sent a 6-digit code to ${widget.email}.",
-                    style: TextStyle(fontSize: 16, color: subTextColor),
-                  ),
-                  const SizedBox(height: 40),
-                  Stack(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: List.generate(6, (index) {
-                          bool isFilled = _otpCode.length > index;
-                          return Flexible(
-                            child: Container(
-                              height: 60,
-                              margin: const EdgeInsets.symmetric(horizontal: 4),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: boxColor,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isFilled
-                                      ? primaryColor
-                                      : Colors.transparent,
-                                  width: 2,
-                                ),
-                              ),
-                              child: Text(
-                                isFilled ? _otpCode[index] : "",
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: textColor,
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                      Positioned.fill(
-                        child: TextField(
-                          maxLength: 6,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: InputKind.digits,
-                          cursorColor: Colors.transparent,
-                          style: const TextStyle(color: Colors.transparent),
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            counterText: "",
+                  Row(
+                    children: List.generate(6, (index) {
+                      final bool isFilled = _otpCode.length > index;
+                      final bool isNext = _otpCode.length == index;
+                      return Expanded(
+                        child: Container(
+                          height: 62,
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isFilled ? TD.mint(d) : TD.card(d),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: isNext ? TD.ink(d) : Colors.transparent, width: 2),
                           ),
-                          onChanged: (val) => setState(() => _otpCode = val),
+                          child: Text(isFilled ? _otpCode[index] : "", style: TD.h(d, size: 24)),
                         ),
-                      ),
-                    ],
+                      );
+                    }),
                   ),
-                  const SizedBox(height: 30),
-                  if (_start > 0)
-                    Text(
-                      "Resend code in 00:${_start.toString().padLeft(2, '0')}",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: subTextColor,
-                        fontWeight: FontWeight.w500,
+                  Positioned.fill(
+                    child: TextField(
+                      maxLength: 6,
+                      autofocus: true,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: InputKind.digits,
+                      cursorColor: Colors.transparent,
+                      style: const TextStyle(color: Colors.transparent),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        counterText: "",
                       ),
-                    )
-                  else
-                    TextButton(
-                      onPressed: _isLoading ? null : _resendCode,
-                      child: Text(
-                        "Resend Code",
-                        style: TextStyle(
-                          color: primaryColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    height: 55,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(),
-                      onPressed: _isLoading ? null : _verifyCode,
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: TridetaLoader(),
-                            )
-                          : const Text(
-                              "VERIFY CODE",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
+                      onChanged: (val) => setState(() => _otpCode = val),
                     ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 20),
+              Center(
+                child: _start > 0
+                    ? TPill("Resend code in 00:${_start.toString().padLeft(2, '0')}", leading: const Icon(Icons.timer_outlined, size: 15))
+                    : TPill("Resend code", leading: const Icon(Icons.refresh_rounded, size: 15), onTap: _isLoading ? null : _resendCode),
+              ),
+              const SizedBox(height: 20),
+              TButton("Verify code", icon: Icons.verified_rounded, loading: _isLoading, onPressed: _isLoading ? null : _verifyCode),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -715,146 +518,75 @@ class _SetNewPasswordScreenState extends State<SetNewPasswordScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
-    Color subTextColor = TD.muted(isDark);
-    Color fieldColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 20),
-                  Text(
-                    "Secure Account",
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    "Create a new strong password for your Trideta account.",
-                    style: TextStyle(fontSize: 16, color: subTextColor),
-                  ),
-                  const SizedBox(height: 40),
-                  TextField(
-                    controller: _newPasswordController,
-                    obscureText: _isObscure1,
-                    style: TextStyle(color: textColor),
-                    onChanged: (v) => _checkPasswordStrength(v, primaryColor),
-                    decoration: InputDecoration(
-                      labelText: "New Password",
-                      prefixIcon: Icon(Icons.lock_reset, color: subTextColor),
-                      labelStyle: TextStyle(color: subTextColor),
-                      helperText:
-                          "Must be at least 6 characters with letters & numbers.",
-                      helperStyle: TextStyle(color: subTextColor, fontSize: 12),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _isObscure1 ? Icons.visibility : Icons.visibility_off,
-                          color: subTextColor,
-                        ),
-                        onPressed: () =>
-                            setState(() => _isObscure1 = !_isObscure1),
-                      ),
-                      filled: true,
-                      fillColor: fieldColor,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  if (_passwordStrength.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8.0, left: 10.0),
-                      child: Text(
-                        _passwordStrength,
-                        style: TextStyle(
-                          color: _strengthColor,
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _confirmPasswordController,
-                    obscureText: _isObscure2,
-                    style: TextStyle(color: textColor),
-                    onChanged: _checkMatch,
-                    decoration: InputDecoration(
-                      labelText: "Confirm Password",
-                      prefixIcon: Icon(Icons.lock_outline, color: subTextColor),
-                      labelStyle: TextStyle(color: subTextColor),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _isObscure2 ? Icons.visibility : Icons.visibility_off,
-                          color: subTextColor,
-                        ),
-                        onPressed: () =>
-                            setState(() => _isObscure2 = !_isObscure2),
-                      ),
-                      filled: true,
-                      fillColor: fieldColor,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  if (_matchStatus.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8.0, left: 10.0),
-                      child: Text(
-                        _matchStatus,
-                        style: TextStyle(
-                          color: _matchColor,
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 40),
-                  SizedBox(
-                    height: 55,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(),
-                      onPressed: _isLoading ? null : _updatePassword,
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: TridetaLoader(),
-                            )
-                          : const Text(
-                              "UPDATE PASSWORD",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
+    final d = TD.dark(context);
+    final Color primaryColor = TD.ink(d);
+    return TPage(
+      title: "New password",
+      showBack: false,
+      children: [
+        TMaxWidth(
+          maxWidth: 500,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              THero(
+                color: TD.purple(d),
+                label: "Secure your account",
+                value: "Choose a new password",
+                caption: "At least 6 characters, with letters and numbers.",
+                trailing: const TChip(icon: Icons.lock_reset_rounded, size: 48),
               ),
-            ),
+              TextField(
+                controller: _newPasswordController,
+                obscureText: _isObscure1,
+                onChanged: (v) => _checkPasswordStrength(v, primaryColor),
+                decoration: InputDecoration(
+                  labelText: "New password",
+                  prefixIcon: const Icon(Icons.lock_reset_rounded),
+                  suffixIcon: IconButton(
+                    icon: Icon(_isObscure1 ? Icons.visibility_rounded : Icons.visibility_off_rounded),
+                    onPressed: () => setState(() => _isObscure1 = !_isObscure1),
+                  ),
+                ),
+              ),
+              if (_passwordStrength.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(alignment: Alignment.centerLeft, child: TTag(_passwordStrength, tone: _toneOf(_strengthColor))),
+                ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _confirmPasswordController,
+                obscureText: _isObscure2,
+                onChanged: _checkMatch,
+                decoration: InputDecoration(
+                  labelText: "Confirm password",
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  suffixIcon: IconButton(
+                    icon: Icon(_isObscure2 ? Icons.visibility_rounded : Icons.visibility_off_rounded),
+                    onPressed: () => setState(() => _isObscure2 = !_isObscure2),
+                  ),
+                ),
+              ),
+              if (_matchStatus.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(alignment: Alignment.centerLeft, child: TTag(_matchStatus, tone: _toneOf(_matchColor))),
+                ),
+              const SizedBox(height: 24),
+              TButton("Update password", icon: Icons.check_rounded, loading: _isLoading, onPressed: _isLoading ? null : _updatePassword),
+            ],
           ),
         ),
-      ),
+      ],
     );
+  }
+
+  /// Strength and match colours shown as theme tones (readable in both modes).
+  TTone _toneOf(Color c) {
+    if (c == Colors.red) return TTone.danger;
+    if (c == Colors.orange) return TTone.warning;
+    if (c == Colors.green) return TTone.success;
+    return TTone.info;
   }
 }

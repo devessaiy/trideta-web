@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart'; // 🚨 NEW IMPORT FOR PRIVACY 
 
 // 🚨 MODULAR IMPORTS
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/services/auth_service.dart';
 
@@ -251,83 +251,15 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
   }
 
   Future<bool> _confirmNewSchool() async {
-    final result = await showDialog<bool>(
-      context: context,
+    return showTConfirm(
+      context,
+      icon: Icons.domain_add_rounded,
+      title: "Create a new school?",
+      message:
+          "You are about to create a brand-new school account with $_googleEmail.\n\nParents and teachers do not register here. Their school adds them, and they sign in from the login screen.",
+      confirmLabel: "Yes, create school",
       barrierDismissible: false,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        final primary = Theme.of(ctx).primaryColor;
-        final bg = TD.card(isDark);
-        final textColor = TD.ink(isDark);
-        final hint = TD.muted(isDark);
-        return Dialog(
-          backgroundColor: bg,
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: primary.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.domain_add, color: primary, size: 32),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  "Create a new school?",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: textColor,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  "You are about to create a brand-new school account with $_googleEmail.\n\nParents and teachers do not register here. Their school adds them, and they sign in from the login screen.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: hint, height: 1.4),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text(
-                          "Cancel",
-                          style: TextStyle(
-                            color: Colors.grey,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: primary,
-                          padding: const EdgeInsets.symmetric(vertical: 16),),
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text(
-                          "Yes, create school",
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),);
-      },
     );
-    return result == true;
   }
 
   Future<void> _handleGoogleRegistration() async {
@@ -389,414 +321,198 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
     }
   }
 
+  /// Strength and match colours shown as theme tones (readable in both modes).
+  TTone _toneOf(Color c) {
+    if (c == Colors.red) return TTone.danger;
+    if (c == Colors.orange) return TTone.warning;
+    if (c == Colors.green) return TTone.success;
+    return TTone.info;
+  }
+
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = TD.ink(isDark);
-    Color fieldColor = TD.card(isDark);
-    Color hintColor = TD.muted(isDark);
+    final d = TD.dark(context);
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: textColor),
-          onPressed: () => Navigator.pop(context),
-        ),),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return TPage(
+      title: "Register school",
+      children: [
+        TMaxWidth(
+          maxWidth: 520,
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                THero(
+                  color: TD.mint(d),
+                  label: "New school",
+                  value: "Create your admin account",
+                  caption: "Parents and teachers don't register here. Their school adds them.",
+                  trailing: const TChip(icon: Icons.domain_add_rounded, size: 48),
+                ),
+                if (!_googleMode) ...[
+                  TButton(
+                    "Register with Google",
+                    icon: Icons.g_mobiledata_rounded,
+                    secondary: true,
+                    onPressed: _isLoading ? null : _startGoogle,
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(child: Divider(color: TD.line(d))),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text("or fill in the form", style: TD.u(d, size: 12.5)),
+                      ),
+                      Expanded(child: Divider(color: TD.line(d))),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                ] else ...[
+                  TCard(
+                    color: TD.blue(d),
+                    icon: Icons.verified_user_rounded,
+                    title: "Signed in with Google",
+                    subtitle: _googleEmail,
+                    trailing: TPill("Change", small: true, background: TD.card(d), onTap: _isLoading ? null : _cancelGoogleMode),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                const TLabel("School"),
+                _buildTextField(
+                  controller: _schoolNameController,
+                  label: "Full school name",
+                  icon: Icons.account_balance_rounded,
+                  validator: (val) => val == null || val.length < 5 ? 'Enter a valid school name (min 5 chars)' : null,
+                ),
+                const SizedBox(height: 12),
+                _buildTextField(
+                  controller: _emailController,
+                  readOnly: _googleMode,
+                  label: "Official school email",
+                  icon: Icons.email_rounded,
+                  inputType: TextInputType.emailAddress,
+                  validator: (val) => val == null || !val.contains('@') ? 'Enter a valid email address' : null,
+                ),
+                const SizedBox(height: 12),
+                _buildTextField(
+                  controller: _phoneController,
+                  label: "Admin phone number",
+                  icon: Icons.phone_rounded,
+                  inputType: TextInputType.phone,
+                  validator: (val) => val == null || val.length < 10 ? 'Enter a valid phone number' : null,
+                ),
+                if (!_googleMode) ...[
+                  const TLabel("Password"),
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: _isObscure1,
+                    onChanged: _checkPasswordStrength,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.lock_rounded),
+                      suffixIcon: IconButton(
+                        icon: Icon(_isObscure1 ? Icons.visibility_rounded : Icons.visibility_off_rounded),
+                        onPressed: () => setState(() => _isObscure1 = !_isObscure1),
+                      ),
+                      labelText: "Admin password",
+                    ),
+                    validator: (val) => val == null || val.length < 6 ? 'Password must be at least 6 characters' : null,
+                  ),
+                  if (_passwordStrength.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Align(alignment: Alignment.centerLeft, child: TTag(_passwordStrength, tone: _toneOf(_strengthColor))),
+                    ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _confirmPasswordController,
+                    obscureText: _isObscure2,
+                    onChanged: _checkPasswordMatch,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.lock_clock_rounded),
+                      suffixIcon: IconButton(
+                        icon: Icon(_isObscure2 ? Icons.visibility_rounded : Icons.visibility_off_rounded),
+                        onPressed: () => setState(() => _isObscure2 = !_isObscure2),
+                      ),
+                      labelText: "Confirm password",
+                    ),
+                  ),
+                  if (_matchStatus.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Align(alignment: Alignment.centerLeft, child: TTag(_matchStatus, tone: _toneOf(_matchColor))),
+                    ),
+                ],
+                const TLabel("Agreements"),
+                TGroup(
+                  children: [
+                    _agreeRow(
+                      value: _isAgreed,
+                      onChanged: (v) => setState(() => _isAgreed = v),
+                      lead: "I agree to the ",
+                      link: "Privacy policy",
+                      onLink: _showPrivacyDialog,
+                    ),
+                    _agreeRow(
+                      value: _isFreeTierAgreed,
+                      onChanged: (v) => setState(() => _isFreeTierAgreed = v),
+                      lead: "I accept the ",
+                      link: "Free tier limits",
+                      onLink: _showFreeTierDialog,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                TButton(
+                  "Register school",
+                  icon: Icons.check_rounded,
+                  loading: _isLoading,
+                  onPressed: _isLoading ? null : (_googleMode ? _handleGoogleRegistration : _handleRegistration),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _agreeRow({
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    required String lead,
+    required String link,
+    required VoidCallback onLink,
+  }) {
+    final d = TD.dark(context);
+    return InkWell(
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          children: [
+            Checkbox(
+              value: value,
+              activeColor: TD.ink(d),
+              checkColor: TD.onInk(d),
+              onChanged: (v) => onChanged(v ?? false),
+            ),
+            Expanded(
+              child: Wrap(
                 children: [
-                  Icon(Icons.domain_add, size: 70, color: primaryColor),
-                  const SizedBox(height: 10),
-                  Text(
-                    "Register School",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      color: textColor,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    "Create your TriDeta Administrative Account",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, color: hintColor),
-                  ),
-                  const SizedBox(height: 30),
-
-                  if (!_googleMode) ...[
-                    SizedBox(
-                      height: 55,
-                      child: OutlinedButton.icon(
-                        onPressed: _isLoading ? null : _startGoogle,
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(
-                            color: isDark
-                                ? Colors.white24
-                                : Colors.grey.shade300,
-                          ),),
-                        icon: const Icon(
-                          Icons.g_mobiledata_rounded,
-                          size: 32,
-                          color: Colors.blue,
-                        ),
-                        label: Text(
-                          "Register with Google",
-                          style: TextStyle(
-                            color: textColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Divider(
-                            color: isDark
-                                ? Colors.white24
-                                : Colors.grey.shade300,
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Text(
-                            "OR FILL IN THE FORM",
-                            style: TextStyle(
-                              color: hintColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Divider(
-                            color: isDark
-                                ? Colors.white24
-                                : Colors.grey.shade300,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 30),
-                  ] else ...[
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: primaryColor.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(
-                          color: primaryColor.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.verified_user, color: primaryColor),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "Signed in with Google",
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: textColor,
-                                  ),
-                                ),
-                                Text(
-                                  _googleEmail,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: hintColor,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: _isLoading ? null : _cancelGoogleMode,
-                            child: Text(
-                              "Change",
-                              style: TextStyle(
-                                color: primaryColor,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-                  ],
-
-                  // School Name Field
-                  _buildTextField(
-                    controller: _schoolNameController,
-                    label: "Full School Name",
-                    icon: Icons.account_balance,
-                    hintColor: hintColor,
-                    fieldColor: fieldColor,
-                    primaryColor: primaryColor,
-                    textColor: textColor,
-                    validator: (val) => val == null || val.length < 5
-                        ? 'Enter a valid school name (min 5 chars)'
-                        : null,
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Official Email Field
-                  _buildTextField(
-                    controller: _emailController,
-                    readOnly: _googleMode,
-                    label: "Official School Email",
-                    icon: Icons.email,
-                    inputType: TextInputType.emailAddress,
-                    hintColor: hintColor,
-                    fieldColor: fieldColor,
-                    primaryColor: primaryColor,
-                    textColor: textColor,
-                    validator: (val) => val == null || !val.contains('@')
-                        ? 'Enter a valid email address'
-                        : null,
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Official Phone Field
-                  _buildTextField(
-                    controller: _phoneController,
-                    label: "Admin Phone Number",
-                    icon: Icons.phone,
-                    inputType: TextInputType.phone,
-                    hintColor: hintColor,
-                    fieldColor: fieldColor,
-                    primaryColor: primaryColor,
-                    textColor: textColor,
-                    validator: (val) => val == null || val.length < 10
-                        ? 'Enter a valid phone number'
-                        : null,
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Password Field (not needed for Google)
-                  if (!_googleMode) ...[
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _isObscure1,
-                      onChanged: _checkPasswordStrength,
-                      style: TextStyle(color: textColor),
-                      decoration: InputDecoration(
-                        prefixIcon: Icon(Icons.lock, color: hintColor),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _isObscure1
-                                ? Icons.visibility
-                                : Icons.visibility_off,
-                            color: hintColor,
-                          ),
-                          onPressed: () =>
-                              setState(() => _isObscure1 = !_isObscure1),
-                        ),
-                        labelText: "Admin Password",
-                        labelStyle: TextStyle(color: hintColor),
-                        filled: true,
-                        fillColor: fieldColor,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(15),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(15),
-                          borderSide: BorderSide(color: primaryColor, width: 2),
-                        ),
-                      ),
-                      validator: (val) => val == null || val.length < 6
-                          ? 'Password must be at least 6 characters'
-                          : null,
-                    ),
-                    if (_passwordStrength.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0, left: 12.0),
-                        child: Text(
-                          _passwordStrength,
-                          style: TextStyle(
-                            color: _strengthColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 20),
-
-                    // Confirm Password Field
-                    TextFormField(
-                      controller: _confirmPasswordController,
-                      obscureText: _isObscure2,
-                      onChanged: _checkPasswordMatch,
-                      style: TextStyle(color: textColor),
-                      decoration: InputDecoration(
-                        prefixIcon: Icon(Icons.lock_clock, color: hintColor),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _isObscure2
-                                ? Icons.visibility
-                                : Icons.visibility_off,
-                            color: hintColor,
-                          ),
-                          onPressed: () =>
-                              setState(() => _isObscure2 = !_isObscure2),
-                        ),
-                        labelText: "Confirm Password",
-                        labelStyle: TextStyle(color: hintColor),
-                        filled: true,
-                        fillColor: fieldColor,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(15),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(15),
-                          borderSide: BorderSide(color: primaryColor, width: 2),
-                        ),
-                      ),
-                    ),
-                    if (_matchStatus.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0, left: 12.0),
-                        child: Text(
-                          _matchStatus,
-                          style: TextStyle(
-                            color: _matchColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: 30),
-
-                  // Agreement Checkboxes
-                  Container(
-                    decoration: BoxDecoration(
-                      color: primaryColor.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(
-                        color: primaryColor.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      children: [
-                        CheckboxListTile(
-                          value: _isAgreed,
-                          onChanged: (val) => setState(() => _isAgreed = val!),
-                          activeColor: primaryColor,
-                          title: Row(
-                            children: [
-                              Text(
-                                "I agree to the ",
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: textColor,
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: _showPrivacyDialog,
-                                child: Text(
-                                  "Privacy Policy",
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: primaryColor,
-                                    fontWeight: FontWeight.bold,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                        CheckboxListTile(
-                          value: _isFreeTierAgreed,
-                          onChanged: (val) =>
-                              setState(() => _isFreeTierAgreed = val!),
-                          activeColor: primaryColor,
-                          title: Row(
-                            children: [
-                              Text(
-                                "I accept the ",
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: textColor,
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: _showFreeTierDialog,
-                                child: Text(
-                                  "Free Tier Limits",
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: primaryColor,
-                                    fontWeight: FontWeight.bold,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-
-                  // Register Button
-                  SizedBox(
-                    height: 55,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(),
-                      onPressed: _isLoading
-                          ? null
-                          : (_googleMode
-                                ? _handleGoogleRegistration
-                                : _handleRegistration),
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: TridetaLoader(),
-                            )
-                          : const Text(
-                              "REGISTER SCHOOL",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
+                  Text(lead, style: TextStyle(fontSize: 14, color: TD.ink(d))),
+                  GestureDetector(
+                    onTap: onLink,
+                    child: Text(
+                      link,
+                      style: TextStyle(fontSize: 14, color: TD.ink(d), fontWeight: FontWeight.w800, decoration: TextDecoration.underline),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -806,10 +522,6 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
     required TextEditingController controller,
     required String label,
     required IconData icon,
-    required Color hintColor,
-    required Color fieldColor,
-    required Color primaryColor,
-    required Color textColor,
     TextInputType inputType = TextInputType.text,
     bool readOnly = false,
     String? Function(String?)? validator,
@@ -818,254 +530,64 @@ class _SchoolRegistrationScreenState extends State<SchoolRegistrationScreen>
       controller: controller,
       readOnly: readOnly,
       keyboardType: inputType,
-      textCapitalization: inputType == TextInputType.text
-          ? InputKind.caps(label)
-          : TextCapitalization.none,
-      style: TextStyle(color: textColor),
-      decoration: InputDecoration(
-        prefixIcon: Icon(icon, color: hintColor),
-        labelText: label,
-        labelStyle: TextStyle(color: hintColor),
-        filled: true,
-        fillColor: fieldColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: primaryColor, width: 2),
-        ),
-      ),
+      textCapitalization: inputType == TextInputType.text ? InputKind.caps(label) : TextCapitalization.none,
+      decoration: InputDecoration(prefixIcon: Icon(icon), labelText: label),
       validator: validator,
     );
   }
 
-  // 🚨 REFACTORED PRIVACY DIALOG
   Widget _buildPrivacyAgreement(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.card(isDark);
-    Color textColor = TD.ink(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color hintColor = TD.muted(isDark);
-
-    return Dialog(
-      backgroundColor: bgColor,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.privacy_tip, color: primaryColor, size: 30),
-                  const SizedBox(width: 10),
-                  Text(
-                    "Terms & Privacy Policy",
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // 🚨 NEW LINK-BASED UI
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "By registering your school on TriDeta, you agree to our comprehensive Terms of Service and Privacy Policy, which dictate how we handle your school's data, communications, and security.",
-                        style: TextStyle(
-                          color: hintColor,
-                          fontSize: 15,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      GestureDetector(
-                        onTap: () async {
-                          final Uri url = Uri.parse(
-                            'https://trideta.vercel.app/privacy-policy.html',
-                          );
-                          if (await canLaunchUrl(url)) {
-                            await launchUrl(
-                              url,
-                              mode: LaunchMode.externalApplication,
-                            );
-                          } else {
-                            if (context.mounted) {
-                              showAuthErrorDialog(
-                                "Could not open the privacy policy link.",
-                              );
-                            }
-                          }
-                        },
-                        child: Text(
-                          "Learn more...",
-                          style: TextStyle(
-                            color: primaryColor,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 30),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(),
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    "I UNDERSTAND",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+    final d = TD.dark(context);
+    return TDialog(
+      icon: Icons.privacy_tip_rounded,
+      iconBackground: TD.blue(d),
+      title: "Terms and privacy policy",
+      message:
+          "By registering your school on Trideta, you agree to our Terms of Service and Privacy Policy, which set out how we handle your school's data, messages and security.",
+      content: Center(
+        child: TPill(
+          "Read the full policy",
+          leading: const Icon(Icons.open_in_new_rounded, size: 15),
+          onTap: () async {
+            final Uri url = Uri.parse('https://trideta.vercel.app/privacy-policy.html');
+            if (await canLaunchUrl(url)) {
+              await launchUrl(url, mode: LaunchMode.externalApplication);
+            } else if (context.mounted) {
+              showAuthErrorDialog("Could not open the privacy policy link.");
+            }
+          },
         ),
-      ),);
+      ),
+      actions: [Expanded(child: TButton("I understand", height: 52, onPressed: () => Navigator.pop(context)))],
+    );
   }
 
   Widget _buildFreeTierAgreement(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.card(isDark);
-    Color textColor = TD.ink(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color hintColor = TD.muted(isDark);
-
-    return Dialog(
-      backgroundColor: bgColor,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final d = TD.dark(context);
+    return TDialog(
+      icon: Icons.star_outline_rounded,
+      iconBackground: TD.yellow(d),
+      title: "Free tier limits",
+      message: "Your school starts on the Free tier. It has these limits:",
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TGroup(
+            color: TD.bg(d),
             children: [
-              Row(
-                children: [
-                  Icon(Icons.star_outline, color: primaryColor, size: 30),
-                  const SizedBox(width: 10),
-                  Text(
-                    "Free Tier Limits",
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Your school will be automatically placed on the Free Tier upon registration. Please note the following constraints:",
-                        style: TextStyle(color: hintColor, fontSize: 15),
-                      ),
-                      const SizedBox(height: 20),
-                      _buildLimitItem(
-                        Icons.people,
-                        "Maximum of 50 Students",
-                        textColor,
-                        primaryColor,
-                      ),
-                      const SizedBox(height: 15),
-                      _buildLimitItem(
-                        Icons.storage,
-                        "500MB Data Storage",
-                        textColor,
-                        primaryColor,
-                      ),
-                      const SizedBox(height: 15),
-                      _buildLimitItem(
-                        Icons.message,
-                        "No Mass SMS Messaging",
-                        textColor,
-                        primaryColor,
-                      ),
-                      const SizedBox(height: 15),
-                      _buildLimitItem(
-                        Icons.support_agent,
-                        "Standard Support Response Times",
-                        textColor,
-                        primaryColor,
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        "You can upgrade to a Premium plan at any time from your Admin Dashboard to lift these limits.",
-                        style: TextStyle(
-                          color: primaryColor,
-                          fontWeight: FontWeight.bold,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 30),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(),
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    "I UNDERSTAND",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
+              _buildLimitItem(Icons.people_rounded, "Up to 50 students"),
+              _buildLimitItem(Icons.storage_rounded, "500 MB data storage"),
+              _buildLimitItem(Icons.message_rounded, "No mass SMS messaging"),
+              _buildLimitItem(Icons.support_agent_rounded, "Standard support response times"),
             ],
           ),
-        ),
-      ),);
-  }
-
-  Widget _buildLimitItem(
-    IconData icon,
-    String text,
-    Color textColor,
-    Color iconColor,
-  ) {
-    return Row(
-      children: [
-        Icon(icon, color: iconColor, size: 24),
-        const SizedBox(width: 15),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              color: textColor,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
+          const SizedBox(height: 10),
+          Text("You can upgrade to Premium at any time from the admin dashboard to lift these limits.", style: TD.u(d, size: 13)),
+        ],
+      ),
+      actions: [Expanded(child: TButton("I understand", height: 52, onPressed: () => Navigator.pop(context)))],
     );
   }
+
+  Widget _buildLimitItem(IconData icon, String text) => TRow(icon: icon, title: text, chevron: false);
 }

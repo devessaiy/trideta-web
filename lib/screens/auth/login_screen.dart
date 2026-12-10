@@ -363,55 +363,14 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   }
 
   Future<bool?> _showBiometricPromptDialog(String email) async {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    return showDialog<bool>(
-      context: context,
+    return showTConfirm(
+      context,
+      icon: Icons.fingerprint_rounded,
+      title: "Turn on quick login?",
+      message: "Log in to $email on this device next time with your fingerprint or face.",
+      confirmLabel: "Turn on",
+      cancelLabel: "Not now",
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Column(
-          children: [
-            Icon(Icons.fingerprint, color: primaryColor, size: 50),
-            const SizedBox(height: 10),
-            Text(
-              "Enable Quick Login?",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                color: TD.ink(isDark),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          "Would you like to securely log in to $email on this device next time?",
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            color: TD.ink(isDark),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(
-              "Not Now",
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              "Enable",
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],),
     );
   }
 
@@ -735,97 +694,49 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   }
 
   void _showRoleSelectionDialog(bool isConfigured) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: TD.card(isDark),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(
+    showTSheet(
+      context,
+      builder: (ctx) {
+        final d = TD.dark(ctx);
+        return Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(10),
+            Text("Choose dashboard", style: TD.h(d, size: 20)),
+            const SizedBox(height: 4),
+            Text("Your email is registered as an admin and a parent.", style: TD.u(d, size: 13)),
+            const SizedBox(height: 14),
+            TGroup(
+              color: TD.bg(d),
+              children: [
+                TRow(
+                  leading: TChip(icon: Icons.admin_panel_settings_rounded, background: TD.blue(d)),
+                  title: "Admin dashboard",
+                  subtitle: "Manage school, staff and settings",
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => isConfigured ? const DashboardScreen(userRole: "Admin") : const SetupWizardScreen(),
+                      ),
+                    );
+                  },
                 ),
-              ),
+                TRow(
+                  leading: TChip(icon: Icons.family_restroom_rounded, background: TD.mint(d)),
+                  title: "Parent portal",
+                  subtitle: "Your children's records and fees",
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const ParentDashboardScreen()));
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
-            const Text(
-              "Choose Dashboard",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              "Your email is registered as an Administrator and a Parent.",
-              style: TextStyle(color: Colors.grey, fontSize: 13),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: primaryColor.withValues(alpha: 0.1),
-                child: Icon(Icons.admin_panel_settings, color: primaryColor),
-              ),
-              title: const Text(
-                "Admin Dashboard",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text(
-                "Manage school, staff, and settings",
-                style: TextStyle(fontSize: 12),
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => isConfigured
-                        ? const DashboardScreen(userRole: "Admin")
-                        : const SetupWizardScreen(),
-                  ),
-                );
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: Colors.green.withValues(alpha: 0.1),
-                child: const Icon(Icons.family_restroom, color: Colors.green),
-              ),
-              title: const Text(
-                "Parent Portal",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text(
-                "View your children's records and fees",
-                style: TextStyle(fontSize: 12),
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const ParentDashboardScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 20),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 

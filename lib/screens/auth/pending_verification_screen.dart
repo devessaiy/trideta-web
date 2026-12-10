@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/services/auth_service.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 /// Shown to the staff of a school that Trideta has not verified yet.
 /// The school admin takes a live photo here (camera only, no gallery);
@@ -88,9 +90,7 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
 
   void _snack(String msg, {Color? color}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg)),
-    );
+    showTSnack(context, msg, error: color == Colors.red);
   }
 
   Future<void> _takePhoto() async {
@@ -164,112 +164,101 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
-    final grey = Colors.grey.shade600;
+    final d = TD.dark(context);
     final rejected = _status == 'rejected';
     final needsPhoto = rejected || !_photoSent;
+    final Color heroBg = rejected ? TD.red(d) : (needsPhoto ? TD.blue(d) : TD.yellow(d));
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('School verification'),
-        automaticallyImplyLeading: false,
-        actions: [
-          IconButton(
-            tooltip: 'Check again',
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: _logout,
-            icon: const Icon(Icons.logout_rounded),
-          ),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: ListView(
-                  padding: const EdgeInsets.all(24),
-                  shrinkWrap: true,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(
+                title: 'Verification',
+                showBack: false,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      rejected
-                          ? Icons.error_outline_rounded
-                          : needsPhoto
-                              ? Icons.photo_camera_front_rounded
-                              : Icons.hourglass_top_rounded,
-                      size: 64,
-                      color: rejected ? Colors.red : primary,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      rejected
-                          ? 'We could not verify $_schoolName'
-                          : needsPhoto
-                              ? 'Verify $_schoolName'
-                              : '$_schoolName is waiting for review',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (rejected && (_reason ?? '').isNotEmpty)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.red.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          'Reason: $_reason',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    Text(
-                      !widget.isSchoolAdmin
-                          ? 'Your school is not verified yet. Please ask your school admin to finish the verification.'
-                          : rejected
-                              ? 'Please take a new live photo of yourself at the school (for example at the gate or signboard) and send it again.'
-                              : needsPhoto
-                                  ? 'To keep parents and children safe, Trideta checks every new school. Take a live photo of yourself at the school, for example at the gate or in front of the signboard. Gallery photos are not accepted.'
-                                  : 'Thank you. Trideta is reviewing your school. You will get a notification as soon as it is approved, then you can set up classes, fees and staff.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: grey, height: 1.45),
-                    ),
-                    const SizedBox(height: 24),
-                    if (widget.isSchoolAdmin)
-                      FilledButton.icon(
-                        onPressed: _sending ? null : _takePhoto,
-                        style: FilledButton.styleFrom(
-                          padding: EdgeInsets.symmetric(vertical: 16),),
-                        icon: _sending
-                            ? SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Theme.of(context).colorScheme.onPrimary,
-                                ),
-                              )
-                            : Icon(Icons.photo_camera_rounded),
-                        label: Text(
-                          _sending
-                              ? 'Sending...'
-                              : needsPhoto
-                                  ? 'Take live photo'
-                                  : 'Take a new photo',
-                        ),
-                      ),
+                    TRoundButton(icon: Icons.refresh_rounded, tooltip: 'Check again', onTap: _loading ? null : _load),
+                    const SizedBox(width: 8),
+                    TRoundButton(icon: Icons.logout_rounded, tooltip: 'Log out', onTap: _logout),
                   ],
                 ),
               ),
             ),
+            Expanded(
+              child: _loading
+                  ? Center(child: CircularProgressIndicator(color: TD.ink(d)))
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
+                      children: [
+                        TMaxWidth(
+                          maxWidth: 520,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(24),
+                                decoration: BoxDecoration(color: heroBg, borderRadius: BorderRadius.circular(32)),
+                                child: Column(
+                                  children: [
+                                    TChip(
+                                      icon: rejected
+                                          ? Icons.error_outline_rounded
+                                          : needsPhoto
+                                          ? Icons.photo_camera_front_rounded
+                                          : Icons.hourglass_top_rounded,
+                                      size: 64,
+                                      background: TD.card(d),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      rejected
+                                          ? 'We could not verify $_schoolName'
+                                          : needsPhoto
+                                          ? 'Verify $_schoolName'
+                                          : '$_schoolName is waiting for review',
+                                      textAlign: TextAlign.center,
+                                      style: TD.h(d, size: 22),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      !widget.isSchoolAdmin
+                                          ? 'Your school is not verified yet. Please ask your school admin to finish the verification.'
+                                          : rejected
+                                          ? 'Please take a new live photo of yourself at the school (for example at the gate or signboard) and send it again.'
+                                          : needsPhoto
+                                          ? 'To keep parents and children safe, Trideta checks every new school. Take a live photo of yourself at the school, for example at the gate or in front of the signboard. Gallery photos are not accepted.'
+                                          : 'Thank you. Trideta is reviewing your school. You will get a notification as soon as it is approved, then you can set up classes, fees and staff.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: TD.ink(d), height: 1.5, fontSize: 14),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (rejected && (_reason ?? '').isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                TNotice(_reason!, title: 'Reason', tone: TTone.danger, icon: Icons.info_outline_rounded),
+                              ],
+                              const SizedBox(height: 20),
+                              if (widget.isSchoolAdmin)
+                                TButton(
+                                  _sending ? 'Sending...' : (needsPhoto ? 'Take live photo' : 'Take a new photo'),
+                                  icon: Icons.photo_camera_rounded,
+                                  loading: _sending,
+                                  onPressed: _sending ? null : _takePhoto,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -343,32 +332,24 @@ class _LiveCameraScreenState extends State<_LiveCameraScreen> {
       final shot = await c.takePicture();
       final bytes = await shot.readAsBytes();
       if (!mounted) return;
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Use this photo?'),
-          content: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+      final ok = await showTConfirm(
+        context,
+        icon: Icons.photo_camera_front_rounded,
+        title: 'Use this photo?',
+        content: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 360),
             child: Image.memory(bytes, fit: BoxFit.contain),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Retake'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Send'),
-            ),
-          ],
         ),
+        confirmLabel: 'Send',
+        cancelLabel: 'Retake',
       );
-      if (ok == true && mounted) Navigator.pop(context, bytes);
+      if (ok && mounted) Navigator.pop(context, bytes);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not take the photo. Try again.')),
-        );
+        showTSnack(context, 'Could not take the photo. Try again.', error: true);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -386,54 +367,62 @@ class _LiveCameraScreenState extends State<_LiveCameraScreen> {
     final c = _controller;
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: const Text('Live photo'),
-        actions: [
-          if (_cameras.length > 1)
-            IconButton(
-              tooltip: 'Switch camera',
-              onPressed: _busy
-                  ? null
-                  : () {
-                      _index = (_index + 1) % _cameras.length;
-                      _open();
-                    },
-              icon: const Icon(Icons.cameraswitch_rounded),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+              child: Row(
+                children: [
+                  TRoundButton(icon: Icons.arrow_back_rounded, background: Colors.white24, color: Colors.white, onTap: () => Navigator.maybePop(context)),
+                  const SizedBox(width: 12),
+                  const Expanded(child: Text('Live photo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 18))),
+                  if (_cameras.length > 1)
+                    TRoundButton(
+                      icon: Icons.cameraswitch_rounded,
+                      tooltip: 'Switch camera',
+                      background: Colors.white24,
+                      color: Colors.white,
+                      onTap: _busy
+                          ? null
+                          : () {
+                              _index = (_index + 1) % _cameras.length;
+                              _open();
+                            },
+                    ),
+                ],
+              ),
             ),
-        ],),
-      body: _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white),
+            Expanded(
+              child: _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                      ),
+                    )
+                  : c == null || !c.value.isInitialized
+                  ? const Center(child: CircularProgressIndicator(color: Colors.white))
+                  : Center(child: ClipRRect(borderRadius: BorderRadius.circular(24), child: CameraPreview(c))),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: GestureDetector(
+                onTap: _capture,
+                child: Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 4),
+                    color: _busy ? Colors.white38 : Colors.white24,
+                  ),
                 ),
               ),
-            )
-          : c == null || !c.value.isInitialized
-              ? const Center(child: CircularProgressIndicator())
-              : Column(
-                  children: [
-                    Expanded(child: Center(child: CameraPreview(c))),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: GestureDetector(
-                        onTap: _capture,
-                        child: Container(
-                          width: 74,
-                          height: 74,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 4),
-                            color: _busy ? Colors.grey : Colors.white24,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

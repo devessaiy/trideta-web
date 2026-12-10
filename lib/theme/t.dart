@@ -12,6 +12,9 @@ import 'package:material_ui/material_ui.dart';
 // only used on ID cards, report cards and receipts (see [schoolBrand]).
 // =============================================================================
 
+/// Status tones for tags, amounts and banners.
+enum TTone { neutral, success, warning, danger, info, purple }
+
 class TD {
   TD._();
 
@@ -22,7 +25,7 @@ class TD {
   /// Text/icons that sit on an [ink]-filled surface (pill buttons, selected nav).
   static Color onInk(bool d) => d ? const Color(0xFF0B0B0C) : Colors.white;
   static Color muted(bool d) => d ? const Color(0xFF9A9EA6) : const Color(0xFF666B73);
-  static Color faint(bool d) => d ? const Color(0xFF5E6168) : const Color(0xFFA3A7AE);
+  static Color faint(bool d) => d ? const Color(0xFF6E7179) : const Color(0xFF8E939B);
   static Color line(bool d) => d ? const Color(0xFF26262A) : const Color(0xFFE6E7EA);
 
   /// Grey card / input fill (#F5F5F7 in the design).
@@ -61,10 +64,67 @@ class TD {
   // ---- Status ----
   /// Trideta's own accent (logo, "Operational" dot). Not the school brand.
   static const Color accent = Color(0xFF2FBF0B);
-  static Color success(bool d) => d ? const Color(0xFF4ADE80) : const Color(0xFF16A34A);
-  static Color warning(bool d) => d ? const Color(0xFFF6C453) : const Color(0xFFB7791F);
-  static Color danger(bool d) => d ? const Color(0xFFFF6B70) : const Color(0xFFD93A3F);
+  static Color success(bool d) => d ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+  static Color warning(bool d) => d ? const Color(0xFFF6C453) : const Color(0xFF9A5B00);
+  static Color danger(bool d) => d ? const Color(0xFFFF6B70) : const Color(0xFFC62828);
   static Color info(bool d) => d ? const Color(0xFF8EA2FF) : const Color(0xFF4F5BD5);
+
+  /// Any accent (e.g. Colors.orange) shifted until it reads clearly as text or
+  /// an icon on the page and on pastel cards: darker in light mode, lighter in
+  /// dark mode. Colours that already read well come back unchanged.
+  static Color readable(Color c, bool d, {Color? on}) {
+    final back = on ?? bg(d);
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
+    }
+
+    const target = 4.8;
+    if (contrast(c, back) >= target) return c;
+    var hsl = HSLColor.fromColor(c.withValues(alpha: 1));
+    for (var i = 0; i < 25; i++) {
+      hsl = hsl.withLightness((hsl.lightness + (d ? 0.035 : -0.035)).clamp(0.0, 1.0));
+      final x = hsl.toColor();
+      if (contrast(x, back) >= target) return x;
+    }
+    return ink(d);
+  }
+
+  /// Pastel fill for a status tone.
+  static Color toneBg(TTone t, bool d) {
+    switch (t) {
+      case TTone.success:
+        return mint(d);
+      case TTone.warning:
+        return yellow(d);
+      case TTone.danger:
+        return red(d);
+      case TTone.info:
+        return blue(d);
+      case TTone.purple:
+        return purple(d);
+      case TTone.neutral:
+        return card(d);
+    }
+  }
+
+  /// Readable text colour for a status tone (on its pastel and on the page).
+  static Color toneFg(TTone t, bool d) {
+    switch (t) {
+      case TTone.success:
+        return success(d);
+      case TTone.warning:
+        return warning(d);
+      case TTone.danger:
+        return danger(d);
+      case TTone.info:
+        return info(d);
+      case TTone.purple:
+        return d ? const Color(0xFFD7A6F5) : const Color(0xFF7E3BAF);
+      case TTone.neutral:
+        return ink(d);
+    }
+  }
 
   /// Legacy "primaryColor" for older screen code. Works as an accent on the
   /// page AND behind white text in both modes.

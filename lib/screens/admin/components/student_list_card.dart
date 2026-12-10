@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/screens/admin/student_profile_screen.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
+/// One student row inside the class list (a [TGroup] row).
 class StudentListCard extends StatelessWidget {
   final dynamic student;
   final bool isDark;
@@ -24,168 +26,81 @@ class StudentListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String sId = student['id'].toString();
-    String fName = student['first_name']?.toString() ?? "";
-    String lName = student['last_name']?.toString() ?? "";
-    String admNo = student['admission_no']?.toString() ?? "N/A";
-    String gender = student['gender']?.toString() ?? "Unknown";
-    String classLevel = student['class_level']?.toString() ?? "Unassigned";
+    final d = TD.dark(context);
+    final String sId = student['id'].toString();
+    final String fName = student['first_name']?.toString() ?? "";
+    final String lName = student['last_name']?.toString() ?? "";
+    final String admNo = student['admission_no']?.toString() ?? "No ID";
+    final String gender = student['gender']?.toString() ?? "";
+    final String classLevel = student['class_level']?.toString() ?? "Unassigned";
+    final String displayFullName = "$lName $fName".trim();
+    final String avatarUrl = student['passport_url']?.toString() ?? "";
 
-    String initial = fName.isNotEmpty ? fName[0].toUpperCase() : "?";
-    String displayFullName = "$lName $fName".trim();
-    String avatarUrl = student['passport_url']?.toString() ?? "";
-
-    final BorderRadius br = BorderRadius.circular(26);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isSelected
-            ? PUi.tint(primaryColor, isDark, 0.08)
-            : PUi.surface(isDark),
-        borderRadius: br,
-        border: Border.all(
-          color: isSelected
-              ? primaryColor.withValues(alpha: 0.6)
-              : PUi.border(isDark),
-          width: isSelected ? 1.6 : 1,
-        ),),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: br,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onLongPress: () {
-            if (!isSelecting) {
-              onToggleSelection(sId);
-            }
-          },
-          onTap: () {
-            if (isSelecting) {
-              onToggleSelection(sId);
-            } else {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => StudentProfileScreen(
-                    name: displayFullName,
-                    id: sId,
-                    studentClass: classLevel,
-                    imagePath: avatarUrl.isNotEmpty ? avatarUrl : null,
-                    parentPhone: student['parent_phone'],
-                    parentEmail: student['parent_email'],
-                  ),
-                ),
-              ).then((_) => onRefresh());
-            }
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Stack(
+    return Material(
+      color: isSelected ? TD.blue(d) : Colors.transparent,
+      child: InkWell(
+        onLongPress: () {
+          if (!isSelecting) onToggleSelection(sId);
+        },
+        onTap: () {
+          if (isSelecting) {
+            onToggleSelection(sId);
+            return;
+          }
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => StudentProfileScreen(
+                name: displayFullName,
+                id: sId,
+                studentClass: classLevel,
+                imagePath: avatarUrl.isNotEmpty ? avatarUrl : null,
+                parentPhone: student['parent_phone'],
+                parentEmail: student['parent_email'],
+              ),
+            ),
+          ).then((_) => onRefresh());
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          child: Row(
+            children: [
+              Hero(
+                tag: sId,
+                child: TAvatar(imageUrl: avatarUrl, name: fName.isEmpty ? lName : fName, size: 46),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    PAvatar(
-                      initial: initial,
-                      imageUrl: avatarUrl,
-                      radius: 24,
-                      ringColor: primaryColor,
+                    Text(
+                      displayFullName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TD.t(d).copyWith(fontSize: 15.5),
                     ),
-                    if (isSelected)
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: Colors.green,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: PUi.surface(isDark),
-                              width: 2,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.check,
-                            size: 12,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [admNo, if (gender.isNotEmpty) gender].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TD.u(d, size: 13),
+                    ),
                   ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        displayFullName.toUpperCase(),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
-                          color: PUi.ink(isDark),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.badge_rounded,
-                            size: 14,
-                            color: PUi.muted(isDark),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              admNo,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: PUi.muted(isDark),
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Icon(
-                            Icons.person_rounded,
-                            size: 14,
-                            color: PUi.muted(isDark),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              gender,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: PUi.muted(isDark),
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                isSelecting
-                    ? Checkbox(
-                        value: isSelected,
-                        activeColor: primaryColor,
-                        shape: const CircleBorder(),
-                        onChanged: (_) => onToggleSelection(sId),
-                      )
-                    : Icon(
-                        Icons.chevron_right_rounded,
-                        color: PUi.muted(isDark),
-                      ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              if (isSelecting)
+                Checkbox(
+                  value: isSelected,
+                  shape: const CircleBorder(),
+                  onChanged: (_) => onToggleSelection(sId),
+                )
+              else
+                Icon(Icons.chevron_right_rounded, color: TD.muted(d)),
+            ],
           ),
         ),
       ),

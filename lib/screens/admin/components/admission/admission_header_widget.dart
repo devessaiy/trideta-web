@@ -1,7 +1,8 @@
 import 'dart:typed_data';
-import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
 
+/// Mint card with the passport photo picker and the generated admission ID.
 class AdmissionHeaderWidget extends StatelessWidget {
   final Uint8List? webImage;
   final VoidCallback onPickImage;
@@ -22,81 +23,56 @@ class AdmissionHeaderWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
+    final d = TD.dark(context);
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: TD.mint(d), borderRadius: BorderRadius.circular(32)),
+      child: Row(
         children: [
           GestureDetector(
             onTap: onPickImage,
             child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: primaryColor.withValues(alpha: 0.05),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: primaryColor.withValues(alpha: 0.2),
-                      width: 2,
+                CircleAvatar(
+                  radius: 42,
+                  backgroundColor: TD.chip(d),
+                  backgroundImage: webImage != null ? MemoryImage(webImage!) : null,
+                  child: webImage == null
+                      ? Icon(Icons.person_rounded, size: 40, color: TD.muted(d))
+                      : null,
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: TD.ink(d),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: TD.mint(d), width: 3),
                     ),
-                  ),
-                  child: CircleAvatar(
-                    radius: 65,
-                    backgroundColor: isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.white,
-                    backgroundImage: webImage != null
-                        ? MemoryImage(webImage!)
-                        : null,
-                    child: webImage == null
-                        ? Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.add_a_photo_rounded,
-                                size: 32,
-                                color: primaryColor.withValues(alpha: 0.7),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                "Upload",
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: primaryColor.withValues(alpha: 0.7),
-                                ),
-                              ),
-                            ],
-                          )
-                        : null,
+                    child: Icon(Icons.add_a_photo_rounded, size: 14, color: TD.onInk(d)),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 25),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            decoration: BoxDecoration(
-              color: TD.card(isDark),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: TD.line(isDark),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.tag_rounded, size: 16, color: Colors.grey.shade500),
-                const SizedBox(width: 8),
-                Text(
-                  generatedID,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: textColor,
-                    letterSpacing: 2.0,
-                  ),
+                Text("ADMISSION NUMBER", style: TD.label(d).copyWith(color: TD.ink(d))),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(generatedID, style: TD.h(d, size: 22)),
                 ),
+                const SizedBox(height: 4),
+                Text("Tap the circle to add a passport photo", style: TD.u(d, size: 12.5)),
               ],
             ),
           ),

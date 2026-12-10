@@ -4,7 +4,7 @@ import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
 
 class ProfileEditForm extends StatelessWidget {
   final Uint8List? webImage;
@@ -56,230 +56,131 @@ class ProfileEditForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    bool isSeniorSecondary =
+    final d = TD.dark(context);
+    final bool isSeniorSecondary =
         studentClass.toUpperCase().contains("SS") &&
         !studentClass.toUpperCase().contains("JSS");
+    const categories = [
+      'Regular',
+      'Transfer',
+      'Scholarship',
+      'Special',
+      'Staff Child',
+      'Orphan',
+    ];
 
-    // 🚨 UI FIX: Flattened background wrapper
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: PCard(
-        radius: 30,
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: GestureDetector(
+    final ImageProvider? img = webImage != null
+        ? MemoryImage(webImage!)
+        : (displayImagePath.isNotEmpty)
+        ? (PhotoStore.isUsable(displayImagePath)
+              ? PhotoStore.image(displayImagePath)
+              : FileImage(File(displayImagePath)))
+        : null;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: TD.mint(d),
+            borderRadius: BorderRadius.circular(32),
+          ),
+          child: Row(
+            children: [
+              GestureDetector(
                 onTap: onPickImage,
                 child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: primaryColor.withValues(alpha: 0.4),
-                          width: 2,
-                        ),
-                      ),
-                      child: CircleAvatar(
-                        radius: 55,
-                        backgroundColor: primaryColor.withValues(alpha: 0.1),
-                        backgroundImage: webImage != null
-                            ? MemoryImage(webImage!)
-                            : (displayImagePath.isNotEmpty)
-                            ? (PhotoStore.isUsable(displayImagePath)
-                                  ? PhotoStore.image(displayImagePath)
-                                  : FileImage(File(displayImagePath))
-                                        as ImageProvider)
-                            : null,
-                        child: (webImage == null && displayImagePath.isEmpty)
-                            ? Icon(
-                                Icons.person_rounded,
-                                size: 50,
-                                color: primaryColor,
-                              )
-                            : null,
-                      ),
-                    ),
+                    TAvatar(name: firstNameController.text, image: img, size: 76),
                     Positioned(
-                      bottom: 0,
-                      right: 0,
+                      right: -2,
+                      bottom: -2,
                       child: Container(
-                        padding: const EdgeInsets.all(8),
+                        width: 30,
+                        height: 30,
                         decoration: BoxDecoration(
-                          color: primaryColor,
+                          color: TD.ink(d),
                           shape: BoxShape.circle,
-                          border: Border.all(color: PUi.surface(isDark), width: 2),
+                          border: Border.all(color: TD.mint(d), width: 3),
                         ),
-                        child: const Icon(
-                          Icons.camera_alt_rounded,
-                          color: Colors.white,
-                          size: 16,
-                        ),
+                        child: Icon(Icons.camera_alt_rounded, size: 14, color: TD.onInk(d)),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 30),
-
-            _buildSectionTitle(
-              "Student Biodata",
-              Icons.person_outline_rounded,
-              primaryColor,
-            ),
-            const SizedBox(height: 20),
-            TFieldPair(
-              minFieldWidth: 200,
-              gap: 16,
-              first: _buildTextField(
-                    firstNameController,
-                    "First Name",
-                    Icons.badge_rounded,
-                    isRequired: true,
-                  ),
-              second: _buildTextField(
-                    middleNameController,
-                    "Middle Name",
-                    null,
-                    isRequired: false,
-                  ),
-            ),
-            const SizedBox(height: 16),
-            _buildTextField(
-              lastNameController,
-              "Surname (Last Name)",
-              Icons.badge_outlined,
-              isRequired: true,
-            ),
-            const SizedBox(height: 16),
-            TFieldPair(
-              minFieldWidth: 150,
-              gap: 16,
-              firstFlex: 3,
-              secondFlex: 2,
-              first: _buildTextField(
-                    dobController,
-                    "Date of Birth",
-                    Icons.cake_rounded,
-                    readOnly: true,
-                    onTap: onDateTap,
-                    isRequired: true,
-                  ),
-              second: _buildDropdown(
-                    "Gender",
-                    ['Male', 'Female'],
-                    selectedGender,
-                    (v) => onGenderChanged(v!),
-                  ),
-            ),
-            const SizedBox(height: 16),
-
-            if (isSeniorSecondary)
-              TFieldPair(
-                minFieldWidth: 160,
-                gap: 16,
-                first: _buildDropdown(
-                      "Department",
-                      ['General', 'Science', 'Art', 'Commercial'],
-                      selectedDepartment,
-                      (v) => onDepartmentChanged(v!),
-                    ),
-                second: _buildDropdown(
-                      "Category",
-                      [
-                        'Regular',
-                        'Transfer',
-                        'Scholarship',
-                        'Special',
-                        'Staff Child',
-                        'Orphan',
-                      ],
-                      studentCategory,
-                      (v) => onCategoryChanged(v!),
-                    ),
-              )
-            else
-              _buildDropdown(
-                "Category",
-                [
-                  'Regular',
-                  'Transfer',
-                  'Scholarship',
-                  'Special',
-                  'Staff Child',
-                  'Orphan',
-                ],
-                studentCategory,
-                (v) => onCategoryChanged(v!),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text("Profile photo", style: TD.t(d)),
+                    const SizedBox(height: 4),
+                    Text("Tap the photo to change it.", style: TD.u(d, size: 13)),
+                  ],
+                ),
               ),
-
-            const SizedBox(height: 16),
-            _buildTextField(
-              addressController,
-              "Home Address",
-              Icons.location_on_rounded,
-              maxLines: 2,
-              isRequired: false,
-            ),
-            const SizedBox(height: 20),
-
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    color: Colors.orange,
-                    size: 16,
-                  ),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      "Parent credentials are locked. They must be updated by the parent or via the security tab to prevent sibling sync issues.",
-                      style: TextStyle(
-                        color: Colors.orange,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(String title, IconData icon, Color color) {
-    return Row(
-      children: [
-        Icon(icon, color: color.withValues(alpha: 0.7), size: 18),
-        const SizedBox(width: 8),
-        Text(
-          title.toUpperCase(),
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            color: color.withValues(alpha: 0.7),
-            letterSpacing: 1.2,
-            fontSize: 11,
+            ],
           ),
+        ),
+        const TLabel("Student biodata"),
+        TFieldPair(
+          minFieldWidth: 200,
+          first: _buildTextField(firstNameController, "First Name", Icons.badge_rounded),
+          second: _buildTextField(middleNameController, "Middle Name", null, isRequired: false),
+        ),
+        const SizedBox(height: 12),
+        _buildTextField(lastNameController, "Surname (Last Name)", Icons.badge_outlined),
+        const SizedBox(height: 12),
+        TFieldPair(
+          minFieldWidth: 150,
+          firstFlex: 3,
+          secondFlex: 2,
+          first: _buildTextField(
+            dobController,
+            "Date of Birth",
+            Icons.cake_rounded,
+            readOnly: true,
+            onTap: onDateTap,
+          ),
+          second: _buildDropdown("Gender", ['Male', 'Female'], selectedGender, (v) => onGenderChanged(v!)),
+        ),
+        const SizedBox(height: 12),
+        if (isSeniorSecondary)
+          TFieldPair(
+            minFieldWidth: 160,
+            first: _buildDropdown(
+              "Department",
+              ['General', 'Science', 'Art', 'Commercial'],
+              selectedDepartment,
+              (v) => onDepartmentChanged(v!),
+            ),
+            second: _buildDropdown("Category", [...categories], studentCategory, (v) => onCategoryChanged(v!)),
+          )
+        else
+          _buildDropdown("Category", [...categories], studentCategory, (v) => onCategoryChanged(v!)),
+        const SizedBox(height: 12),
+        _buildTextField(
+          addressController,
+          "Home Address",
+          Icons.location_on_rounded,
+          maxLines: 2,
+          isRequired: false,
+        ),
+        const SizedBox(height: 16),
+        TCard(
+          color: TD.yellow(d),
+          leading: TChip(icon: Icons.lock_outline_rounded, size: 40, color: TD.warning(d)),
+          title: "Parent login is locked here",
+          subtitle:
+              "Parent email and phone are changed from \"Parent login\" on the profile, so brothers and sisters stay linked.",
         ),
       ],
     );
   }
 
-  // 🚨 UI FIX: Reverted to borderless matte WhatsApp fields
   Widget _buildTextField(
     TextEditingController ctrl,
     String label,
@@ -297,82 +198,35 @@ class ProfileEditForm extends StatelessWidget {
       inputFormatters: InputKind.formatters(label),
       readOnly: readOnly,
       onTap: onTap,
-      validator: isRequired
-          ? (v) => v!.trim().isEmpty ? "Required field" : null
-          : null,
+      validator: isRequired ? (v) => v!.trim().isEmpty ? "Required field" : null : null,
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-        prefixIcon: icon != null
-            ? Icon(icon, color: primaryColor.withValues(alpha: 0.5), size: 18)
-            : null,
-        filled: true,
-        fillColor: PUi.surfaceAlt(isDark),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: BorderSide(color: primaryColor, width: 1.6),
-        ),
+        prefixIcon: icon != null ? Icon(icon, size: 20) : null,
       ),
     );
   }
 
   Widget _buildDropdown(
-    String hint,
+    String label,
     List<String> items,
     String? value,
     Function(String?) onChanged,
   ) {
     if (value != null && !items.contains(value)) items.add(value);
-    return Container(
-      decoration: BoxDecoration(
-        color: PUi.surfaceAlt(isDark),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          hint: Padding(
-            padding: const EdgeInsets.only(left: 16),
-            child: Text(
-              hint,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+      items: items
+          .map(
+            (e) => DropdownMenuItem(
+              value: e,
+              child: Text(e, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
-          ),
-          icon: Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Icon(Icons.keyboard_arrow_down_rounded, color: primaryColor),
-          ),
-          items: items
-              .map(
-                (e) => DropdownMenuItem(
-                  value: e,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: Text(
-                      e,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
-          dropdownColor: PUi.surface(isDark),
-          borderRadius: BorderRadius.circular(20),
-        ),
-      ),
+          )
+          .toList(),
+      onChanged: onChanged,
     );
   }
 }

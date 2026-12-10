@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/utils/input_kind.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:flutter/services.dart';
 
@@ -60,227 +61,64 @@ class ParentRoutingWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildSectionTitle(
-          "Parent / Guardian Routing",
-          Icons.family_restroom_rounded,
-          Colors.green,
+        const TLabel("Parent / guardian"),
+        TSegmented(
+          labels: const ["Email login", "Phone login"],
+          index: usePhoneAsLogin ? 1 : 0,
+          onChanged: (i) => onLoginMethodChanged(i == 1),
         ),
-        const SizedBox(height: 20),
-
-        Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => onLoginMethodChanged(false),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: !usePhoneAsLogin ? cardColor : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),),
-                    child: Center(
-                      child: Text(
-                        "Email Login",
-                        style: TextStyle(
-                          color: !usePhoneAsLogin
-                              ? textColor
-                              : Colors.grey.shade500,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => onLoginMethodChanged(true),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: usePhoneAsLogin ? cardColor : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),),
-                    child: Center(
-                      child: Text(
-                        "Phone Login",
-                        style: TextStyle(
-                          color: usePhoneAsLogin
-                              ? textColor
-                              : Colors.grey.shade500,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-
+        const SizedBox(height: 14),
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 400),
+          duration: const Duration(milliseconds: 300),
           transitionBuilder: (child, animation) => FadeTransition(
             opacity: animation,
             child: SizeTransition(sizeFactor: animation, child: child),
           ),
-          child: usePhoneAsLogin
-              ? _buildPhoneLoginFields()
-              : _buildEmailLoginFields(),
+          child: usePhoneAsLogin ? _buildPhoneLoginFields() : _buildEmailLoginFields(),
         ),
-        const SizedBox(height: 20),
-
+        const SizedBox(height: 12),
         if (isExistingParentFound)
-          Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
-            ),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.verified_user_rounded,
-                  color: Colors.green,
-                  size: 24,
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    "Linked Parent Profile Found! Name auto-filled and password setup bypassed.",
-                    style: TextStyle(
-                      color: Colors.green,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          const TNotice(
+            "Name filled in from the existing parent account. No new password is needed.",
+            title: "Parent account found",
+            tone: TTone.success,
+            icon: Icons.verified_user_rounded,
           ),
-
         _buildTextField(
           parentNameController,
           "Parent Full Name",
           Icons.account_circle_rounded,
           readOnly: isExistingParentFound,
         ),
-        const SizedBox(height: 16),
-        _buildTextField(
-          addressController,
-          "Home Address",
-          Icons.location_on_rounded,
-          maxLines: 2,
-        ),
-
+        const SizedBox(height: 12),
+        _buildTextField(addressController, "Home Address", Icons.location_on_rounded, maxLines: 2),
         if (!isExistingParentFound) ...[
-          const SizedBox(height: 35),
-          _buildSectionTitle(
-            "Security & Authorization",
-            Icons.security_rounded,
-            Colors.redAccent,
+          const TLabel("Parent app password"),
+          _buildPasswordField(parentPasswordController, "Create Parent Password", isObscure1, onObscure1Changed),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _trackerChip("6+ characters", pwdHasMinLength),
+              _trackerChip("A number", pwdHasNumber),
+              _trackerChip("Passwords match", pwdMatch),
+            ],
           ),
-          const SizedBox(height: 20),
-          _buildPasswordField(
-            parentPasswordController,
-            "Create Parent Password",
-            isObscure1,
-            onObscure1Changed,
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _trackerChip("6+ Chars", pwdHasMinLength),
-                _trackerChip("Number", pwdHasNumber),
-                _trackerChip("Match", pwdMatch),
-              ],
-            ),
-          ),
-
-          _buildPasswordField(
-            parentConfirmPasswordController,
-            "Confirm Password",
-            isObscure2,
-            onObscure2Changed,
-          ),
+          const SizedBox(height: 10),
+          _buildPasswordField(parentConfirmPasswordController, "Confirm Password", isObscure2, onObscure2Changed),
         ],
       ],
     );
   }
 
-  Widget _buildSectionTitle(String title, IconData icon, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: color, size: 18),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              title.toUpperCase(),
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                color: color,
-                letterSpacing: 1.5,
-                fontSize: 11,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Divider(height: 1, color: Colors.grey.withValues(alpha: 0.2)),
-      ],
-    );
-  }
-
-  Widget _trackerChip(String label, bool isValid) {
-    return Row(
-      children: [
-        Icon(
-          isValid
-              ? Icons.check_circle_rounded
-              : Icons.radio_button_unchecked_rounded,
-          size: 16,
-          color: isValid ? Colors.green : Colors.grey.shade400,
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: isValid ? Colors.green : Colors.grey.shade500,
-            fontWeight: isValid ? FontWeight.bold : FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _trackerChip(String label, bool isValid) => TTag(
+    label,
+    tone: isValid ? TTone.success : TTone.neutral,
+    icon: isValid ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+  );
 
   Widget _buildEmailLoginFields() {
     return Column(
@@ -292,7 +130,7 @@ class ParentRoutingWidget extends StatelessWidget {
           Icons.email_rounded,
           onChanged: onParentLoginChanged,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         _buildTextField(
           parentPhoneController,
           "Contact Phone Number (Optional)",
@@ -306,81 +144,30 @@ class ParentRoutingWidget extends StatelessWidget {
   Widget _buildPhoneLoginFields() {
     return Column(
       key: const ValueKey('phone_login'),
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextFormField(
           controller: loginPhoneController,
           keyboardType: TextInputType.phone,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           onChanged: onParentLoginChanged,
-          validator: (v) =>
-              v!.trim().isEmpty ? "Phone required for login" : null,
+          validator: (v) => v!.trim().isEmpty ? "Phone required for login" : null,
           decoration: InputDecoration(
             labelText: "Login Phone Number",
-            labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
             hintText: "08012345678",
-            hintStyle: TextStyle(color: Colors.grey.shade400),
             prefixIcon: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              padding: const EdgeInsets.fromLTRB(18, 15, 10, 15),
               child: Text(
-                "🇳🇬 +234",
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                  color: TD.ink(isDark),
-                ),
-              ),
-            ),
-            filled: true,
-            fillColor: isDark
-                ? Colors.white.withValues(alpha: 0.03)
-                : Colors.grey.shade50,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(
-                color: TD.line(isDark),
-              ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(
-                color: primaryColor.withValues(alpha: 0.5),
-                width: 2,
+                "+234",
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: TD.ink(isDark)),
               ),
             ),
           ),
         ),
         const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.orange.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.info_outline_rounded,
-                color: Colors.orange,
-                size: 14,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  "Parents will log in using this number exactly as entered.",
-                  style: TextStyle(
-                    color: Colors.orange.shade700,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        const TNotice(
+          "Parents will log in with this number exactly as entered.",
+          tone: TTone.warning,
         ),
       ],
     );
@@ -403,40 +190,12 @@ class ParentRoutingWidget extends StatelessWidget {
       inputFormatters: InputKind.formatters(label),
       readOnly: readOnly,
       onChanged: onChanged,
-      validator: isRequired
-          ? (v) => v!.trim().isEmpty ? "Required field" : null
-          : null,
+      validator: isRequired ? (v) => v!.trim().isEmpty ? "Required field" : null : null,
+      style: readOnly ? TextStyle(color: TD.muted(isDark)) : null,
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-        prefixIcon: icon != null
-            ? Icon(icon, color: readOnly ? Colors.grey : primaryColor, size: 20)
-            : null,
-        filled: true,
-        fillColor: readOnly
-            ? (isDark
-                  ? Colors.white.withValues(alpha: 0.1)
-                  : Colors.grey.shade200)
-            : (isDark
-                  ? Colors.white.withValues(alpha: 0.03)
-                  : Colors.grey.shade50),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: TD.line(isDark),
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: primaryColor.withValues(alpha: 0.5),
-            width: 2,
-          ),
-        ),
+        prefixIcon: icon != null ? Icon(icon, size: 20) : null,
+        suffixIcon: readOnly ? const Icon(Icons.lock_outline_rounded, size: 18) : null,
       ),
     );
   }
@@ -453,44 +212,17 @@ class ParentRoutingWidget extends StatelessWidget {
       validator: (v) {
         if (v!.isEmpty) return "Password required";
         if (v.length < 6) return "Must be at least 6 chars";
-        if (ctrl == parentConfirmPasswordController &&
-            v != parentPasswordController.text) {
+        if (ctrl == parentConfirmPasswordController && v != parentPasswordController.text) {
           return "Passwords do not match";
         }
         return null;
       },
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-        prefixIcon: Icon(Icons.lock_rounded, color: primaryColor, size: 20),
+        prefixIcon: const Icon(Icons.lock_rounded, size: 20),
         suffixIcon: IconButton(
-          icon: Icon(
-            isObscure ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-            color: Colors.grey.shade400,
-            size: 20,
-          ),
+          icon: Icon(isObscure ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
           onPressed: () => onToggle(!isObscure),
-        ),
-        filled: true,
-        fillColor: isDark
-            ? Colors.white.withValues(alpha: 0.03)
-            : Colors.grey.shade50,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: TD.line(isDark),
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: primaryColor.withValues(alpha: 0.5),
-            width: 2,
-          ),
         ),
       ),
     );

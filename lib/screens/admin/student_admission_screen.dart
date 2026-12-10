@@ -8,6 +8,7 @@ import 'dart:ui' as ui; // Required to read the AI's output
 import 'dart:async';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'; // IMPORT FOR CROPPING
@@ -535,43 +536,14 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
           }
         }
 
-        bool proceed =
-            await showDialog(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Row(
-                  children: [
-                    Icon(Icons.family_restroom_rounded, color: Colors.blue),
-                    SizedBox(width: 10),
-                    Text(
-                      "Sibling Detected",
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                content: Text(
-                  "We found an existing parent profile matching this ${_usePhoneAsLogin ? 'phone number' : 'email address'} (Child: $siblingName).\n\nDo you want to link this new student to the same parent account?",
-                  style: const TextStyle(height: 1.4),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text(
-                      "Cancel",
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ),
-                  FilledButton(
-                    style: FilledButton.styleFrom(),
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text(
-                      "Yes, Link Sibling",
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],),
-            ) ??
-            false;
+        bool proceed = await showTConfirm(
+          context,
+          icon: Icons.family_restroom_rounded,
+          title: "Sibling found",
+          message:
+              "We found a parent account with this ${_usePhoneAsLogin ? 'phone number' : 'email address'} (child: $siblingName).\n\nLink this new student to the same parent account?",
+          confirmLabel: "Link sibling",
+        );
 
         if (!proceed) {
           setState(() => _isLoading = false);
@@ -726,214 +698,156 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
   @override
   Widget build(BuildContext context) {
     if (_isLoading && _activeClasses.isEmpty) {
-      return const Scaffold(body: Center(child: TridetaLoader()));
+      return const TLoading(title: "Admit student");
     }
     if (!_hasClasses) {
-      return Scaffold(
-        appBar: AppBar(title: const Text("System Check")),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                size: 60,
-                color: Colors.orange,
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                "Configuration Required",
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              ),
-              FilledButton(
-                onPressed: () =>
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SchoolConfigurationScreen(),
-                      ),
-                    ).then((_) {
-                      setState(() => _isLoading = true);
-                      _fetchSchoolConfig();
-                    }),
-                child: const Text("OPEN SETUP WIZARD"),
-              ),
-            ],
+      return TPage(
+        title: "Admit student",
+        children: [
+          TEmpty(
+            icon: Icons.class_rounded,
+            title: "Set up classes first",
+            message: "Add your classes in School Configuration before admitting students.",
+            action: TButton(
+              "Open setup",
+              expand: false,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SchoolConfigurationScreen()),
+              ).then((_) {
+                setState(() => _isLoading = true);
+                _fetchSchoolConfig();
+              }),
+            ),
           ),
-        ),
+        ],
       );
     }
 
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = TD.bg(isDark);
-    Color cardColor = TD.card(isDark);
-    Color textColor = TD.ink(isDark);
+    final bool isDark = TD.dark(context);
+    final Color primaryColor = TD.ink(isDark);
+    final Color cardColor = TD.card(isDark);
+    final Color textColor = TD.ink(isDark);
 
-    Widget formContent = Form(
-      key: _formKey,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(30),
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
-            AdmissionHeaderWidget(
-              webImage: _webImage,
-              onPickImage: _pickImage,
-              generatedID: _generatedID,
-              primaryColor: primaryColor,
-              isDark: isDark,
-              textColor: textColor,
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(title: "Admit student"),
             ),
-            const SizedBox(height: 40),
-            AcademicSetupWidget(
-              activeClasses: _activeClasses,
-              selectedClass: _selectedClass,
-              resolvedSession: _resolvedSession,
-              resolvedTerm: _resolvedTerm,
-              selectedDepartment: _selectedDepartment,
-              studentCategory: _studentCategory,
-
-              // 🚨 NEW LOGIC: Pass down the selected year and listen for updates
-              selectedAdmissionYear: _selectedAdmissionYear,
-              onAdmissionYearChanged: (v) {
-                setState(() => _selectedAdmissionYear = v);
-                _updateSmartID(); // Regenerates the ID immediately on screen
-              },
-
-              primaryColor: primaryColor,
-              isDark: isDark,
-              cardColor: cardColor,
-              onClassChanged: _resolveSessionForClass,
-              onDepartmentChanged: (v) =>
-                  setState(() => _selectedDepartment = v),
-              onCategoryChanged: (v) => setState(() => _studentCategory = v),
-            ),
-            const SizedBox(height: 40),
-            StudentBiodataWidget(
-              firstNameController: _firstNameController,
-              middleNameController: _middleNameController,
-              lastNameController: _lastNameController,
-              dobController: _dobController,
-              selectedGender: _selectedGender,
-              onGenderChanged: (v) => setState(() => _selectedGender = v),
-              onDateTap: () async {
-                final DateTime? picked = await showDatePicker(
-                  context: context,
-                  initialDate: DateTime.now().subtract(
-                    const Duration(days: 365 * 3),
-                  ),
-                  firstDate: DateTime(1990),
-                  lastDate: DateTime.now(),
-                );
-                if (picked != null) {
-                  setState(
-                    () => _dobController.text =
-                        "${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}",
-                  );
-                }
-              },
-              primaryColor: primaryColor,
-              isDark: isDark,
-              cardColor: cardColor,
-            ),
-            const SizedBox(height: 40),
-            ParentRoutingWidget(
-              usePhoneAsLogin: _usePhoneAsLogin,
-              onLoginMethodChanged: (v) => setState(() {
-                _usePhoneAsLogin = v;
-                if (v) {
-                  _parentEmailController.clear();
-                } else {
-                  _loginPhoneController.clear();
-                }
-              }),
-              isExistingParentFound: _isExistingParentFound,
-              parentNameController: _parentNameController,
-              parentEmailController: _parentEmailController,
-              loginPhoneController: _loginPhoneController,
-              parentPhoneController: _parentPhoneController,
-              addressController: _addressController,
-              parentPasswordController: _parentPasswordController,
-              parentConfirmPasswordController: _parentConfirmPasswordController,
-              isObscure1: _isObscure1,
-              isObscure2: _isObscure2,
-              onObscure1Changed: (v) => setState(() => _isObscure1 = v),
-              onObscure2Changed: (v) => setState(() => _isObscure2 = v),
-              pwdHasMinLength: _pwdHasMinLength,
-              pwdHasNumber: _pwdHasNumber,
-              pwdMatch: _pwdMatch,
-              onParentLoginChanged: _onParentLoginChanged,
-              primaryColor: primaryColor,
-              isDark: isDark,
-              cardColor: cardColor,
-              textColor: textColor,
-            ),
-            const SizedBox(height: 50),
-            SizedBox(
-              width: double.infinity,
-              height: 60,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(),
-                onPressed: _isLoading ? null : _registerStudent,
-                icon: _isLoading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: TridetaLoader(),
-                      )
-                    : const Icon(
-                        Icons.check_circle_rounded,
-                        ),
-                label: Text(
-                  _isLoading ? "AUTHORIZING..." : "SUBMIT ENROLLMENT",
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
-                  ),
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+                  children: [
+                    TMaxWidth(
+                      maxWidth: 680,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AdmissionHeaderWidget(
+                            webImage: _webImage,
+                            onPickImage: _pickImage,
+                            generatedID: _generatedID,
+                            primaryColor: primaryColor,
+                            isDark: isDark,
+                            textColor: textColor,
+                          ),
+                          AcademicSetupWidget(
+                            activeClasses: _activeClasses,
+                            selectedClass: _selectedClass,
+                            resolvedSession: _resolvedSession,
+                            resolvedTerm: _resolvedTerm,
+                            selectedDepartment: _selectedDepartment,
+                            studentCategory: _studentCategory,
+                            selectedAdmissionYear: _selectedAdmissionYear,
+                            onAdmissionYearChanged: (v) {
+                              setState(() => _selectedAdmissionYear = v);
+                              _updateSmartID();
+                            },
+                            primaryColor: primaryColor,
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            onClassChanged: _resolveSessionForClass,
+                            onDepartmentChanged: (v) => setState(() => _selectedDepartment = v),
+                            onCategoryChanged: (v) => setState(() => _studentCategory = v),
+                          ),
+                          StudentBiodataWidget(
+                            firstNameController: _firstNameController,
+                            middleNameController: _middleNameController,
+                            lastNameController: _lastNameController,
+                            dobController: _dobController,
+                            selectedGender: _selectedGender,
+                            onGenderChanged: (v) => setState(() => _selectedGender = v),
+                            onDateTap: () async {
+                              final DateTime? picked = await showDatePicker(
+                                context: context,
+                                initialDate: DateTime.now().subtract(const Duration(days: 365 * 3)),
+                                firstDate: DateTime(1990),
+                                lastDate: DateTime.now(),
+                              );
+                              if (picked != null) {
+                                setState(
+                                  () => _dobController.text =
+                                      "${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}",
+                                );
+                              }
+                            },
+                            primaryColor: primaryColor,
+                            isDark: isDark,
+                            cardColor: cardColor,
+                          ),
+                          ParentRoutingWidget(
+                            usePhoneAsLogin: _usePhoneAsLogin,
+                            onLoginMethodChanged: (v) => setState(() {
+                              _usePhoneAsLogin = v;
+                              if (v) {
+                                _parentEmailController.clear();
+                              } else {
+                                _loginPhoneController.clear();
+                              }
+                            }),
+                            isExistingParentFound: _isExistingParentFound,
+                            parentNameController: _parentNameController,
+                            parentEmailController: _parentEmailController,
+                            loginPhoneController: _loginPhoneController,
+                            parentPhoneController: _parentPhoneController,
+                            addressController: _addressController,
+                            parentPasswordController: _parentPasswordController,
+                            parentConfirmPasswordController: _parentConfirmPasswordController,
+                            isObscure1: _isObscure1,
+                            isObscure2: _isObscure2,
+                            onObscure1Changed: (v) => setState(() => _isObscure1 = v),
+                            onObscure2Changed: (v) => setState(() => _isObscure2 = v),
+                            pwdHasMinLength: _pwdHasMinLength,
+                            pwdHasNumber: _pwdHasNumber,
+                            pwdMatch: _pwdMatch,
+                            onParentLoginChanged: _onParentLoginChanged,
+                            primaryColor: primaryColor,
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            textColor: textColor,
+                          ),
+                          const SizedBox(height: 28),
+                          TButton(
+                            _isLoading ? "Saving…" : "Admit student",
+                            icon: Icons.check_circle_rounded,
+                            loading: _isLoading,
+                            onPressed: _isLoading ? null : _registerStudent,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
         ),
-      ),
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Admit New Student",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(
-                    vertical: 24,
-                    horizontal: 24,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: TD.line(isDark),
-                      width: 1.5,
-                    ),),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: formContent,
-                  ),
-                ),
-              ),
-            );
-          }
-          return formContent;
-        },
       ),
     );
   }

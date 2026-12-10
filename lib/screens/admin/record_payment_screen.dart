@@ -3,7 +3,7 @@ import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,7 +13,10 @@ import 'package:trideta_v2/screens/admin/receipt_view_screen.dart';
 import 'package:trideta_v2/services/app_activity_logger.dart'; // 🚨 INJECTED LOGGER
 
 class RecordPaymentScreen extends StatefulWidget {
-  const RecordPaymentScreen({super.key});
+  /// Optional student to start with (opened from a student profile). Needs
+  /// id, first_name, last_name, admission_no and class_level.
+  final Map<String, dynamic>? initialStudent;
+  const RecordPaymentScreen({super.key, this.initialStudent});
 
   @override
   State<RecordPaymentScreen> createState() => _RecordPaymentScreenState();
@@ -96,6 +99,9 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
           _hasFees = _allFeeRules.isNotEmpty;
           _isLoading = false;
         });
+        if (widget.initialStudent != null) {
+          _onStudentSelected(widget.initialStudent!);
+        }
       }
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
@@ -489,28 +495,17 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
             .toDouble();
     if (inputAmount > roomLeft + 0.5) {
       final double extra = inputAmount - roomLeft;
-      final bool? goAhead = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Payment is more than owed'),
-          content: Text(
+      final bool goAhead = await showTConfirm(
+        context,
+        icon: Icons.savings_rounded,
+        title: 'Payment is more than owed',
+        message:
             'This is ₦${extra.toStringAsFixed(0)} more than what is owed on '
             '"${selectedFeeOption['name']}". The extra ₦${extra.toStringAsFixed(0)} '
             'will be saved in the student\'s wallet as credit. Continue?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Go Back'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
+        cancelLabel: 'Go back',
       );
-      if (goAhead != true || !mounted) return;
+      if (!goAhead || !mounted) return;
     }
 
     final fingerprint =
@@ -577,12 +572,12 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
       if (mounted) {
         if (alreadyRecorded) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
+            SnackBar(
+              content: const Text(
                 "This payment was already recorded earlier. Showing the existing receipt. No second payment was created.",
               ),
-              backgroundColor: Colors.orange,
-              duration: Duration(seconds: 6),
+              backgroundColor: TD.warning(TD.dark(context)),
+              duration: const Duration(seconds: 6),
             ),
           );
         }
@@ -601,21 +596,12 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
     }
   }
 
-  void _showClassRoster(
-    Map<String, dynamic> schoolClass,
-    Color primaryColor,
-    bool isDark,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: 600),
+  void _showClassRoster(Map<String, dynamic> schoolClass) {
+    showTSheet(
+      context,
       builder: (ctx) => _ClassRosterSheet(
         schoolClass: schoolClass,
         schoolId: _schoolId!,
-        primaryColor: primaryColor,
-        isDark: isDark,
         onStudentSelected: (student) {
           Navigator.pop(ctx);
           _onStudentSelected(student);
@@ -624,473 +610,205 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+  // ---------------------------------------------------------------------------
+  // UI — presentation only. Search, fee matching and saving above unchanged.
+  // ---------------------------------------------------------------------------
 
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
-      );
-    }
+  String _fullName(Map<String, dynamic> s) =>
+      "${s['first_name'] ?? ''} ${s['last_name'] ?? ''}".trim();
 
-    Widget mainContent = SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 30),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_selectedStudent == null) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _buildLabel("SEARCH STUDENT", isDark, primaryColor),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: TextField(
-                controller: _searchController,
-                onChanged: _searchStudent,
-                style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
-                decoration: _inputStyle(
-                  "Type name or admission number...",
-                  Icons.person_search_rounded,
-                  isDark,
-                  primaryColor,
+  Widget _buildPicker(bool d) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TSearchField(
+          controller: _searchController,
+          hint: "Name or admission number",
+          onChanged: (v) {
+            _searchStudent(v);
+            setState(() {});
+          },
+          onClear: _searchController.text.isEmpty
+              ? null
+              : () {
+                  _searchController.clear();
+                  _searchStudent('');
+                  setState(() {});
+                },
+        ),
+        if (_searchResults.isNotEmpty) ...[
+          const TLabel("Matches"),
+          TGroup(
+            children: [
+              for (final s in _searchResults)
+                TRow(
+                  leading: TAvatar(name: (s['first_name'] ?? '').toString(), size: 42),
+                  title: _fullName(s),
+                  subtitle: [
+                    (s['class_level'] ?? '').toString(),
+                    if ((s['admission_no'] ?? '').toString().isNotEmpty) s['admission_no'].toString(),
+                  ].where((e) => e.isNotEmpty).join(' · '),
+                  chevron: true,
+                  onTap: () => _onStudentSelected(s),
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            if (_searchResults.isNotEmpty)
-              Column(
-                children: _searchResults.map((s) {
-                  return Column(
-                    children: [
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 4,
-                        ),
-                        leading: CircleAvatar(
-                          backgroundColor: primaryColor.withValues(alpha: 0.1),
-                          child: Text(
-                            s['first_name'][0].toUpperCase(),
-                            style: TextStyle(
-                              color: primaryColor,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          "${s['first_name']} ${s['last_name']}",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: textColor,
-                          ),
-                        ),
-                        subtitle: Text(
-                          s['class_level'],
-                          style: TextStyle(
-                            color: Colors.grey.shade500,
-                            fontSize: 12,
-                          ),
-                        ),
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: Colors.grey.shade400,
-                        ),
-                        onTap: () => _onStudentSelected(s),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 88, right: 24),
-                        child: Divider(
-                          height: 1,
-                          color: TD.line(isDark),
-                        ),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-
-            if (_searchController.text.isEmpty &&
-                _activeClasses.isNotEmpty) ...[
-              const SizedBox(height: 35),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: _buildLabel("OR BROWSE BY CLASS", isDark, primaryColor),
-              ),
-              const SizedBox(height: 8),
-
-              Column(
-                children: _activeClasses.map((c) {
-                  return Column(
-                    children: [
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 4,
-                        ),
-                        leading: CircleAvatar(
-                          backgroundColor: primaryColor.withValues(alpha: 0.1),
-                          child: Icon(
-                            Icons.class_rounded,
-                            color: primaryColor,
-                            size: 20,
-                          ),
-                        ),
-                        title: Text(
-                          c['name'],
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: textColor,
-                          ),
-                        ),
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: Colors.grey.shade400,
-                        ),
-                        onTap: () => _showClassRoster(c, primaryColor, isDark),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 88, right: 24),
-                        child: Divider(
-                          height: 1,
-                          color: TD.line(isDark),
-                        ),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
             ],
-          ],
-
-          if (_selectedStudent != null) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _buildBalanceCard(primaryColor, isDark),
-            ),
-            const SizedBox(height: 35),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _buildLabel("PAYMENT DETAILS", isDark, primaryColor),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedCategory,
-                    isExpanded: true,
-                    dropdownColor: TD.card(isDark),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                      fontSize: 14,
-                    ),
-                    decoration: _inputStyle(
-                      "Payment Purpose",
-                      Icons.list_alt_rounded,
-                      isDark,
-                      primaryColor,
-                    ),
-                    items: _availableFeeOptions
-                        .map(
-                          (e) => DropdownMenuItem<String>(
-                            value: e['name'],
-                            child: Text(e['display']),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      setState(() => _selectedCategory = val);
-                      if (val != null) _autoFillAmount(val);
-                    },
-                    disabledHint: const Text(
-                      "All fees for this term are fully paid! 🎉",
-                      style: TextStyle(
-                        color: Colors.green,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _amountController,
-                    keyboardType: InputKind.money,
-                    inputFormatters: InputKind.amount,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.green,
-                    ),
-                    decoration: _inputStyle(
-                      "Amount",
-                      Icons.payments_rounded,
-                      isDark,
-                      Colors.green,
-                    ).copyWith(prefixText: "₦ "),
-                  ),
-                  const SizedBox(height: 20),
-                  DropdownButtonFormField<String>(
-                    initialValue: _paymentMethod,
-                    dropdownColor: TD.card(isDark),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                      fontSize: 14,
-                    ),
-                    decoration: _inputStyle(
-                      "Payment Method",
-                      Icons.account_balance_rounded,
-                      isDark,
-                      primaryColor,
-                    ),
-                    items: ["Cash", "Bank Transfer", "POS"]
-                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                        .toList(),
-                    onChanged: (val) => setState(() => _paymentMethod = val!),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 35),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 60,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(),
-                  onPressed: (_isProcessing || _selectedCategory == null)
-                      ? null
-                      : _processPayment,
-                  icon: _isProcessing
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: TridetaLoader(),
-                        )
-                      : const Icon(
-                          Icons.check_circle_rounded,
-                          ),
-                  label: Text(
-                    _selectedCategory == null
-                        ? "FEES COMPLETED"
-                        : "PROCESS PAYMENT",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 40),
-          ],
+          ),
         ],
-      ),
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Record Payment",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border(
-                      left: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                      right: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
-                ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
+        if (_searchController.text.isEmpty && _activeClasses.isNotEmpty) ...[
+          const TLabel("Or pick a class"),
+          for (var i = 0; i < _activeClasses.length; i++)
+            TCard(
+              color: TD.pastel(i, d),
+              icon: Icons.class_rounded,
+              title: (_activeClasses[i]['name'] ?? '').toString(),
+              subtitle: "See students",
+              trailing: const TPill("Open"),
+              onTap: () => _showClassRoster(_activeClasses[i]),
+            ),
+        ],
+        if (_searchController.text.isNotEmpty && _searchResults.isEmpty)
+          const TEmpty(
+            icon: Icons.person_search_rounded,
+            title: "No student found",
+            message: "Check the spelling or try the admission number.",
+          ),
+      ],
     );
   }
 
-  Widget _buildLabel(String t, bool isDark, Color pColor) => Padding(
-    padding: const EdgeInsets.only(bottom: 12, left: 4),
-    child: Text(
-      t,
-      style: TextStyle(
-        fontWeight: FontWeight.w900,
-        fontSize: 11,
-        color: pColor.withValues(alpha: 0.8),
-        letterSpacing: 1.2,
-      ),
-    ),
-  );
-
-  Widget _buildBalanceCard(Color primaryColor, bool isDark) {
+  Widget _buildBalanceCard(bool d) {
     final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: TD.mint(TD.dark(context)),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -30,
-            top: -30,
-            child: CircleAvatar(
-              radius: 70,
-              backgroundColor: TD.chip(TD.dark(context)),
-            ),
+    final s = _selectedStudent!;
+    final owes = _outstandingBalance > 0;
+    return THero(
+      color: owes ? TD.yellow(d) : TD.mint(d),
+      label: owes ? "Outstanding balance" : "Nothing owed",
+      value: f.format(_outstandingBalance),
+      caption: "$_globalTerm, $_globalSession",
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+          decoration: BoxDecoration(
+            color: TD.chip(d),
+            borderRadius: BorderRadius.circular(22),
           ),
-          Positioned(
-            left: -20,
-            bottom: -40,
-            child: CircleAvatar(
-              radius: 60,
-              backgroundColor: TD.chip(TD.dark(context)),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.all(30),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Row(
+            children: [
+              TAvatar(name: (s['first_name'] ?? '').toString(), size: 40, background: TD.card(d)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.person_rounded,
-                      color: TD.muted(TD.dark(context)),
-                      size: 16,
+                    Text(
+                      _fullName(s),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TD.t(d).copyWith(fontSize: 15),
                     ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _selectedStudent!['first_name']
-                            .toString()
-                            .toUpperCase(),
-                        style: TextStyle(
-                          color: TD.ink(TD.dark(context)),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          letterSpacing: 1.0,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    InkWell(
-                      onTap: _clearSelectedStudent,
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: TD.chip(TD.dark(context)),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              "Change",
-                              style: TextStyle(
-                                color: TD.ink(TD.dark(context)),
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            SizedBox(width: 4),
-                            Icon(
-                              Icons.sync_rounded,
-                              color: TD.ink(TD.dark(context)),
-                              size: 12,
-                            ),
-                          ],
-                        ),
-                      ),
+                    Text(
+                      [
+                        (s['class_level'] ?? '').toString(),
+                        if ((s['admission_no'] ?? '').toString().isNotEmpty) s['admission_no'].toString(),
+                      ].where((e) => e.isNotEmpty).join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TD.u(d, size: 12.5),
                     ),
                   ],
                 ),
-                SizedBox(height: 25),
-                Text(
-                  "OUTSTANDING BALANCE",
-                  style: TextStyle(
-                    color: TD.muted(TD.dark(context)),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                SizedBox(height: 5),
-                FittedBox(
-                  child: Text(
-                    f.format(_outstandingBalance),
-                    style: TextStyle(
-                      color: TD.ink(TD.dark(context)),
-                      fontSize: 40,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1.0,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+              TPill(
+                "Change",
+                small: true,
+                background: TD.card(d),
+                onTap: _isProcessing ? null : _clearSelectedStudent,
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  InputDecoration _inputStyle(
-    String label,
-    IconData icon,
-    bool isDark,
-    Color pColor,
-  ) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-      prefixIcon: Icon(icon, color: pColor, size: 20),
-      filled: true,
-      fillColor: isDark
-          ? Colors.white.withValues(alpha: 0.05)
-          : Colors.grey.shade100,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: pColor.withValues(alpha: 0.5), width: 2),
-      ),
+  Widget _buildPaymentForm(bool d) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildBalanceCard(d),
+        const TLabel("Payment details"),
+        if (_availableFeeOptions.isEmpty)
+          TCard(
+            color: TD.mint(d),
+            leading: TChip(icon: Icons.check_circle_rounded, color: TD.success(d)),
+            title: "All fees for this term are paid",
+            titleColor: TD.success(d),
+            subtitle: "There is nothing left to record for this student.",
+          )
+        else
+          DropdownButtonFormField<String>(
+            initialValue: _selectedCategory,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: "What is this payment for?",
+              prefixIcon: Icon(Icons.list_alt_rounded),
+            ),
+            items: _availableFeeOptions
+                .map(
+                  (e) => DropdownMenuItem<String>(
+                    value: e['name'],
+                    child: Text(e['display'], overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (val) {
+              setState(() => _selectedCategory = val);
+              if (val != null) _autoFillAmount(val);
+            },
+          ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _amountController,
+          keyboardType: InputKind.money,
+          inputFormatters: InputKind.amount,
+          style: TD.h(d, size: 24),
+          decoration: const InputDecoration(
+            labelText: "Amount",
+            prefixText: "₦ ",
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text("Paid by", style: TD.u(d, size: 13)),
+        const SizedBox(height: 8),
+        TChoiceRow(
+          options: const ["Cash", "Bank Transfer", "POS"],
+          selected: _paymentMethod,
+          onSelected: (v) => setState(() => _paymentMethod = v),
+        ),
+        const SizedBox(height: 28),
+        TButton(
+          _selectedCategory == null ? "Fees completed" : "Record payment",
+          icon: Icons.check_circle_rounded,
+          loading: _isProcessing,
+          onPressed: (_isProcessing || _selectedCategory == null) ? null : _processPayment,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "Record payment");
+
+    return TPage(
+      title: "Record payment",
+      children: [
+        TMaxWidth(
+          maxWidth: 640,
+          child: _selectedStudent == null ? _buildPicker(d) : _buildPaymentForm(d),
+        ),
+      ],
     );
   }
 }
@@ -1098,15 +816,11 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
 class _ClassRosterSheet extends StatefulWidget {
   final Map<String, dynamic> schoolClass;
   final String schoolId;
-  final Color primaryColor;
-  final bool isDark;
   final Function(Map<String, dynamic>) onStudentSelected;
 
   const _ClassRosterSheet({
     required this.schoolClass,
     required this.schoolId,
-    required this.primaryColor,
-    required this.isDark,
     required this.onStudentSelected,
   });
 
@@ -1142,107 +856,43 @@ class _ClassRosterSheetState extends State<_ClassRosterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    Color textColor = TD.ink(widget.isDark);
-    Color bgColor = TD.bg(widget.isDark);
-
-    return Container(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-      ),
+    final d = TD.dark(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 20),
-          Container(
-            width: 40,
-            height: 5,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade300,
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            "${widget.schoolClass['name']} Roster",
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: textColor,
-            ),
-          ),
-          const SizedBox(height: 20),
+          Text("${widget.schoolClass['name']}", style: TD.h(d, size: 22)),
+          Text("Pick a student", style: TD.u(d)),
+          const SizedBox(height: 14),
           Flexible(
             child: _isLoading
                 ? Padding(
                     padding: const EdgeInsets.all(40),
-                    child: TridetaLoader(color: widget.primaryColor),
-                  )
-                : _students.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(40),
-                    child: Text(
-                      "No students found in this class.",
-                      style: TextStyle(color: Colors.grey.shade500),
+                    child: Center(
+                      child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(d)),
                     ),
                   )
-                : ListView.builder(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    itemCount: _students.length,
-                    itemBuilder: (ctx, i) {
-                      final s = _students[i];
-                      return Column(
-                        children: [
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 8,
-                            ),
-                            leading: CircleAvatar(
-                              backgroundColor: widget.primaryColor.withValues(
-                                alpha: 0.1,
-                              ),
-                              child: Text(
-                                s['first_name'][0].toUpperCase(),
-                                style: TextStyle(
-                                  color: widget.primaryColor,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              "${s['first_name']} ${s['last_name']}",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: textColor,
-                              ),
-                            ),
-                            subtitle: Text(
-                              s['admission_no'] ?? 'NO ID',
-                              style: TextStyle(
-                                color: Colors.grey.shade500,
-                                fontSize: 12,
-                              ),
-                            ),
-                            trailing: Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              color: widget.primaryColor,
-                              size: 16,
-                            ),
+                : _students.isEmpty
+                ? const TEmpty(
+                    icon: Icons.groups_rounded,
+                    title: "No students",
+                    message: "This class has no students yet.",
+                  )
+                : SingleChildScrollView(
+                    child: TGroup(
+                      children: [
+                        for (final s in _students)
+                          TRow(
+                            leading: TAvatar(name: (s['first_name'] ?? '').toString(), size: 42),
+                            title: "${s['first_name'] ?? ''} ${s['last_name'] ?? ''}".trim(),
+                            subtitle: (s['admission_no'] ?? 'No admission number').toString(),
+                            chevron: true,
                             onTap: () => widget.onStudentSelected(s),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 88, right: 24),
-                            child: Divider(
-                              height: 1,
-                              color: TD.line(widget.isDark),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                      ],
+                    ),
                   ),
           ),
         ],

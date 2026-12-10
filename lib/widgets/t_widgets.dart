@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/services/photo_store.dart';
 
 // =============================================================================
 // TRIDETA — Soft Pastel building blocks. Presentation only.
@@ -924,4 +925,465 @@ void showTSnack(BuildContext context, String message, {bool error = false}) {
         backgroundColor: error ? TD.danger(d) : null,
       ),
     );
+}
+
+// -----------------------------------------------------------------------------
+// More building blocks for sub-screens (Dec 2026 pass)
+// -----------------------------------------------------------------------------
+
+/// Black-pill segmented toggle ("Academics | Records").
+class TSegmented extends StatelessWidget {
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+  const TSegmented({super.key, required this.labels, required this.index, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(color: TD.card(d), borderRadius: BorderRadius.circular(27)),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: Material(
+                color: i == index ? TD.ink(d) : Colors.transparent,
+                borderRadius: BorderRadius.circular(22),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(22),
+                  onTap: () => onChanged(i),
+                  child: SizedBox(
+                    height: 44,
+                    child: Center(
+                      child: Text(
+                        labels[i],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: i == index ? TD.onInk(d) : TD.ink(d),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Round photo, or the first letter of [name] when there is no photo.
+class TAvatar extends StatelessWidget {
+  final String? imageUrl;
+  final String name;
+  final double size;
+  final Color? background;
+  final ImageProvider? image;
+  const TAvatar({super.key, this.imageUrl, required this.name, this.size = 48, this.background, this.image});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    final ImageProvider? img =
+        image ?? (PhotoStore.isUsable(imageUrl) ? PhotoStore.image(imageUrl!) : null);
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: background ?? TD.chip(d),
+      backgroundImage: img,
+      child: img == null
+          ? Text(
+              name.trim().isEmpty ? '?' : name.trim().substring(0, 1).toUpperCase(),
+              style: TD.h(d, size: size * 0.4),
+            )
+          : null,
+    );
+  }
+}
+
+/// Grey (or pastel) rounded block holding rows, split by thin lines.
+class TGroup extends StatelessWidget {
+  final List<Widget> children;
+  final Color? color;
+  final EdgeInsets margin;
+  final bool dividers;
+  const TGroup({
+    super.key,
+    required this.children,
+    this.color,
+    this.margin = const EdgeInsets.only(bottom: 8),
+    this.dividers = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: color ?? TD.card(d),
+        borderRadius: BorderRadius.circular(TD.rCard),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0 && dividers) Divider(height: 1, indent: 18, endIndent: 18, color: TD.line(d)),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One row inside a [TGroup]: leading chip/avatar, title, subtitle, trailing.
+class TRow extends StatelessWidget {
+  final Widget? leading;
+  final IconData? icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Color? titleColor;
+  final bool chevron;
+  final int subtitleLines;
+  const TRow({
+    super.key,
+    this.leading,
+    this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.titleColor,
+    this.chevron = false,
+    this.subtitleLines = 2,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            if (leading != null)
+              leading!
+            else if (icon != null)
+              TChip(icon: icon, size: 44, color: titleColor),
+            if (leading != null || icon != null) const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TD.t(d, color: titleColor).copyWith(fontSize: 15.5),
+                  ),
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      maxLines: subtitleLines,
+                      overflow: TextOverflow.ellipsis,
+                      style: TD.u(d, size: 13.5),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            if (chevron) ...[
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded, color: TD.muted(d)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Small status tag on its pastel ("PAID", "Owing", "Draft").
+class TTag extends StatelessWidget {
+  final String text;
+  final TTone tone;
+  final IconData? icon;
+  const TTag(this.text, {super.key, this.tone = TTone.neutral, this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    final fg = TD.toneFg(tone, d);
+    final bg = tone == TTone.neutral ? TD.chip(d) : TD.toneBg(tone, d);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 5)],
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Label ........ value" line for details cards.
+class TInfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final bool bold;
+  const TInfoRow(this.label, this.value, {super.key, this.valueColor, this.bold = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label, style: TD.u(d, size: 14))),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                color: valueColor ?? TD.ink(d),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Coloured hero card at the top of a sub-screen: label, big value, extras.
+class THero extends StatelessWidget {
+  final String label;
+  final String value;
+  final String? caption;
+  final Color? color;
+  final Widget? trailing;
+  final List<Widget> children;
+  const THero({
+    super.key,
+    required this.label,
+    required this.value,
+    this.caption,
+    this.color,
+    this.trailing,
+    this.children = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: color ?? TD.mint(d), borderRadius: BorderRadius.circular(32)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label.toUpperCase(), style: TD.label(d).copyWith(color: TD.ink(d))),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(value, style: TD.h(d, size: 34)),
+                    ),
+                    if (caption != null) ...[
+                      const SizedBox(height: 4),
+                      Text(caption!, style: TD.u(d, size: 13.5, color: TD.ink(d).withValues(alpha: 0.72))),
+                    ],
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          if (children.isNotEmpty) ...[const SizedBox(height: 16), ...children],
+        ],
+      ),
+    );
+  }
+}
+
+/// Centres content and caps its width on tablets / desktop.
+class TMaxWidth extends StatelessWidget {
+  final Widget child;
+  final double maxWidth;
+  const TMaxWidth({super.key, required this.child, this.maxWidth = 760});
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
+  );
+}
+
+/// Full-page loader in the design.
+class TLoading extends StatelessWidget {
+  final String? title;
+  const TLoading({super.key, this.title});
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+                child: THeader(title: title!),
+              ),
+            Expanded(
+              child: Center(
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(d)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Grey pill dropdown with a floating label, matching the text fields.
+class TDropdown<T> extends StatelessWidget {
+  final String label;
+  final List<T> items;
+  final T? value;
+  final ValueChanged<T?>? onChanged;
+  final String Function(T)? itemLabel;
+  final IconData? icon;
+  final String? Function(T?)? validator;
+  const TDropdown({
+    super.key,
+    required this.label,
+    required this.items,
+    required this.value,
+    required this.onChanged,
+    this.itemLabel,
+    this.icon,
+    this.validator,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final list = [...items];
+    if (value != null && !list.contains(value)) list.add(value as T);
+    return DropdownButtonFormField<T>(
+      key: ValueKey('$label|$value'),
+      initialValue: value,
+      isExpanded: true,
+      validator: validator,
+      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: icon == null ? null : Icon(icon, size: 20),
+      ),
+      items: [
+        for (final e in list)
+          DropdownMenuItem<T>(
+            value: e,
+            child: Text(
+              itemLabel != null ? itemLabel!(e) : e.toString(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// Soft notice card (info / warning / success / danger).
+class TNotice extends StatelessWidget {
+  final String text;
+  final String? title;
+  final TTone tone;
+  final IconData? icon;
+  final Widget? action;
+  const TNotice(this.text, {super.key, this.title, this.tone = TTone.info, this.icon, this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    final fg = TD.toneFg(tone, d);
+    final ic = icon ??
+        switch (tone) {
+          TTone.success => Icons.check_circle_rounded,
+          TTone.warning => Icons.warning_amber_rounded,
+          TTone.danger => Icons.error_outline_rounded,
+          _ => Icons.info_outline_rounded,
+        };
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+      decoration: BoxDecoration(color: TD.toneBg(tone, d), borderRadius: BorderRadius.circular(22)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TChip(icon: ic, size: 36, color: fg),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null) ...[
+                  Text(title!, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: fg)),
+                  const SizedBox(height: 3),
+                ],
+                Text(text, style: TextStyle(fontSize: 13.5, height: 1.4, color: TD.ink(d))),
+                if (action != null) ...[const SizedBox(height: 10), action!],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

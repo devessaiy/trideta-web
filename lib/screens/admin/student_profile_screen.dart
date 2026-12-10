@@ -21,113 +21,11 @@ import 'package:trideta_v2/screens/admin/components/student_profile/profile_reco
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/utils/lock_gate.dart';
+import 'package:trideta_v2/screens/admin/record_payment_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-class ParentSecurityCard extends StatelessWidget {
-  final bool isCheckingStatus;
-  final String? dbParentPhone;
-  final VoidCallback onSecurityTap;
-  final VoidCallback onCallTap;
-  final Color primaryColor;
-  final bool isDesktop;
-  final bool isDark;
-
-  const ParentSecurityCard({
-    super.key,
-    required this.isCheckingStatus,
-    this.dbParentPhone,
-    required this.onSecurityTap,
-    required this.onCallTap,
-    required this.primaryColor,
-    required this.isDesktop,
-    required this.isDark,
-  });
-
-  Widget _row({
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    bool chevron = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: PCard(
-        radius: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        onTap: onTap,
-        child: Row(
-          children: [
-            PIconBadge(icon: icon, color: color, size: 46, iconSize: 22),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15.5,
-                      color: PUi.ink(isDark),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
-                  ),
-                ],
-              ),
-            ),
-            if (chevron)
-              Icon(Icons.chevron_right_rounded, color: PUi.muted(isDark)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (isCheckingStatus) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (dbParentPhone != null && dbParentPhone!.isNotEmpty)
-          _row(
-            icon: Icons.phone_in_talk_rounded,
-            color: Colors.green,
-            title: "Call Parent",
-            subtitle: dbParentPhone!,
-            onTap: onCallTap,
-          ),
-        _row(
-          icon: Icons.shield_rounded,
-          color: primaryColor,
-          title: "Parent App Security",
-          subtitle: "Manage portal access & passwords",
-          onTap: onSecurityTap,
-          chevron: true,
-        ),
-      ],
-    );
-  }
-}
 
 class StudentProfileScreen extends StatefulWidget {
   final String name;
@@ -180,6 +78,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
   List<Map<String, dynamic>> _subjectGrades = [];
 
   bool _isGeneratingRecord = false;
+  List<Map<String, dynamic>> _siblings = [];
 
   bool _isEditing = false;
   bool _isSaving = false;
@@ -311,7 +210,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
         });
       }
 
-      await Future.wait([_fetchAcademicData(), _fetchFinancialData()]);
+      await Future.wait([
+        _fetchAcademicData(),
+        _fetchFinancialData(),
+        _fetchSiblings(),
+      ]);
     } catch (e) {
       if (mounted) setState(() => _isCheckingStatus = false);
     }
@@ -427,13 +330,12 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
             Positioned(
               top: 40,
               left: 20,
-              child: IconButton(
-                icon: const Icon(
-                  Icons.arrow_back_rounded,
-                  color: Colors.white,
-                  size: 30,
-                ),
-                onPressed: () => Navigator.pop(ctx),
+              child: TRoundButton(
+                icon: Icons.arrow_back_rounded,
+                background: Colors.white24,
+                color: Colors.white,
+                tooltip: "Back",
+                onTap: () => Navigator.pop(ctx),
               ),
             ),
             Positioned(
@@ -455,11 +357,14 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
                       }
                     },
                     icon: const Icon(Icons.download_rounded),
-                    label: const Text("SAVE TO DEVICE"),
+                    label: const Text("Save to device"),
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black,
+                    ),
                     onPressed: () async {
                       Navigator.pop(ctx);
                       await _pickImage();
@@ -468,7 +373,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
                       }
                     },
                     icon: const Icon(Icons.edit_rounded),
-                    label: const Text("CHANGE PHOTO"),
+                    label: const Text("Change photo"),
                   ),
                 ],
               ),
@@ -909,10 +814,21 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
           context,
           MaterialPageRoute(
             builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text("Student Dossier")),
-              body: PdfPreview(
-                build: (format) => bytes,
-                pdfFileName: "${widget.name.replaceAll(' ', '_')}_Dossier.pdf",
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
+                      child: THeader(title: "Student dossier"),
+                    ),
+                    Expanded(
+                      child: PdfPreview(
+                        build: (format) => bytes,
+                        pdfFileName: "${widget.name.replaceAll(' ', '_')}_Dossier.pdf",
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1005,83 +921,63 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: const Row(
-            children: [
-              Icon(Icons.person_off_rounded, color: Colors.red),
-              SizedBox(width: 10),
-              Text(
-                "Delete Record?",
-                style: TextStyle(
-                  color: Colors.red,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
+        builder: (ctx, setS) => TDialog(
+          icon: Icons.person_off_rounded,
+          danger: true,
+          title: "Delete record?",
+          message:
+              "Are you sure you want to delete ${widget.name}? They will be "
+              "removed from all lists. Their payment receipts and results "
+              "are kept for your school's records.",
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                "Are you sure you want to delete ${widget.name}? They will be "
-                "removed from all lists. Their payment receipts and results "
-                "are kept for your school's records.",
-              ),
-              if (canRemoveParentLogin) ...[
-                const SizedBox(height: 15),
+              if (canRemoveParentLogin)
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     "Also remove parent login credentials?",
-                    style: TextStyle(fontSize: 13),
+                    style: TextStyle(fontSize: 14),
                   ),
                   value: shouldDeleteAuth,
                   onChanged: (v) => setS(() => shouldDeleteAuth = v!),
-                  activeColor: Colors.red,
                 ),
-              ],
-              const SizedBox(height: 15),
+              const SizedBox(height: 8),
               TextField(
                 onChanged: (val) => setS(() => confirmText = val),
                 textCapitalization: TextCapitalization.characters,
                 autocorrect: false,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: "Type CONFIRM to continue",
-                  labelStyle: TextStyle(color: Colors.red.shade300),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Colors.red, width: 2),
-                  ),
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text("CANCEL", style: TextStyle(color: Colors.grey)),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.red,),
-              onPressed: confirmText == "CONFIRM"
-                  ? () {
-                      Navigator.pop(ctx);
-                      _deleteStudent(shouldDeleteAuth);
-                    }
-                  : null,
-              child: const Text(
-                "CONFIRM DELETE",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
+            Expanded(
+              child: TButton(
+                "Cancel",
+                secondary: true,
+                height: 52,
+                onPressed: () => Navigator.pop(ctx),
               ),
             ),
-          ],),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TButton(
+                "Delete",
+                danger: true,
+                height: 52,
+                onPressed: confirmText == "CONFIRM"
+                    ? () {
+                        Navigator.pop(ctx);
+                        _deleteStudent(shouldDeleteAuth);
+                      }
+                    : null,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1092,446 +988,487 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
     if (await canLaunchUrl(url)) await launchUrl(url);
   }
 
-  // 🖼️ UI ONLY — presentation below (wallet / debt cards, page layout and tab
-  // bar). Student data loading, photo editing, saving, the dossier PDF and the
-  // delete flow above are untouched.
-  Widget _buildFinancialCard(bool isDark, Color primaryColor) {
-    if (_isCheckingStatus) return const SizedBox.shrink();
 
-    final currencyFmt = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
+  // ---------------------------------------------------------------------------
+  // Siblings and record-payment shortcuts
+  // ---------------------------------------------------------------------------
 
-    Widget tile({
-      required IconData icon,
-      required Color color,
-      required String title,
-      required String subtitle,
-      required String amount,
-    }) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: PCard(
-          radius: 24,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              PIconBadge(icon: icon, color: color, size: 46, iconSize: 22),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
-                        color: PUi.ink(isDark),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
-                    ),
-                  ],
+  /// Other children of the same parent in this school (same parent login
+  /// email, or the same parent phone number).
+  Future<void> _fetchSiblings() async {
+    final email = _dbParentEmail?.trim() ?? '';
+    final phone = _dbParentPhone?.trim() ?? '';
+    if (_schoolId == null || (email.isEmpty && phone.length < 7)) return;
+    const cols = 'id, first_name, last_name, class_level, passport_url, parent_phone, parent_email';
+    try {
+      final found = <String, Map<String, dynamic>>{};
+      if (email.isNotEmpty) {
+        final safe = email
+            .replaceAll(r'\', r'\\')
+            .replaceAll('%', r'\%')
+            .replaceAll('_', r'\_');
+        final res = await _supabase
+            .from('students')
+            .select(cols)
+            .eq('school_id', _schoolId!)
+            .neq('id', widget.id)
+            .ilike('parent_email', safe)
+            .limit(20);
+        for (final r in res) {
+          found[r['id'].toString()] = Map<String, dynamic>.from(r);
+        }
+      }
+      if (phone.length >= 7) {
+        final res = await _supabase
+            .from('students')
+            .select(cols)
+            .eq('school_id', _schoolId!)
+            .neq('id', widget.id)
+            .eq('parent_phone', phone)
+            .limit(20);
+        for (final r in res) {
+          found[r['id'].toString()] = Map<String, dynamic>.from(r);
+        }
+      }
+      final list = found.values.toList()
+        ..sort(
+          (a, b) => (a['first_name'] ?? '').toString().compareTo(
+            (b['first_name'] ?? '').toString(),
+          ),
+        );
+      if (mounted) setState(() => _siblings = list);
+    } catch (e) {
+      debugPrint("Siblings error: $e");
+    }
+  }
+
+  void _openSibling(Map<String, dynamic> s) {
+    final name = "${s['first_name'] ?? ''} ${s['last_name'] ?? ''}".trim();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StudentProfileScreen(
+          name: name,
+          id: s['id'].toString(),
+          studentClass: (s['class_level'] ?? '').toString(),
+          imagePath: s['passport_url']?.toString(),
+          parentPhone: s['parent_phone']?.toString(),
+          parentEmail: s['parent_email']?.toString(),
+        ),
+      ),
+    );
+  }
+
+  /// Opens Record Payment with this student already chosen. Same phone-lock
+  /// check as the Finance Centre.
+  Future<void> _recordPayment() async {
+    final ok = await requireDeviceLock(
+      context,
+      'Authenticate to record a payment.',
+    );
+    if (!ok || !mounted) return;
+    final parts = (_currentNameDisplay.isEmpty ? widget.name : _currentNameDisplay)
+        .trim()
+        .split(RegExp(r'\s+'));
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecordPaymentScreen(
+          initialStudent: {
+            'id': widget.id,
+            'first_name': _firstNameController.text.isNotEmpty
+                ? _firstNameController.text
+                : parts.first,
+            'last_name': _lastNameController.text.isNotEmpty
+                ? _lastNameController.text
+                : (parts.length > 1 ? parts.last : ''),
+            'admission_no': _admissionNo,
+            'class_level': _classLevel ?? widget.studentClass,
+          },
+        ),
+      ),
+    );
+    // Balances may have changed.
+    if (mounted) await _refreshBalances();
+  }
+
+  Future<void> _refreshBalances() async {
+    try {
+      final row = await _supabase
+          .from('students')
+          .select('wallet_balance')
+          .eq('id', widget.id)
+          .single();
+      if (mounted) {
+        setState(
+          () => _walletBalance = (row['wallet_balance'] ?? 0).toDouble(),
+        );
+      }
+    } catch (_) {}
+    await _fetchFinancialData();
+  }
+
+  // ---------------------------------------------------------------------------
+  // UI — presentation only below. Data loading, photo editing, saving, the
+  // dossier PDF and the delete flow above are unchanged.
+  // ---------------------------------------------------------------------------
+
+  Widget _buildHero(bool d, bool isDesktop) {
+    return ProfileHeroHeader(
+      id: widget.id,
+      displayName: _currentNameDisplay.isEmpty ? widget.name : _currentNameDisplay,
+      studentClass: widget.studentClass,
+      admissionNo: _admissionNo,
+      displayImagePath: _currentImagePath ?? widget.imagePath ?? "",
+      primaryColor: TD.ink(d),
+      cardColor: TD.mint(d),
+      isDark: d,
+      isDesktop: isDesktop,
+      onImageTap: () {
+        if (_currentImagePath != null && PhotoStore.isUsable(_currentImagePath!)) {
+          _showImagePreview(_currentImagePath!);
+        } else if (widget.imagePath != null && PhotoStore.isUsable(widget.imagePath!)) {
+          _showImagePreview(widget.imagePath!);
+        } else {
+          _pickImage().then((_) {
+            if (_pickedFile != null) _saveQuickPhotoChange();
+          });
+        }
+      },
+    );
+  }
+
+  Widget _actionTile({
+    required bool d,
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback? onTap,
+  }) {
+    return Expanded(
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TChip(icon: icon, size: 44),
+                const SizedBox(height: 10),
+                Text(
+                  label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: TD.ink(d),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                amount,
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  color: color,
-                  fontSize: 16,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildActions(bool d) {
+    final hasPhone = _dbParentPhone != null && _dbParentPhone!.isNotEmpty;
+    return Row(
       children: [
-        tile(
-          icon: Icons.account_balance_wallet_rounded,
-          color: Colors.blue,
-          title: "Wallet Balance",
-          subtitle: _walletBalance < 0
-              ? "Past arrears (owed from earlier terms)"
-              : "Available credit",
-          amount: currencyFmt.format(_walletBalance),
+        _actionTile(
+          d: d,
+          icon: Icons.payments_rounded,
+          label: "Record payment",
+          color: TD.yellow(d),
+          onTap: _isCheckingStatus ? null : _recordPayment,
         ),
-        tile(
-          icon: _outstandingDebt > 0
-              ? Icons.warning_rounded
-              : Icons.check_circle_rounded,
-          color: _outstandingDebt > 0 ? Colors.redAccent : Colors.green,
-          title: "Outstanding Debt",
-          subtitle: _pastArrears > 0
-              ? "Past terms ${currencyFmt.format(_pastArrears)} + $_currentTerm ${currencyFmt.format(_thisTermOwed)}"
-              : "For $_currentTerm",
-          amount: currencyFmt.format(_outstandingDebt),
+        const SizedBox(width: 10),
+        _actionTile(
+          d: d,
+          icon: Icons.phone_in_talk_rounded,
+          label: hasPhone ? "Call parent" : "No phone",
+          color: TD.blue(d),
+          onTap: hasPhone ? _callParent : null,
+        ),
+        const SizedBox(width: 10),
+        _actionTile(
+          d: d,
+          icon: Icons.shield_rounded,
+          label: "Parent login",
+          color: TD.purple(d),
+          onTap: _isCheckingStatus ? null : () => _handleSecurityTap(TD.ink(d)),
         ),
       ],
     );
   }
 
-  Widget _buildRemoveTile(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: PCard(
-        radius: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        borderColor: Colors.red.withValues(alpha: 0.3),
-        onTap: () => _confirmDeletion(isDark),
-        child: const Row(
+  Widget _buildFinancialCard(bool d) {
+    if (_isCheckingStatus) return const SizedBox.shrink();
+    final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
+    final owes = _outstandingDebt > 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const TLabel("Fees"),
+        THero(
+          color: owes ? TD.red(d) : TD.mint(d),
+          label: owes ? "Outstanding" : "All paid",
+          value: f.format(_outstandingDebt),
+          caption: _pastArrears > 0
+              ? "Past terms ${f.format(_pastArrears)} + $_currentTerm ${f.format(_thisTermOwed)}"
+              : "For $_currentTerm${_currentSession.isEmpty ? '' : ', $_currentSession'}",
+          trailing: TTag(
+            owes ? "Owing" : "Cleared",
+            tone: owes ? TTone.danger : TTone.success,
+            icon: owes ? Icons.error_outline_rounded : Icons.check_circle_rounded,
+          ),
           children: [
-            PIconBadge(
-              icon: Icons.delete_outline_rounded,
-              color: Colors.red,
-              size: 46,
-              iconSize: 22,
+            Row(
+              children: [
+                Expanded(
+                  child: TMiniStat(
+                    label: _walletBalance < 0 ? "Wallet (arrears)" : "Wallet credit",
+                    value: f.format(_walletBalance),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TMiniStat(
+                    label: "This term owed",
+                    value: f.format(_thisTermOwed),
+                  ),
+                ),
+              ],
             ),
-            SizedBox(width: 14),
-            Text(
-              "Remove Student",
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: Colors.red,
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSiblings(bool d) {
+    if (_siblings.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TLabel(_siblings.length == 1 ? "Sibling" : "Siblings (${_siblings.length})"),
+        TGroup(
+          children: [
+            for (final s in _siblings)
+              TRow(
+                leading: TAvatar(
+                  imageUrl: s['passport_url']?.toString(),
+                  name: (s['first_name'] ?? '').toString(),
+                  size: 44,
+                ),
+                title: "${s['first_name'] ?? ''} ${s['last_name'] ?? ''}".trim(),
+                subtitle: (s['class_level'] ?? 'No class').toString(),
+                chevron: true,
+                onTap: () => _openSibling(s),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRemoveTile(bool d) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const TLabel("Danger zone"),
+        TCard(
+          color: TD.red(d),
+          leading: TChip(icon: Icons.delete_outline_rounded, color: TD.danger(d)),
+          title: "Remove student",
+          titleColor: TD.danger(d),
+          subtitle: "Receipts and results are kept",
+          trailing: Icon(Icons.chevron_right_rounded, color: TD.danger(d)),
+          onTap: () => _confirmDeletion(d),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTabs(bool d) {
+    return AnimatedBuilder(
+      animation: _tabController,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 18),
+          TSegmented(
+            labels: const ["Academics", "Records"],
+            index: _tabController.index,
+            onChanged: (i) => _tabController.animateTo(i),
+          ),
+          _tabController.index == 0
+              ? ProfileAcademicTab(
+                  isFetchingAcademics: _isFetchingAcademics,
+                  attendancePercentage: _attendancePercentage,
+                  gradeAverage: _gradeAverage,
+                  subjectGrades: _subjectGrades,
+                  primaryColor: TD.ink(d),
+                  cardColor: TD.card(d),
+                  textColor: TD.ink(d),
+                  isDark: d,
+                )
+              : ProfileRecordsTab(
+                  isGeneratingRecord: _isGeneratingRecord,
+                  onGenerateTap: _generateComprehensiveRecord,
+                  primaryColor: TD.ink(d),
+                  cardColor: TD.card(d),
+                  isDark: d,
+                ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEditForm(bool d) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 850),
+        child: ProfileEditForm(
+          webImage: _webImage,
+          displayImagePath: _currentImagePath ?? widget.imagePath ?? "",
+          onPickImage: _pickImage,
+          firstNameController: _firstNameController,
+          middleNameController: _middleNameController,
+          lastNameController: _lastNameController,
+          dobController: _dobController,
+          addressController: _addressController,
+          studentClass: widget.studentClass,
+          selectedGender: _selectedGender,
+          onGenderChanged: (v) => setState(() => _selectedGender = v),
+          selectedDepartment: _selectedDepartment,
+          onDepartmentChanged: (v) => setState(() => _selectedDepartment = v),
+          studentCategory: _studentCategory,
+          onCategoryChanged: (v) => setState(() => _studentCategory = v),
+          onDateTap: () async {
+            final DateTime? picked = await showDatePicker(
+              context: context,
+              initialDate: DateTime.now().subtract(const Duration(days: 365 * 3)),
+              firstDate: DateTime(1990),
+              lastDate: DateTime.now(),
+            );
+            if (picked != null) {
+              setState(
+                () => _dobController.text =
+                    "${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}",
+              );
+            }
+          },
+          primaryColor: TD.ink(d),
+          cardColor: TD.bg(d),
+          textColor: TD.ink(d),
+          isDark: d,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+
+    final Widget headerAction = _isEditing
+        ? TRoundButton(
+            icon: _isSaving ? Icons.hourglass_top_rounded : Icons.check_rounded,
+            background: TD.ink(d),
+            color: TD.onInk(d),
+            tooltip: "Save",
+            onTap: _isSaving ? null : _saveProfileChanges,
+          )
+        : TRoundButton(
+            icon: Icons.edit_rounded,
+            tooltip: "Edit profile",
+            onTap: () => setState(() => _isEditing = true),
+          );
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(
+                title: _isEditing ? "Edit profile" : "Student profile",
+                trailing: headerAction,
+                onBack: _isEditing
+                    ? () => setState(() => _isEditing = false)
+                    : null,
+              ),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool isDesktop = constraints.maxWidth > 800;
+                  if (_isEditing) return _buildEditForm(d);
+
+                  final left = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHero(d, isDesktop),
+                      const SizedBox(height: 10),
+                      _buildActions(d),
+                      _buildFinancialCard(d),
+                      _buildSiblings(d),
+                      if (isDesktop) _buildRemoveTile(d),
+                    ],
+                  );
+
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      await _refreshBalances();
+                      await _fetchSiblings();
+                    },
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+                      children: [
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1000),
+                            child: isDesktop
+                                ? Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      SizedBox(width: 380, child: left),
+                                      const SizedBox(width: 24),
+                                      Expanded(child: _buildTabs(d)),
+                                    ],
+                                  )
+                                : Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      left,
+                                      _buildTabs(d),
+                                      _buildRemoveTile(d),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  TabBar _buildPillTabBar(Color primaryColor, bool isDark) {
-    return TabBar(
-      controller: _tabController,
-      splashBorderRadius: BorderRadius.circular(40),
-      tabs: const [
-        Tab(height: 42, text: "Academics"),
-        Tab(height: 42, text: "Records"),
-      ],);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    Color bgColor = PUi.bg(isDark);
-    Color textColor = PUi.ink(isDark);
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: PBackdrop(
-        accent: primaryColor,
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              // ─── TOP BAR ───
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 16, 0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.maybePop(context),
-                      style: IconButton.styleFrom(
-                        backgroundColor: PUi.surface(isDark),
-                        side: BorderSide(color: PUi.border(isDark)),
-                        minimumSize: const Size(44, 44),
-                      ),
-                      icon: Icon(Icons.arrow_back_rounded, color: textColor),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _isEditing ? "Edit Profile" : "Student Info",
-                        style: PUi.title(isDark, size: 22),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (_isEditing)
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          minimumSize: const Size(46, 46),
-                        ),
-                        icon: _isSaving
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: TridetaLoader(color: Colors.white),
-                              )
-                            : const Icon(
-                                Icons.check_rounded,
-                                color: Colors.white,
-                              ),
-                        onPressed: _isSaving ? null : _saveProfileChanges,
-                      )
-                    else
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          backgroundColor: PUi.tint(primaryColor, isDark, 0.12),
-                          minimumSize: const Size(46, 46),
-                        ),
-                        icon: Icon(Icons.edit_rounded, color: primaryColor),
-                        onPressed: () => setState(() => _isEditing = true),
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    bool isDesktop = constraints.maxWidth > 800;
-
-                    if (_isEditing) {
-                      return Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 850),
-                          child: ProfileEditForm(
-                            webImage: _webImage,
-                            displayImagePath:
-                                _currentImagePath ?? widget.imagePath ?? "",
-                            onPickImage: _pickImage,
-                            firstNameController: _firstNameController,
-                            middleNameController: _middleNameController,
-                            lastNameController: _lastNameController,
-                            dobController: _dobController,
-                            addressController: _addressController,
-                            studentClass: widget.studentClass,
-                            selectedGender: _selectedGender,
-                            onGenderChanged: (v) =>
-                                setState(() => _selectedGender = v),
-                            selectedDepartment: _selectedDepartment,
-                            onDepartmentChanged: (v) =>
-                                setState(() => _selectedDepartment = v),
-                            studentCategory: _studentCategory,
-                            onCategoryChanged: (v) =>
-                                setState(() => _studentCategory = v),
-                            onDateTap: () async {
-                              final DateTime? picked = await showDatePicker(
-                                context: context,
-                                initialDate: DateTime.now().subtract(
-                                  const Duration(days: 365 * 3),
-                                ),
-                                firstDate: DateTime(1990),
-                                lastDate: DateTime.now(),
-                              );
-                              if (picked != null) {
-                                setState(
-                                  () => _dobController.text =
-                                      "${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}",
-                                );
-                              }
-                            },
-                            primaryColor: primaryColor,
-                            cardColor: bgColor,
-                            textColor: textColor,
-                            isDark: isDark,
-                          ),
-                        ),
-                      );
-                    }
-
-                    // One verbatim copy of the photo-tap behaviour (preview an
-                    // existing photo, otherwise pick + quick-save a new one).
-                    void onHeroImageTap() {
-                      if (_currentImagePath != null &&
-                          PhotoStore.isUsable(_currentImagePath!)) {
-                        _showImagePreview(_currentImagePath!);
-                      } else if (widget.imagePath != null &&
-                          PhotoStore.isUsable(widget.imagePath!)) {
-                        _showImagePreview(widget.imagePath!);
-                      } else {
-                        _pickImage().then((_) {
-                          if (_pickedFile != null) {
-                            _saveQuickPhotoChange();
-                          }
-                        });
-                      }
-                    }
-
-                    final Widget hero = ProfileHeroHeader(
-                      id: widget.id,
-                      displayName: _currentNameDisplay.isEmpty
-                          ? widget.name
-                          : _currentNameDisplay,
-                      studentClass: widget.studentClass,
-                      admissionNo: _admissionNo,
-                      displayImagePath:
-                          _currentImagePath ?? widget.imagePath ?? "",
-                      primaryColor: primaryColor,
-                      cardColor: bgColor,
-                      isDark: isDark,
-                      isDesktop: isDesktop,
-                      onImageTap: onHeroImageTap,
-                    );
-
-                    final Widget infoCards = Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildFinancialCard(isDark, primaryColor),
-                        ParentSecurityCard(
-                          isCheckingStatus: _isCheckingStatus,
-                          dbParentPhone: _dbParentPhone,
-                          onSecurityTap: () => _handleSecurityTap(primaryColor),
-                          onCallTap: _callParent,
-                          primaryColor: primaryColor,
-                          isDesktop: isDesktop,
-                          isDark: isDark,
-                        ),
-                        _buildRemoveTile(isDark),
-                      ],
-                    );
-
-                    // The whole page is ONE scrollable (so the mouse wheel or a
-                    // swipe works anywhere), with the tab bar pinned on top.
-                    return CustomScrollView(
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 900),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
-                                  14,
-                                  20,
-                                  0,
-                                ),
-                                child: isDesktop
-                                    ? Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          SizedBox(width: 340, child: hero),
-                                          const SizedBox(width: 18),
-                                          Expanded(child: infoCards),
-                                        ],
-                                      )
-                                    : Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          hero,
-                                          const SizedBox(height: 14),
-                                          infoCards,
-                                        ],
-                                      ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        SliverPersistentHeader(
-                          pinned: true,
-                          delegate: _SliverAppBarDelegate(
-                            _buildPillTabBar(primaryColor, isDark),
-                          ),
-                        ),
-                        SliverToBoxAdapter(
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 900),
-                              child: AnimatedBuilder(
-                                animation: _tabController,
-                                builder: (context, _) {
-                                  return _tabController.index == 0
-                                      ? ProfileAcademicTab(
-                                          isFetchingAcademics:
-                                              _isFetchingAcademics,
-                                          attendancePercentage:
-                                              _attendancePercentage,
-                                          gradeAverage: _gradeAverage,
-                                          subjectGrades: _subjectGrades,
-                                          primaryColor: primaryColor,
-                                          cardColor: bgColor,
-                                          textColor: textColor,
-                                          isDark: isDark,
-                                        )
-                                      : ProfileRecordsTab(
-                                          isGeneratingRecord:
-                                              _isGeneratingRecord,
-                                          onGenerateTap:
-                                              _generateComprehensiveRecord,
-                                          primaryColor: primaryColor,
-                                          cardColor: bgColor,
-                                          isDark: isDark,
-                                        );
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SliverToBoxAdapter(child: SizedBox(height: 40)),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
-  _SliverAppBarDelegate(this._tabBar);
-
-  final TabBar _tabBar;
-
-  // Tab bar height + the padding around the pill track
-  @override
-  double get minExtent => _tabBar.preferredSize.height + 26;
-  @override
-  double get maxExtent => _tabBar.preferredSize.height + 26;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      color: PUi.bg(isDark),
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-          child: Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              color: PUi.surfaceAlt(isDark),
-              borderRadius: BorderRadius.circular(40),
-            ),
-            child: _tabBar,
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) {
-    return false;
   }
 }

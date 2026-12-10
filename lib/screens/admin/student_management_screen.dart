@@ -1,15 +1,13 @@
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/screens/admin/student_admission_screen.dart';
+import 'package:trideta_v2/screens/admin/id_card_generator_screen.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // 🚨 IMPORT: Properly pulls in all separated UI components!
-import 'components/student_desktop_header.dart';
-import 'components/student_mobile_header.dart';
-import 'components/student_controls_bar.dart';
 import 'components/student_list_card.dart';
-import 'components/sticky_controls_delegate.dart';
 
 class StudentManagementScreen extends StatefulWidget {
   const StudentManagementScreen({super.key});
@@ -42,6 +40,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
 
   // ignore: unused_field
   String _userEmail = "Admin";
+  final TextEditingController _searchCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -263,7 +262,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
     });
   }
 
-  void _showPromotionDialog(Color primaryColor) {
+  void _showPromotionDialog() {
     String? selectedTargetClass;
     bool isProcessing = false;
     String confirmText = "";
@@ -277,104 +276,58 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(
-                "Reassign ${_selectedStudentIds.length} Students",
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+            final d = TD.dark(context);
+            return TDialog(
+              icon: Icons.move_up_rounded,
+              title: "Reassign ${_selectedStudentIds.length} students",
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.orange.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          color: Colors.orange,
-                          size: 20,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            "Moving the student will automatically make them a member of the reassigned class. They will inherit everything just like a newly admitted student to that class.",
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.orange,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
+                  TCard(
+                    color: TD.yellow(d),
+                    margin: EdgeInsets.zero,
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      "Moving a student makes them a member of the new class. "
+                      "They inherit everything, just like a newly admitted student.",
+                      style: TextStyle(fontSize: 13.5, height: 1.4, color: TD.ink(d)),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
-                    decoration: InputDecoration(
-                      labelText: "Target Class / Status",
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+                    decoration: const InputDecoration(labelText: "Target class / status"),
                     initialValue: selectedTargetClass,
-                    items: validTargetClasses.map((String c) {
-                      return DropdownMenuItem(value: c, child: Text(c));
-                    }).toList(),
-                    onChanged: (val) =>
-                        setDialogState(() => selectedTargetClass = val),
+                    isExpanded: true,
+                    items: validTargetClasses
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (val) => setDialogState(() => selectedTargetClass = val),
                   ),
-                  const SizedBox(height: 16),
-
+                  const SizedBox(height: 12),
                   TextField(
                     onChanged: (val) => setDialogState(() => confirmText = val),
                     textCapitalization: TextCapitalization.characters,
                     autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: "Type CONFIRM to continue",
-                      labelStyle: TextStyle(color: Colors.red.shade300),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: Colors.red,
-                          width: 2,
-                        ),
-                      ),
-                    ),
+                    decoration: const InputDecoration(labelText: "Type CONFIRM to continue"),
                   ),
-
-                  if (isProcessing)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 20.0),
-                      child: TridetaLoader(),
-                    ),
                 ],
               ),
               actions: [
-                if (!isProcessing)
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text(
-                      "CANCEL",
-                      style: TextStyle(color: Colors.grey),
-                    ),
+                Expanded(
+                  child: TButton(
+                    "Cancel",
+                    secondary: true,
+                    height: 52,
+                    onPressed: isProcessing ? null : () => Navigator.pop(ctx),
                   ),
-                if (!isProcessing)
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(),
-                    onPressed:
-                        (selectedTargetClass == null ||
-                            confirmText != "CONFIRM")
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TButton(
+                    "Reassign",
+                    height: 52,
+                    loading: isProcessing,
+                    onPressed: (selectedTargetClass == null || confirmText != "CONFIRM")
                         ? null
                         : () async {
                             setDialogState(() => isProcessing = true);
@@ -422,469 +375,340 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                               }
                             }
                           },
-                    child: const Text(
-                      "CONFIRM ASSIGNMENT",
-                      style: TextStyle(),
-                    ),
                   ),
-              ],);
+                ),
+              ],
+            );
           },
         );
       },
     );
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
-  }
+  void _showError(String msg) => showTSnack(context, msg, error: true);
 
-  void _showSuccess(String msg) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(msg)));
-  }
+  void _showSuccess(String msg) => showTSnack(context, msg);
 
   // ===========================================================================
-  // 🚨 UI BUILDERS (WHATSAPP-STYLE LIST TILES)
+  // UI — presentation only. Loading, filtering, sorting and reassigning above.
   // ===========================================================================
 
-  Widget _buildClassListItem(
-    String className,
-    int count,
-    String formMaster,
-    Color primaryColor,
-    bool isDark,
-  ) {
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedClassFilter = className;
-          _searchQuery = "";
-        });
+  void _openClass(String className) {
+    setState(() {
+      _selectedClassFilter = className;
+      _searchQuery = "";
+      _searchCtrl.clear();
+      _isSelecting = false;
+      _selectedStudentIds.clear();
+    });
+    _filterAndSortStudents();
+  }
+
+  void _backToClasses() {
+    setState(() {
+      _selectedClassFilter = 'All Classes';
+      _searchQuery = "";
+      _searchCtrl.clear();
+      _isSelecting = false;
+      _selectedStudentIds.clear();
+    });
+    _filterAndSortStudents();
+  }
+
+  Widget _quickTile(bool d, IconData icon, String title, String sub, Color bg, VoidCallback onTap) {
+    return Expanded(
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(TD.rCard),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TChip(icon: icon, size: 44),
+                const SizedBox(height: 14),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.t(d)),
+                const SizedBox(height: 2),
+                Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TD.u(d, size: 12.5)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOverview(bool d, int total, int male, int female) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        THero(
+          label: "Enrolled",
+          value: "$total",
+          caption: "$male boys · $female girls",
+          trailing: const TPill("Active", leading: TDot(TD.accent)),
+        ),
+        const SizedBox(height: 4),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _quickTile(
+                d,
+                Icons.person_add_rounded,
+                "Admit student",
+                "Enrol a new student",
+                TD.yellow(d),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const StudentAdmissionScreen()),
+                ).then((_) => _fetchStudents()),
+              ),
+              const SizedBox(width: 10),
+              _quickTile(
+                d,
+                Icons.badge_rounded,
+                "ID cards",
+                "Make student ID cards",
+                TD.blue(d),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const IdCardGeneratorScreen()),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildClassCard(bool d, int i, String className, int count, String formMaster) {
+    return TCard(
+      color: TD.pastel(i, d),
+      icon: className == 'Unassigned' ? Icons.help_outline_rounded : Icons.groups_rounded,
+      title: className,
+      subtitle: formMaster,
+      trailing: TPill("$count", small: false),
+      onTap: () => _openClass(className),
+    );
+  }
+
+  Widget _buildSortButton(bool d) {
+    const sorts = [
+      'First Name A-Z',
+      'First Name Z-A',
+      'Date Added (Newest)',
+      'Date Added (Oldest)',
+    ];
+    return PopupMenuButton<String>(
+      tooltip: "Sort",
+      initialValue: _selectedSort,
+      onSelected: (v) {
+        setState(() => _selectedSort = v);
         _filterAndSortStudents();
       },
-      child: Column(
-        children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 8,
-            ),
-            leading: CircleAvatar(
-              radius: 26,
-              backgroundColor: primaryColor.withValues(alpha: 0.1),
-              child: Icon(Icons.groups_rounded, color: primaryColor, size: 28),
-            ),
-            title: Text(
-              className,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            subtitle: Row(
-              children: [
-                Icon(
-                  Icons.person_outline_rounded,
-                  size: 14,
-                  color: Colors.grey.shade500,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    formMaster,
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontWeight: FontWeight.w500,
-                      fontSize: 13,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  "$count",
-                  style: TextStyle(
-                    color: primaryColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  "Students",
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 10),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 76, right: 20),
-            child: Divider(
-              height: 1,
-              color: TD.line(isDark),
-            ),
-          ),
-        ],
+      itemBuilder: (_) => [
+        for (final s in sorts) PopupMenuItem(value: s, child: Text(s)),
+      ],
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(color: TD.card(d), shape: BoxShape.circle),
+        child: Icon(Icons.sort_rounded, color: TD.ink(d), size: 22),
       ),
+    );
+  }
+
+  Widget _buildStudentList(bool d) {
+    if (_students.isEmpty) {
+      return TEmpty(
+        icon: Icons.search_off_rounded,
+        title: _searchQuery.isEmpty ? "No students in this class" : "No students found",
+        message: _searchQuery.isEmpty ? null : "Try another name.",
+      );
+    }
+    return TGroup(
+      children: [
+        for (final s in _students)
+          StudentListCard(
+            student: s,
+            isDark: d,
+            primaryColor: TD.ink(d),
+            isSelected: _selectedStudentIds.contains(s['id']),
+            isSelecting: _isSelecting,
+            onToggleSelection: _toggleSelection,
+            onRefresh: _fetchStudents,
+          ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = TD.bg(isDark);
+    final d = TD.dark(context);
+    final bool isDesktop = MediaQuery.of(context).size.width > 800;
 
-    bool isDesktop = MediaQuery.of(context).size.width > 800;
-    double horizontalPadding = isDesktop ? 30.0 : 16.0;
-
-    int totalStudents = _students.length;
-    int maleCount = _students
+    final int totalStudents = _allStudentsUnfiltered.length;
+    final int maleCount = _allStudentsUnfiltered
         .where((s) => s['gender']?.toString().toLowerCase() == 'male')
         .length;
-    int femaleCount = _students
+    final int femaleCount = _allStudentsUnfiltered
         .where((s) => s['gender']?.toString().toLowerCase() == 'female')
         .length;
 
-    List<String> classesToShow = List.from(_officialClassOrder);
-    int unassignedCount = _allStudentsUnfiltered.where((s) {
+    final List<String> classesToShow = List.from(_officialClassOrder);
+    final int unassignedCount = _allStudentsUnfiltered.where((s) {
       final cl = s['class_level']?.toString();
       return cl == null || cl.isEmpty || !_officialClassOrder.contains(cl);
     }).length;
-
-    if (unassignedCount > 0) {
-      if (!classesToShow.contains('Unassigned')) {
-        classesToShow.add('Unassigned');
-      }
+    if (unassignedCount > 0 && !classesToShow.contains('Unassigned')) {
+      classesToShow.add('Unassigned');
     }
 
-    Widget rosterContent = CustomScrollView(
-      slivers: [
-        // ─── 1. GLOBAL STICKY CONTROLS (MOVED TO THE ABSOLUTE TOP) ───
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: StickyControlsDelegate(
-            bgColor: bgColor,
-            height: isDesktop ? 80.0 : 170.0,
-            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-            child: StudentControlsBar(
-              primaryColor: primaryColor,
-              isDark: isDark,
-              isDesktop: isDesktop,
-              searchQuery: _searchQuery,
-              selectedClassFilter: _selectedClassFilter,
-              selectedSort: _selectedSort,
-              availableClasses: _availableClasses,
-              onSearchChanged: (val) {
-                setState(() => _searchQuery = val);
+    final bool inClass = _selectedClassFilter != 'All Classes';
+    final bool showClasses = !inClass && _searchQuery.isEmpty;
+
+    final List<Widget> actions = [
+      if (_selectedStudentIds.isNotEmpty)
+        TRoundButton(
+          icon: Icons.move_up_rounded,
+          background: TD.ink(d),
+          color: TD.onInk(d),
+          tooltip: "Reassign",
+          onTap: _showPromotionDialog,
+        ),
+      if (_isSelecting) ...[
+        const SizedBox(width: 8),
+        TRoundButton(icon: Icons.select_all_rounded, tooltip: "Select all", onTap: _selectAll),
+        const SizedBox(width: 8),
+        TRoundButton(
+          icon: Icons.close_rounded,
+          tooltip: "Cancel",
+          onTap: () => setState(() {
+            _selectedStudentIds.clear();
+            _isSelecting = false;
+          }),
+        ),
+      ],
+      if (!_isSelecting && inClass) ...[
+        TRoundButton(
+          icon: Icons.checklist_rounded,
+          tooltip: "Select students",
+          onTap: () => setState(() => _isSelecting = true),
+        ),
+        const SizedBox(width: 8),
+        _buildSortButton(d),
+      ],
+    ];
+
+    final List<Widget> children = [];
+    if (inClass) {
+      children.addAll([
+        Row(
+          children: [
+            TRoundButton(icon: Icons.arrow_back_rounded, tooltip: "All classes", onTap: _backToClasses),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_selectedClassFilter, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.h(d, size: 22)),
+                  Text(
+                    "${_students.length} students · ${_formMasters[_selectedClassFilter] ?? 'No form master'}",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TD.u(d, size: 13),
+                  ),
+                ],
+              ),
+            ),
+            ...actions,
+          ],
+        ),
+        const SizedBox(height: 14),
+        TChoiceRow(
+          options: classesToShow,
+          selected: _selectedClassFilter,
+          onSelected: _openClass,
+        ),
+        const SizedBox(height: 12),
+      ]);
+    } else {
+      children.add(
+        TPageTitle(
+          "Students",
+          subtitle: "Admissions, classes and records",
+          trailing: actions.isEmpty ? null : Row(mainAxisSize: MainAxisSize.min, children: actions),
+        ),
+      );
+    }
+
+    children.add(
+      TSearchField(
+        controller: _searchCtrl,
+        hint: inClass ? "Search $_selectedClassFilter" : "Search all students",
+        onChanged: (val) {
+          setState(() => _searchQuery = val);
+          _filterAndSortStudents();
+        },
+        onClear: _searchQuery.isEmpty
+            ? null
+            : () {
+                _searchCtrl.clear();
+                setState(() => _searchQuery = "");
                 _filterAndSortStudents();
               },
-              onClassChanged: (newValue) {
-                if (newValue != null) {
-                  setState(() {
-                    _selectedClassFilter = newValue;
-                    _isSelecting = false;
-                    _selectedStudentIds.clear();
-                  });
-                  _filterAndSortStudents();
-                }
-              },
-              onSortChanged: (newValue) {
-                if (newValue != null) {
-                  setState(() => _selectedSort = newValue);
-                  _filterAndSortStudents();
-                }
-              },
-            ),
-          ),
-        ),
-
-        // ─── 2. MODULAR TOP HEADER (STATS & QUICK ACTIONS) ───
-        // Only displays when the global "All Classes" view is active AND the admin is not actively typing a search query
-        if (_selectedClassFilter == 'All Classes' && _searchQuery.isEmpty)
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPadding,
-              10.0, // Reduced top padding since it's now under the search bar
-              horizontalPadding,
-              16.0,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: isDesktop
-                  ? StudentDesktopHeader(
-                      primaryColor: primaryColor,
-                      isDark: isDark,
-                      totalStudents: totalStudents,
-                      maleCount: maleCount,
-                      femaleCount: femaleCount,
-                      onRefresh: _fetchStudents,
-                    )
-                  : StudentMobileHeader(
-                      primaryColor: primaryColor,
-                      isDark: isDark,
-                      totalStudents: totalStudents,
-                      maleCount: maleCount,
-                      femaleCount: femaleCount,
-                      onRefresh: _fetchStudents,
-                    ),
-            ),
-          ),
-
-        if (_isLoading)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 50.0),
-              child: Center(child: TridetaLoader(color: primaryColor)),
-            ),
-          )
-        else ...[
-          // ─── 3. BACK BUTTON (Only when drilled into a specific class) ───
-          if (_selectedClassFilter != 'All Classes')
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: horizontalPadding,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _selectedClassFilter = 'All Classes';
-                          _searchQuery = "";
-                          _isSelecting = false;
-                          _selectedStudentIds.clear();
-                        });
-                        _filterAndSortStudents();
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: primaryColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.arrow_back_rounded,
-                              color: primaryColor,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              "Back to Classes",
-                              style: TextStyle(
-                                color: primaryColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Text(
-                        "$_selectedClassFilter Roster",
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 18,
-                          color: TD.ink(isDark),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // ─── STATE 1: CLASS ROSTER LIST (No Global Search & No Class Selected) ───
-          if (_selectedClassFilter == 'All Classes' &&
-              _searchQuery.isEmpty) ...[
-            SliverPadding(
-              padding: EdgeInsets.symmetric(
-                horizontal: horizontalPadding,
-                vertical: 10,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: Text(
-                  "Select a Class to View Roster",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Colors.grey.shade500,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.zero,
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  String className = classesToShow[index];
-                  int count;
-                  if (className == 'Unassigned') {
-                    count = unassignedCount;
-                  } else {
-                    count = _allStudentsUnfiltered
-                        .where((s) => s['class_level'] == className)
-                        .length;
-                  }
-                  String formMaster =
-                      _formMasters[className] ?? 'No Form Master';
-
-                  return _buildClassListItem(
-                    className,
-                    count,
-                    formMaster,
-                    primaryColor,
-                    isDark,
-                  );
-                }, childCount: classesToShow.length),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 50)),
-          ]
-          // ─── STATE 2: STUDENT LIST (Global Search Results OR Class Drill-Down) ───
-          else ...[
-            SliverPadding(
-              padding: const EdgeInsets.only(bottom: 50.0),
-              sliver: _students.isEmpty
-                  ? SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 50.0),
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.search_off_rounded,
-                                size: 80,
-                                color: Colors.grey.shade300,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                _searchQuery.isEmpty
-                                    ? "No Students in this class"
-                                    : "No Students Found",
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: TD.ink(isDark),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              if (_searchQuery.isNotEmpty)
-                                Text(
-                                  "Try adjusting your search.",
-                                  style: TextStyle(color: Colors.grey.shade500),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                  : SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        return StudentListCard(
-                          student: _students[index],
-                          isDark: isDark,
-                          primaryColor: primaryColor,
-                          isSelected: _selectedStudentIds.contains(
-                            _students[index]['id'],
-                          ),
-                          isSelecting: _isSelecting,
-                          onToggleSelection: _toggleSelection,
-                          onRefresh: _fetchStudents,
-                        );
-                      }, childCount: _students.length),
-                    ),
-            ),
-          ],
-        ],
-      ],
+      ),
     );
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Student Directory",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+    if (_isLoading) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 60),
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(d))),
         ),
-        actions: [
-          // Reassign now lives at the top (icon only), so it can never be
-          // hidden under the bottom navigation bar.
-          if (_selectedStudentIds.isNotEmpty)
-            IconButton.filled(
-              onPressed: () => _showPromotionDialog(primaryColor),
-              style: IconButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-              ),
-              icon: const Icon(Icons.move_up_rounded),
-              tooltip: "Reassign",
-            ),
-          if (_isSelecting)
-            IconButton(
-              icon: const Icon(Icons.select_all_rounded),
-              onPressed: _selectAll,
-              tooltip: "Select All",
-            ),
-          if (_isSelecting)
-            IconButton(
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () => setState(() {
-                _selectedStudentIds.clear();
-                _isSelecting = false;
-              }),
-            ),
-          if (!_isSelecting &&
-              !isDesktop &&
-              _selectedClassFilter != 'All Classes')
-            IconButton(
-              icon: const Icon(Icons.checklist_rounded),
-              onPressed: () => setState(() => _isSelecting = true),
-            ),
-        ],),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
-                    ),
-                  ),
-                  child: rosterContent,
-                ),
-              ),
-            );
-          } else {
-            return rosterContent;
-          }
-        },
+      );
+    } else if (showClasses) {
+      children.add(const SizedBox(height: 16));
+      children.add(_buildOverview(d, totalStudents, maleCount, femaleCount));
+      children.add(const TLabel("Classes"));
+      for (var i = 0; i < classesToShow.length; i++) {
+        final c = classesToShow[i];
+        final count = c == 'Unassigned'
+            ? unassignedCount
+            : _allStudentsUnfiltered.where((s) => s['class_level'] == c).length;
+        children.add(_buildClassCard(d, i, c, count, _formMasters[c] ?? 'No form master'));
+      }
+      if (classesToShow.isEmpty) {
+        children.add(
+          const TEmpty(
+            icon: Icons.class_rounded,
+            title: "No classes yet",
+            message: "Add classes in School Configuration first.",
+          ),
+        );
+      }
+    } else {
+      if (!inClass) children.add(TLabel("Results (${_students.length})"));
+      if (inClass) children.add(const SizedBox(height: 4));
+      children.add(_buildStudentList(d));
+    }
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _fetchStudents,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 20, 8, isDesktop ? 32 : 20, 120),
+            children: [TMaxWidth(maxWidth: 820, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children))],
+          ),
+        ),
       ),
     );
   }

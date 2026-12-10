@@ -392,11 +392,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: [
                       CircleAvatar(
                         radius: 19,
-                        backgroundColor: PUi.tint(primaryColor, isDark, 0.14),
+                        backgroundColor: TD.mint(isDark),
                         child: Text(
                           initial,
                           style: TextStyle(
-                            color: primaryColor,
+                            color: TD.ink(isDark),
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -434,11 +434,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               else
                 CircleAvatar(
                   radius: 21,
-                  backgroundColor: PUi.tint(primaryColor, isDark, 0.14),
+                  backgroundColor: TD.mint(isDark),
                   child: Text(
                     initial,
                     style: TextStyle(
-                      color: primaryColor,
+                      color: TD.ink(isDark),
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -459,7 +459,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     bool expanded,
   ) {
     final bool isSelected = _selectedIndex == index;
-    final Color fg = isSelected ? Colors.white : PUi.muted(isDark);
+    final Color fg = isSelected ? TD.onInk(isDark) : TD.muted(isDark);
 
     if (!expanded) {
       return Padding(
@@ -467,7 +467,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Tooltip(
           message: title,
           child: Material(
-            color: isSelected ? primaryColor : Colors.transparent,
+            color: isSelected ? TD.ink(isDark) : Colors.transparent,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -486,7 +486,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: isSelected ? primaryColor : Colors.transparent,
+        color: isSelected ? TD.ink(isDark) : Colors.transparent,
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),

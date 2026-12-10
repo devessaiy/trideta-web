@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/theme/t.dart';
-import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 class TeacherAlertsScreen extends StatefulWidget {
   const TeacherAlertsScreen({super.key});
@@ -122,420 +121,182 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
     }
   }
 
-  // UI Helper for School Colors
-  static Color getSchoolColor(Map<String, dynamic>? school, Color fallback) {
-    // Soft Pastel: the school brand colour is only for IDs, report cards and
-    // receipts, so screens use the app theme instead.
-    return fallback;
-  }
-
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
-
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
-      );
-    }
+    final d = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "Announcements");
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        bool isMobile = constraints.maxWidth < 900;
+        final bool isMobile = constraints.maxWidth < 900;
+        final int unread = _alerts.where((a) => !(a['is_read'] ?? false)).length;
 
-        // ─── MASTER INBOX LIST ───
-        Widget inboxList = Material(
-          color: bgColor,
-          child: Container(
-            width: isMobile ? double.infinity : 400,
-            decoration: BoxDecoration(
-              border: isMobile
-                  ? null
-                  : Border(
-                      right: BorderSide(
-                        color: Colors.grey.withValues(alpha: 0.15),
-                      ),
-                    ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 30, 24, 20),
-                  child: Text(
-                    "Announcements",
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
-                  ),
-                ),
-
-                Expanded(
-                  child: _alerts.isEmpty
-                      ? Center(
-                          child: Text(
-                            "You're all caught up!",
-                            style: TextStyle(color: Colors.grey.shade500),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 10,
-                          ),
-                          itemCount: _alerts.length,
-                          itemBuilder: (context, index) {
-                            final alert = _alerts[index];
-                            bool isSelected =
-                                !isMobile &&
-                                _selectedAlert?['id'] == alert['id'];
-                            bool isUnread = !(alert['is_read'] ?? false);
-
-                            Color schoolBrandColor = getSchoolColor(
-                              alert['schools'],
-                              primaryColor,
-                            );
-                            String type = (alert['type'] ?? '')
-                                .toString()
-                                .toLowerCase();
-
-                            Color iconColor = isUnread
-                                ? schoolBrandColor
-                                : Colors.grey.shade400;
-                            Color iconBg = isUnread
-                                ? schoolBrandColor.withValues(alpha: 0.1)
-                                : (isDark
-                                      ? Colors.white10
-                                      : Colors.grey.shade100);
-                            IconData badgeIcon = Icons.notifications_rounded;
-
-                            if (type.contains('urgent')) {
-                              iconColor = isUnread
-                                  ? Colors.redAccent
-                                  : Colors.grey.shade400;
-                              iconBg = isUnread
-                                  ? Colors.redAccent.withValues(alpha: 0.1)
-                                  : (isDark
-                                        ? Colors.white10
-                                        : Colors.grey.shade100);
-                              badgeIcon = Icons.warning_rounded;
-                            } else if (type.contains('teacher')) {
-                              iconColor = isUnread
-                                  ? Colors.purple
-                                  : Colors.grey.shade400;
-                              iconBg = isUnread
-                                  ? Colors.purple.withValues(alpha: 0.1)
-                                  : (isDark
-                                        ? Colors.white10
-                                        : Colors.grey.shade100);
-                              badgeIcon = Icons.school_rounded;
-                            }
-
-                            String timeAgo = alert['created_at'] != null
-                                ? DateFormat(
-                                    'MMM d',
-                                  ).format(DateTime.parse(alert['created_at']))
-                                : '';
-
-                            return GestureDetector(
-                              onTap: () => _markAsRead(alert, isMobile),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                margin: const EdgeInsets.only(bottom: 12),
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? schoolBrandColor.withValues(alpha: 0.05)
-                                      : (TD.card(isDark)),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? schoolBrandColor.withValues(
-                                            alpha: 0.5,
-                                          )
-                                        : (TD.line(isDark)),
-                                    width: isSelected ? 1.5 : 1.0,
-                                  ),),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      margin: const EdgeInsets.only(top: 4),
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: iconBg,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        badgeIcon,
-                                        color: iconColor,
-                                        size: 20,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  alert['title'] ?? 'Notice',
-                                                  style: TextStyle(
-                                                    fontWeight: isUnread
-                                                        ? FontWeight.w900
-                                                        : FontWeight.w600,
-                                                    fontSize: 15,
-                                                    color: textColor,
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Text(
-                                                timeAgo,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: isUnread
-                                                      ? schoolBrandColor
-                                                      : Colors.grey.shade500,
-                                                  fontWeight: isUnread
-                                                      ? FontWeight.w800
-                                                      : FontWeight.w600,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            alert['message'] ?? '',
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              color: isUnread
-                                                  ? (TD.ink(isDark))
-                                                  : Colors.grey.shade500,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            ),
+        final Widget inboxList = SizedBox(
+          width: isMobile ? double.infinity : 400,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
+            children: [
+              Text("Announcements", style: TD.h(d, size: 30)),
+              const SizedBox(height: 4),
+              Text(unread == 0 ? "You're all caught up." : "$unread unread", style: TD.u(d, size: 13.5)),
+              const SizedBox(height: 16),
+              if (_alerts.isEmpty)
+                const TEmpty(icon: Icons.mark_email_read_outlined, title: "Nothing new", message: "Announcements from your school will show here.")
+              else
+                for (final alert in _alerts) _alertTile(alert, d, isMobile),
+            ],
           ),
         );
 
-        if (isMobile) {
-          return Scaffold(backgroundColor: bgColor, body: inboxList);
-        }
+        if (isMobile) return Scaffold(body: SafeArea(child: inboxList));
 
-        // ─── DESKTOP MASTER DETAIL ───
         return Scaffold(
-          backgroundColor: bgColor,
-          body: Row(
-            children: [
-              inboxList,
-              Expanded(
-                child: _selectedAlert == null
-                    ? Center(
-                        child: Text(
-                          "Select an announcement to read",
-                          style: TextStyle(color: Colors.grey.shade500),
-                        ),
-                      )
-                    : buildDetailPane(_selectedAlert!, primaryColor, isDark),
-              ),
-            ],
+          body: SafeArea(
+            child: Row(
+              children: [
+                inboxList,
+                Expanded(
+                  child: _selectedAlert == null
+                      ? const TEmpty(icon: Icons.mark_email_unread_outlined, title: "Pick an announcement to read")
+                      : buildDetailPane(_selectedAlert!, TD.ink(d), d),
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  // ===========================================================================
-  // PREMIUM READING PANE (Static helper so the mobile view can use it too)
-  // ===========================================================================
-  static Widget buildDetailPane(
-    Map<String, dynamic> alert,
-    Color primaryColor,
-    bool isDark,
-  ) {
-    Color schoolColor = getSchoolColor(alert['schools'], primaryColor);
+  static (IconData, Color Function(bool), TTone, String) _kind(Map<String, dynamic> alert) {
+    final type = (alert['type'] ?? '').toString().toLowerCase();
+    if (type.contains('urgent')) return (Icons.warning_rounded, TD.red, TTone.danger, "Urgent");
+    if (type.contains('teacher')) return (Icons.school_rounded, TD.purple, TTone.purple, "Teachers");
+    return (Icons.notifications_rounded, TD.blue, TTone.info, "School");
+  }
 
-    String type = (alert['type'] ?? '').toString().toLowerCase();
-    if (type.contains('urgent')) schoolColor = Colors.redAccent;
-    if (type.contains('teacher')) schoolColor = Colors.purple;
+  Widget _alertTile(Map<String, dynamic> alert, bool d, bool isMobile) {
+    final bool isSelected = !isMobile && _selectedAlert?['id'] == alert['id'];
+    final bool isUnread = !(alert['is_read'] ?? false);
+    final (icon, bg, _, _) = _kind(alert);
+    final created = DateTime.tryParse(alert['created_at']?.toString() ?? '');
 
-    String dateStr = alert['created_at'] != null
-        ? DateFormat(
-            'EEEE, MMMM d, yyyy  •  h:mm a',
-          ).format(DateTime.parse(alert['created_at']))
-        : '';
-
-    return Container(
-      color: TD.bg(isDark),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(40, 40, 40, 30),
-            decoration: BoxDecoration(
-              color: TD.card(isDark),
-              border: Border(
-                bottom: BorderSide(
-                  color: TD.line(isDark),
-                ),
-              ),
-            ),
-            child: Column(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: isSelected ? TD.chip(d) : TD.card(d),
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => _markAsRead(alert, isMobile),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: schoolColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: schoolColor.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Text(
-                        type.replaceAll('_', ' ').toUpperCase(),
-                        style: TextStyle(
-                          color: schoolColor,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Text(
-                        dateStr,
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  alert['title'] ?? 'Notice',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: TD.ink(isDark),
-                    letterSpacing: -0.5,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: isDark
-                          ? Colors.white10
-                          : Colors.grey.shade100,
-                      backgroundImage: alert['schools']?['logo_url'] != null
-                          ? PhotoStore.image(alert['schools']!['logo_url'])
-                          : null,
-                      child: alert['schools']?['logo_url'] == null
-                          ? Icon(Icons.school, size: 18, color: schoolColor)
-                          : null,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                TChip(icon: icon, background: isUnread ? bg(d) : TD.chip(d), color: isUnread ? TD.ink(d) : TD.muted(d)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Text(
-                            "From",
-                            style: TextStyle(
-                              color: Colors.grey.shade500,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                          Expanded(
+                            child: Text(
+                              alert['title'] ?? 'Notice',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontWeight: isUnread ? FontWeight.w800 : FontWeight.w600, fontSize: 15, color: TD.ink(d)),
                             ),
                           ),
-                          Text(
-                            alert['schools']?['name'] ??
-                                'School Administration',
-                            style: TextStyle(
-                              color: TD.ink(isDark),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          const SizedBox(width: 8),
+                          if (created != null) Text(DateFormat('d MMM').format(created), style: TD.u(d, size: 11.5)),
+                          if (isUnread) ...[const SizedBox(width: 6), TDot(TD.info(d))],
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        alert['message'] ?? '',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, height: 1.35, color: isUnread ? TD.ink(d) : TD.muted(d)),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
 
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(40),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  color: TD.card(isDark),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: isDark ? Colors.white10 : Colors.white,
-                    width: 2,
-                  ),),
-                child: Text(
-                  alert['message'] ?? '',
-                  softWrap: true,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.8,
-                    color: TD.ink(isDark),
-                  ),
+  /// Reading pane, shared with the mobile reading screen.
+  static Widget buildDetailPane(Map<String, dynamic> alert, Color primaryColor, bool isDark) {
+    final d = isDark;
+    final (icon, bg, tone, label) = _kind(alert);
+    final created = DateTime.tryParse(alert['created_at']?.toString() ?? '');
+    final school = alert['schools'] as Map?;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+      children: [
+        TMaxWidth(
+          maxWidth: 720,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: bg(d), borderRadius: BorderRadius.circular(28)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        TTag(label, tone: tone, icon: icon),
+                        const Spacer(),
+                        if (created != null) Text(DateFormat('d MMM yyyy · h:mm a').format(created), style: TextStyle(fontSize: 12, color: TD.ink(d))),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(alert['title'] ?? 'Notice', style: TD.h(d, size: 24)),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        TAvatar(imageUrl: school?['logo_url'], name: school?['name']?.toString() ?? 'School', size: 36),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text("From", style: TextStyle(fontSize: 11.5, color: TD.ink(d).withValues(alpha: 0.7))),
+                              Text(
+                                school?['name']?.toString() ?? 'School administration',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: TD.ink(d)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(color: TD.card(d), borderRadius: BorderRadius.circular(28)),
+                child: SelectableText(alert['message'] ?? '', style: TextStyle(fontSize: 15.5, height: 1.7, color: TD.ink(d))),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -547,28 +308,15 @@ class MobileTeacherAlertDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = TD.bg(isDark);
-
+    final d = TD.dark(context);
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Announcement",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+      body: SafeArea(
+        child: Column(
+          children: [
+            const Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 6), child: THeader(title: "Announcement")),
+            Expanded(child: _TeacherAlertsScreenState.buildDetailPane(alert, TD.ink(d), d)),
+          ],
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1.0),
-          child: Container(
-            color: TD.line(isDark),
-            height: 1.0,
-          ),
-        ),),
-      body: _TeacherAlertsScreenState.buildDetailPane(
-        alert,
-        primaryColor,
-        isDark,
       ),
     );
   }

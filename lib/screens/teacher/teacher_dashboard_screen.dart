@@ -5,8 +5,6 @@ import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/services/notification_service.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -284,7 +282,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Upload failed: $e"),
-            backgroundColor: Colors.red,
+            backgroundColor: TD.danger(false),
           ),
         );
       }
@@ -298,8 +296,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = PUi.bg(isDark);
-    Color navBarColor = PUi.surface(isDark);
+    Color bgColor = TD.bg(isDark);
+    Color navBarColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     final List<Widget> pages = [
@@ -309,10 +307,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     ];
 
     if (_isLoading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
-      );
+      return const TLoading(title: "Loading");
     }
 
     return LayoutBuilder(
@@ -368,7 +363,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
     Widget avatar(double radius) => CircleAvatar(
       radius: radius,
-      backgroundColor: PUi.tint(primaryColor, isDark, 0.14),
+      backgroundColor: TD.mint(isDark),
       backgroundImage: _teacherAvatar != null
           ? PhotoStore.image(_teacherAvatar!)
           : null,
@@ -376,7 +371,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           ? Text(
               initial,
               style: TextStyle(
-                color: primaryColor,
+                color: TD.ink(isDark),
                 fontWeight: FontWeight.w800,
               ),
             )
@@ -387,7 +382,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       width: expanded ? 264 : 92,
       decoration: BoxDecoration(
         color: navBarColor,
-        border: Border(right: BorderSide(color: PUi.border(isDark))),
+        border: Border(right: BorderSide(color: TD.line(isDark))),
       ),
       child: SafeArea(
         child: Padding(
@@ -412,11 +407,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     height: 46,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: PUi.tint(primaryColor, isDark, 0.12),
+                      color: TD.mint(isDark),
                     ),
                     child: Icon(
                       Icons.school_rounded,
-                      color: primaryColor,
+                      color: TD.ink(isDark),
                       size: 24,
                     ),
                   ),
@@ -428,7 +423,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         fontWeight: FontWeight.w900,
                         fontSize: 19,
                         letterSpacing: 2,
-                        color: PUi.ink(isDark),
+                        color: TD.ink(isDark),
                       ),
                     ),
                   ],
@@ -472,7 +467,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: PUi.surfaceAlt(isDark),
+                    color: TD.chip(isDark),
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: Row(
@@ -490,7 +485,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
-                                color: PUi.ink(isDark),
+                                color: TD.ink(isDark),
                               ),
                             ),
                             Text(
@@ -499,7 +494,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: PUi.muted(isDark),
+                                color: TD.muted(isDark),
                               ),
                             ),
                           ],
@@ -527,12 +522,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     int badgeCount = 0,
   }) {
     final bool isSelected = _selectedIndex == index;
-    final Color fg = isSelected ? Colors.white : PUi.muted(isDark);
+    final Color fg = isSelected ? TD.onInk(isDark) : TD.muted(isDark);
 
     final Widget iconWidget = Badge(
       isLabelVisible: badgeCount > 0,
       label: Text(badgeCount.toString()),
-      backgroundColor: Colors.redAccent,
+      backgroundColor: TD.danger(isDark),
       child: Icon(icon, color: fg, size: expanded ? 22 : 24),
     );
 
@@ -544,7 +539,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         child: Tooltip(
           message: title,
           child: Material(
-            color: isSelected ? primaryColor : Colors.transparent,
+            color: isSelected ? TD.ink(isDark) : Colors.transparent,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -559,7 +554,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: isSelected ? primaryColor : Colors.transparent,
+        color: isSelected ? TD.ink(isDark) : Colors.transparent,
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
@@ -590,180 +585,101 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   // HOME TAB
   // ===========================================================================
   Widget _buildHomeContent(bool isDark, Color primaryColor) {
-    return Container(
-      color: PUi.bg(isDark),
-      child: PBackdrop(
-        accent: primaryColor,
-        child: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: _fetchDashboardData,
-            color: primaryColor,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final bool wide = constraints.maxWidth >= 820;
+    return SafeArea(
+      child: RefreshIndicator(
+        onRefresh: _fetchDashboardData,
+        color: TD.ink(isDark),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final bool wide = constraints.maxWidth >= 820;
+            final header = _buildTeacherHeader(isDark, primaryColor);
+            final session = _buildSessionCard(primaryColor);
+            final carousel = TeacherDashboardCarousel(latestAlert: _latestAlert, primaryColor: primaryColor, isDark: isDark);
+            final modules = _buildModules(isDark, primaryColor);
 
-                final header = _buildTeacherHeader(isDark, primaryColor);
-                final session = _buildSessionCard(primaryColor);
-                final carousel = TeacherDashboardCarousel(
-                  latestAlert: _latestAlert,
-                  primaryColor: primaryColor,
-                  isDark: isDark,
-                );
-                final modules = _buildModules(isDark, primaryColor);
-
-                final Widget body = wide
-                    ? Column(
+            final Widget body = wide
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      header,
+                      const SizedBox(height: 24),
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          header,
-                          const SizedBox(height: 32),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 5,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    session,
-                                    const SizedBox(height: 24),
-                                    carousel,
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 28),
-                              Expanded(flex: 6, child: modules),
-                            ],
+                          Expanded(
+                            flex: 5,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [session, const SizedBox(height: 16), carousel]),
                           ),
+                          const SizedBox(width: 24),
+                          Expanded(flex: 6, child: modules),
                         ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          header,
-                          const SizedBox(height: 24),
-                          session,
-                          const SizedBox(height: 20),
-                          carousel,
-                          const SizedBox(height: 24),
-                          modules,
-                        ],
-                      );
-
-                return SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: wide ? 40 : 20,
-                    vertical: wide ? 32 : 16,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [const SyncStatusBanner(), body],
                       ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [header, const SizedBox(height: 18), session, const SizedBox(height: 14), carousel, const SizedBox(height: 8), modules],
+                  );
+
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(wide ? 40 : 20, wide ? 28 : 12, wide ? 40 : 20, 120),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const SyncStatusBanner(), body]),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
+  Future<void> _openGuarded(String reason, Widget page) async {
+    final bool authorized = await _authenticateUser(reason);
+    if (authorized && mounted) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    }
+  }
+
   Widget _buildModules(bool isDark, Color primaryColor) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Shows only when staff attendance is active for the school.
         StaffCheckinCard(isDark: isDark),
-        Text("CLASSROOM MANAGEMENT", style: PUi.sectionLabel(isDark)),
-        const SizedBox(height: 14),
-
-        _buildModuleTile(
-          isDark: isDark,
+        const TLabel("Classroom"),
+        TCard(
+          color: TD.yellow(isDark),
           icon: Icons.people_alt_rounded,
-          color: Colors.orange,
-          title: "My Students & Attendance",
-          subtitle: "Access rosters and mark daily attendance",
-          onTap: () async {
-            // 🚨 AUTHENTICATE BEFORE ACCESS
-            bool authorized = await _authenticateUser(
-              'Authenticate to view student roster and attendance.',
-            );
-            if (authorized && context.mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const TeacherStudentRosterScreen(),
-                ),
-              );
-            }
-          },
+          title: "My students and attendance",
+          subtitle: "Class list and daily attendance",
+          onTap: () => _openGuarded('Authenticate to view student roster and attendance.', const TeacherStudentRosterScreen()),
         ),
-
-        const SizedBox(height: 14),
-        Text("ACADEMIC TASKS", style: PUi.sectionLabel(isDark)),
-        const SizedBox(height: 14),
-
-        _buildModuleTile(
-          isDark: isDark,
+        const TLabel("Results and lessons"),
+        TCard(
+          color: TD.blue(isDark),
           icon: Icons.edit_document,
-          color: primaryColor,
-          title: "Enter Subject Scores",
-          subtitle: "Input CA and Exam marks securely",
-          onTap: () async {
-            // 🚨 AUTHENTICATE BEFORE ACCESS
-            bool authorized = await _authenticateUser(
-              'Authenticate to modify student examination scores.',
-            );
-            if (authorized && context.mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ResultComputationScreen(),
-                ),
-              );
-            }
-          },
+          title: "Enter scores",
+          subtitle: "CA and exam marks",
+          onTap: () => _openGuarded('Authenticate to modify student examination scores.', const ResultComputationScreen()),
         ),
-
-        _buildModuleTile(
-          isDark: isDark,
+        TCard(
+          color: TD.purple(isDark),
           icon: Icons.psychology_alt_rounded,
-          color: Colors.purple,
-          title: "Affective Domain & Remarks",
-          subtitle: "Rate behavior and add Form Master comments",
-          onTap: () async {
-            // 🚨 AUTHENTICATE BEFORE ACCESS
-            bool authorized = await _authenticateUser(
-              'Authenticate to enter affective domains and remarks.',
-            );
-            if (authorized && context.mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const AffectiveDomainScreen(),
-                ),
-              );
-            }
-          },
+          title: "Behaviour and remarks",
+          subtitle: "Rate behaviour and add class teacher comments",
+          onTap: () => _openGuarded('Authenticate to enter affective domains and remarks.', const AffectiveDomainScreen()),
         ),
-        _buildModuleTile(
-          isDark: isDark,
+        TCard(
+          color: TD.mint(isDark),
           icon: Icons.menu_book_rounded,
-          color: Colors.indigo,
-          title: "Lesson Notes & Documents",
-          subtitle: "Download the syllabus and send lesson notes",
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const TeacherDocumentsScreen()),
-          ),
+          title: "Lesson notes",
+          subtitle: "Syllabus downloads and your lesson notes",
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeacherDocumentsScreen())),
         ),
-        const SizedBox(height: 8),
       ],
     );
   }
@@ -771,188 +687,34 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   Widget _buildTeacherHeader(bool isDark, Color primaryColor) {
     return Row(
       children: [
-        Container(
-          height: 58,
-          width: 58,
-          decoration: BoxDecoration(
-            color: PUi.surface(isDark),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: primaryColor.withValues(alpha: 0.35),
-              width: 2,
-            ),
-            image: _schoolLogoUrl != null
-                ? DecorationImage(
-                    image: PhotoStore.image(_schoolLogoUrl!),
-                    fit: BoxFit.cover,
-                  )
-                : null,
-          ),
-          child: _schoolLogoUrl == null
-              ? Icon(Icons.school_rounded, color: primaryColor, size: 26)
-              : null,
-        ),
-        const SizedBox(width: 16),
+        TAvatar(imageUrl: _schoolLogoUrl, name: _schoolName, size: 52),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _schoolName,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: PUi.muted(isDark),
-                  fontWeight: FontWeight.w700,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                "Hello, ${_teacherName.split(' ').first}",
-                style: PUi.title(isDark, size: 26),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              Text(_schoolName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.u(isDark, size: 13)),
+              Text("Hello, ${_teacherName.split(' ').first}", maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.h(isDark, size: 26)),
             ],
           ),
+        ),
+        TRoundButton(
+          icon: Icons.notifications_none_rounded,
+          tooltip: "Announcements",
+          onTap: () => _onItemTapped(1),
         ),
       ],
     );
   }
 
   Widget _buildSessionCard(Color primaryColor) {
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: TD.mint(TD.dark(context)),
-        borderRadius: BorderRadius.circular(30),),
-      child: Stack(
-        children: [
-          Positioned(
-            top: 6,
-            right: 8,
-            width: 150,
-            child: IgnorePointer(
-              child: AspectRatio(
-                aspectRatio: 300 / 190,
-                child: CustomPaint(
-                  painter: PScenePainter(
-                    scene: PScene.hero,
-                    line: TD.chip(TD.dark(context)),
-                    tint: TD.chip(TD.dark(context)),
-                    paper: primaryColor,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_month_rounded,
-                      color: TD.muted(TD.dark(context)),
-                      size: 16,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      "CURRENT TIMELINE",
-                      style: TextStyle(
-                        color: TD.muted(TD.dark(context)),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 16),
-                Text(
-                  _currentSession,
-                  style: TextStyle(
-                    color: TD.ink(TD.dark(context)),
-                    fontSize: 36,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1,
-                  ),
-                ),
-                SizedBox(height: 10),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: TD.chip(TD.dark(context)),
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: Text(
-                    _currentTerm,
-                    style: TextStyle(
-                      color: TD.ink(TD.dark(context)),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModuleTile({
-    required bool isDark,
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: PCard(
-        radius: 26,
-        onTap: onTap,
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            PIconBadge(icon: icon, color: color, size: 52, iconSize: 24),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                      letterSpacing: -0.2,
-                      color: PUi.ink(isDark),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.chevron_right_rounded, size: 24, color: PUi.muted(isDark)),
-          ],
-        ),
-      ),
+    final d = TD.dark(context);
+    return THero(
+      color: TD.mint(d),
+      label: "This term",
+      value: _currentSession,
+      caption: _currentTerm,
+      trailing: const TChip(icon: Icons.calendar_month_rounded, size: 48),
     );
   }
 
@@ -960,465 +722,127 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   // PROFILE TAB
   // ===========================================================================
   Widget _buildProfileTab(bool isDark, Color primaryColor) {
-    String email =
-        Supabase.instance.client.auth.currentUser?.email ?? "No email provided";
+    final String email = Supabase.instance.client.auth.currentUser?.email ?? "No email";
+    final d = isDark;
 
-    return Container(
-      color: PUi.bg(isDark),
-      child: PBackdrop(
-        accent: primaryColor,
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 32,
-                ),
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
+            children: [
+              Text("Profile", style: TD.h(d, size: 30)),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: TD.mint(d), borderRadius: BorderRadius.circular(32)),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Stack(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: primaryColor.withValues(alpha: 0.4),
-                                width: 2,
-                              ),
-                            ),
-                            child: CircleAvatar(
-                              radius: 52,
-                              backgroundColor: primaryColor.withValues(
-                                alpha: 0.12,
-                              ),
-                              backgroundImage: _newAvatarBytes != null
-                                  ? MemoryImage(_newAvatarBytes!)
-                                        as ImageProvider
-                                  : (_teacherAvatar != null
-                                        ? PhotoStore.image(_teacherAvatar!)
-                                        : null),
-                              child:
-                                  (_teacherAvatar == null &&
-                                      _newAvatarBytes == null)
-                                  ? Text(
-                                      _teacherName.isNotEmpty
-                                          ? _teacherName[0].toUpperCase()
-                                          : 'T',
-                                      style: TextStyle(
-                                        fontSize: 38,
-                                        fontWeight: FontWeight.w800,
-                                        color: primaryColor,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: InkWell(
-                              onTap: () async {
-                                final image = await ImagePicker().pickImage(
-                                  source: ImageSource.gallery,
-                                  imageQuality: 50,
-                                );
-                                if (image != null) {
-                                  final bytes = await image.readAsBytes();
-                                  setState(() {
-                                    _newAvatarBytes = bytes;
-                                    _newAvatarExtension = image.name
-                                        .split('.')
-                                        .last;
-                                  });
-                                }
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: primaryColor,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: PUi.bg(isDark),
-                                    width: 3,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.camera_alt_rounded,
-                                  color: Colors.white,
-                                  size: 16,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    if (_newAvatarBytes != null) ...[
-                      const SizedBox(height: 16),
-                      Center(
-                        child: FilledButton.icon(
-                          style: PUi.filledPill(Colors.green, height: 46),
-                          onPressed: _isUploadingAvatar ? null : _uploadAvatar,
-                          icon: _isUploadingAvatar
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: TridetaLoader(color: Colors.white),
-                                )
-                              : const Icon(
-                                  Icons.check,
-                                  color: Colors.white,
-                                  size: 18,
-                                ),
-                          label: Text(
-                            _isUploadingAvatar ? "Saving..." : "Save Picture",
-                          ),
+                    Stack(
+                      children: [
+                        TAvatar(
+                          image: _newAvatarBytes != null ? MemoryImage(_newAvatarBytes!) : null,
+                          imageUrl: _teacherAvatar,
+                          name: _teacherName.isEmpty ? 'T' : _teacherName,
+                          size: 96,
+                          background: TD.card(d),
                         ),
-                      ),
-                    ],
-
-                    const SizedBox(height: 20),
-                    Text(
-                      _teacherName,
-                      style: PUi.title(isDark, size: 28),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: PUi.surface(isDark),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: PUi.border(isDark)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.mail_outline_rounded,
-                              size: 16,
-                              color: PUi.muted(isDark),
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                email,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  color: PUi.muted(isDark),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 40),
-
-                    Text("APP SETTINGS", style: PUi.sectionLabel(isDark)),
-                    const SizedBox(height: 12),
-
-                    PCard(
-                      radius: 28,
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    PIconBadge(
-                                      icon: Icons.palette_outlined,
-                                      color: primaryColor,
-                                      size: 40,
-                                      iconSize: 20,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Text(
-                                      "Appearance",
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
-                                        color: PUi.ink(isDark),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 18),
-                                _buildThemeSegmentedControl(
-                                  primaryColor,
-                                  isDark,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Divider(
-                            height: 1,
-                            color: PUi.border(isDark),
-                            indent: 20,
-                            endIndent: 20,
-                          ),
-
-                          // 🚨 AUTHENTICATE BEFORE OPENING PASSWORD DIALOG
-                          _buildSettingsRow(
-                            isDark: isDark,
-                            icon: Icons.lock_outline_rounded,
-                            color: Colors.orange,
-                            title: "Change Password",
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: TRoundButton(
+                            icon: Icons.camera_alt_rounded,
+                            size: 36,
+                            tooltip: "Change picture",
+                            background: TD.ink(d),
+                            color: TD.onInk(d),
                             onTap: () async {
-                              bool authorized = await _authenticateUser(
-                                'Authenticate to change your password.',
-                              );
-                              if (authorized && context.mounted) {
-                                showDialog(
-                                  context: context,
-                                  builder: (_) =>
-                                      const SmartChangePasswordDialog(),
-                                );
+                              final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 50);
+                              if (image != null) {
+                                final bytes = await image.readAsBytes();
+                                setState(() {
+                                  _newAvatarBytes = bytes;
+                                  _newAvatarExtension = image.name.split('.').last;
+                                });
                               }
                             },
                           ),
-                          _buildSettingsRow(
-                            isDark: isDark,
-                            icon: Icons.info_outline_rounded,
-                            color: Colors.teal,
-                            title: "About Trideta",
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const AboutTridetaScreen(),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(_teacherName, textAlign: TextAlign.center, style: TD.h(d, size: 22)),
+                    const SizedBox(height: 4),
+                    Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: TD.ink(d))),
+                    if (_newAvatarBytes != null) ...[
+                      const SizedBox(height: 14),
+                      TButton(
+                        _isUploadingAvatar ? "Saving…" : "Save picture",
+                        icon: Icons.check_rounded,
+                        expand: false,
+                        loading: _isUploadingAvatar,
+                        onPressed: _isUploadingAvatar ? null : _uploadAvatar,
                       ),
-                    ),
-
-                    const SizedBox(height: 36),
-
-                    OutlinedButton.icon(
-                      style: PUi.outlinedPill(Colors.redAccent, height: 56),
-                      onPressed: () async {
-                        bool? confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Row(
-                              children: [
-                                const PIconBadge(
-                                  icon: Icons.logout_rounded,
-                                  color: Colors.redAccent,
-                                  size: 40,
-                                  iconSize: 20,
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  "Sign Out",
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    color: PUi.ink(isDark),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            content: Text(
-                              "Are you sure you want to sign out of your account?",
-                              style: TextStyle(color: PUi.muted(isDark)),
-                            ),
-                            actionsPadding: const EdgeInsets.fromLTRB(
-                              16,
-                              0,
-                              16,
-                              16,
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                style: TextButton.styleFrom(
-                                  shape: const StadiumBorder(),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 12,
-                                  ),
-                                ),
-                                child: Text(
-                                  "Cancel",
-                                  style: TextStyle(
-                                    color: PUi.muted(isDark),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: Colors.redAccent,
-                                  shape: const StadiumBorder(),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 24,
-                                    vertical: 12,
-                                  ),
-                                ),
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text(
-                                  "Sign Out",
-                                  style: TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            ],),
-                        );
-                        if (confirm == true) {
-                          await NotificationService.removeThisDeviceToken();
-                          await Supabase.instance.client.auth.signOut();
-                          if (mounted) {
-                            Navigator.of(
-                              context,
-                              rootNavigator: true,
-                            ).pushAndRemoveUntil(
-                              MaterialPageRoute(
-                                builder: (context) => const LoginScreen(),
-                              ),
-                              (route) => false,
-                            );
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.logout_rounded),
-                      label: const Text("Sign Out"),
-                    ),
-                    const SizedBox(height: 24),
+                    ],
                   ],
                 ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSettingsRow({
-    required bool isDark,
-    required IconData icon,
-    required Color color,
-    required String title,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
-          children: [
-            PIconBadge(icon: icon, color: color, size: 40, iconSize: 20),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15.5,
-                  color: PUi.ink(isDark),
-                ),
+              const TLabel("Appearance"),
+              TSegmented(
+                labels: const ['Light', 'System', 'Dark'],
+                index: ['Light', 'System', 'Dark'].indexOf(_selectedTheme).clamp(0, 2),
+                onChanged: (i) {
+                  final mode = ['Light', 'System', 'Dark'][i];
+                  setState(() => _selectedTheme = mode);
+                  themeNotifier.value = mode == 'Light' ? ThemeMode.light : (mode == 'Dark' ? ThemeMode.dark : ThemeMode.system);
+                },
               ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: PUi.muted(isDark)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildThemeSegmentedControl(Color primaryColor, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: PUi.surfaceAlt(isDark),
-        borderRadius: BorderRadius.circular(40),
-      ),
-      child: Row(
-        children: [
-          _buildThemePill(
-            'Light',
-            Icons.wb_sunny_rounded,
-            primaryColor,
-            isDark,
-          ),
-          _buildThemePill(
-            'System',
-            Icons.brightness_auto_rounded,
-            primaryColor,
-            isDark,
-          ),
-          _buildThemePill('Dark', Icons.nightlight_round, primaryColor, isDark),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildThemePill(
-    String mode,
-    IconData icon,
-    Color primaryColor,
-    bool isDark,
-  ) {
-    bool isSelected = _selectedTheme == mode;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() => _selectedTheme = mode);
-          if (mode == 'Light') {
-            themeNotifier.value = ThemeMode.light;
-          } else if (mode == 'Dark') {
-            themeNotifier.value = ThemeMode.dark;
-          } else {
-            themeNotifier.value = ThemeMode.system;
-          }
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected ? primaryColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(40),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: isSelected ? Colors.white : PUi.muted(isDark),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  mode,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? Colors.white : PUi.muted(isDark),
+              const TLabel("Account"),
+              TGroup(
+                children: [
+                  TRow(
+                    icon: Icons.lock_outline_rounded,
+                    title: "Change password",
+                    onTap: () async {
+                      final bool authorized = await _authenticateUser('Authenticate to change your password.');
+                      if (authorized && context.mounted) {
+                        showDialog(context: context, builder: (_) => const SmartChangePasswordDialog());
+                      }
+                    },
                   ),
-                ),
+                  TRow(
+                    icon: Icons.info_outline_rounded,
+                    title: "About Trideta",
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutTridetaScreen())),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              TButton(
+                "Log out",
+                icon: Icons.logout_rounded,
+                secondary: true,
+                danger: true,
+                onPressed: () async {
+                  final bool confirm = await showTConfirm(
+                    context,
+                    icon: Icons.logout_rounded,
+                    title: "Log out?",
+                    message: "You will need your password to sign in again.",
+                    confirmLabel: "Log out",
+                    danger: true,
+                  );
+                  if (!confirm) return;
+                  await NotificationService.removeThisDeviceToken();
+                  await Supabase.instance.client.auth.signOut();
+                  if (context.mounted) {
+                    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (context) => const LoginScreen()),
+                      (route) => false,
+                    );
+                  }
+                },
               ),
             ],
           ),

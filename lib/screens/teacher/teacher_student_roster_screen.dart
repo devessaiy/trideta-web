@@ -1,6 +1,6 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -122,9 +122,9 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
   Future<void> _saveManualAttendance() async {
     if (_attendanceState.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("No attendance marked yet."),
-          backgroundColor: Colors.orange,
+        SnackBar(
+          content: const Text("No attendance marked yet."),
+          backgroundColor: TD.warning(false),
         ),
       );
       return;
@@ -157,8 +157,8 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Attendance saved successfully!"),),
+          SnackBar(
+            content: const Text("Attendance saved successfully!"),),
         );
         setState(() => _isLoading = false);
       }
@@ -190,7 +190,7 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
             content: Text(
               "Admission No. $scannedAdmNo not found in $_selectedClass",
             ),
-            backgroundColor: Colors.orange,
+            backgroundColor: TD.warning(false),
           ),
         );
       }
@@ -204,28 +204,13 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
   // 🚨 UI POLISHED (Premium Dialog)
   Future<void> _showScannerActionPopup(Map<String, dynamic> student) async {
     final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    Color primaryColor = Theme.of(context).primaryColor;
 
     if (_attendanceState.containsKey(student['id'].toString())) {
-      await showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text(
-            "Already Marked",
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          content: Text(
-            "${student['first_name']} was already marked '${_attendanceState[student['id'].toString()]}' today.",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text(
-                "OK",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],),
+      await showTNotice(
+        context,
+        icon: Icons.check_circle_outline_rounded,
+        title: "Already marked",
+        message: "${student['first_name']} was already marked ${_attendanceState[student['id'].toString()]} today.",
       );
       return;
     }
@@ -237,469 +222,254 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
-          return AlertDialog(
-            title: Text(
-              "${student['first_name']} ${student['last_name']}",
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: ['Punctual', 'Late', 'Absent', 'Sick'].map((status) {
-                return RadioListTile<String>(
-                  title: Text(
+          final d = TD.dark(context);
+          return TDialog(
+            icon: Icons.how_to_reg_rounded,
+            title: "${student['first_name']} ${student['last_name']}",
+            content: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final status in _statuses)
+                  TPill(
                     status,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    background: selectedStatus == status ? _statusBg(status, d) : TD.bg(d),
+                    leading: selectedStatus == status ? Icon(Icons.check_rounded, size: 16, color: TD.ink(d)) : null,
+                    onTap: () => setDialogState(() => selectedStatus = status),
                   ),
-                  value: status,
-                  groupValue: selectedStatus,
-                  activeColor: primaryColor,
-                  contentPadding: EdgeInsets.zero,
-                  onChanged: (val) =>
-                      setDialogState(() => selectedStatus = val!),
-                );
-              }).toList(),
+              ],
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text(
-                  "Cancel",
-                  style: TextStyle(
-                    color: Colors.grey,
-                    fontWeight: FontWeight.bold,
-                  ),
+              Expanded(child: TButton("Cancel", secondary: true, height: 52, onPressed: () => Navigator.pop(ctx))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TButton(
+                  "Save",
+                  height: 52,
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      await _supabase.from('attendance').insert({
+                        'school_id': _schoolId,
+                        'student_id': student['id'],
+                        'class_level': _selectedClass,
+                        'date': todayStr,
+                        'status': selectedStatus,
+                        'recorded_by': _supabase.auth.currentUser!.id,
+                      });
+                      setState(() => _attendanceState[student['id'].toString()] = selectedStatus);
+                      if (mounted) showTSnack(this.context, "${student['first_name']} marked $selectedStatus");
+                    } catch (e) {
+                      if (mounted) showTSnack(this.context, "Failed to save", error: true);
+                    }
+                  },
                 ),
               ),
-              FilledButton(
-                style: FilledButton.styleFrom(),
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  try {
-                    await _supabase.from('attendance').insert({
-                      'school_id': _schoolId,
-                      'student_id': student['id'],
-                      'class_level': _selectedClass,
-                      'date': todayStr,
-                      'status': selectedStatus,
-                      'recorded_by': _supabase.auth.currentUser!.id,
-                    });
-
-                    setState(
-                      () => _attendanceState[student['id'].toString()] =
-                          selectedStatus,
-                    );
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            "${student['first_name']} marked $selectedStatus",
-                          ),),
-                      );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Failed to save"),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                  }
-                },
-                child: const Text(
-                  "SAVE",
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],);
+            ],
+          );
         },
       ),
     );
   }
 
-  // ===========================================================================
-  // 🖼️ UI ONLY — presentation below. Fetching, saving attendance, the QR scan
-  // handler and the scan pop-up above are untouched.
-  // ===========================================================================
+  static const _statuses = ['Punctual', 'Late', 'Absent', 'Sick'];
+
+  Color _statusBg(String status, bool d) => switch (status) {
+    'Punctual' => TD.mint(d),
+    'Late' => TD.yellow(d),
+    'Absent' => TD.red(d),
+    'Sick' => TD.purple(d),
+    _ => TD.chip(d),
+  };
+
+  TTone _statusTone(String status) => switch (status) {
+    'Punctual' => TTone.success,
+    'Late' => TTone.warning,
+    'Absent' => TTone.danger,
+    'Sick' => TTone.purple,
+    _ => TTone.neutral,
+  };
+
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = PUi.bg(isDark);
-    Color cardColor = PUi.surface(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color textColor = PUi.ink(isDark);
+    final d = TD.dark(context);
+    final int tab = _tabController.index;
+    final int marked = _allMyStudents.where((s) => _attendanceState.containsKey(s['id'].toString())).length;
 
     return Scaffold(
-      backgroundColor: bgColor,
-      body: PBackdrop(
-        accent: primaryColor,
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final bool wide = constraints.maxWidth >= 700;
-              final double hPad = wide ? 32.0 : 20.0;
-
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 860),
-                  child: Column(
-                    children: [
-                      // ─── TOP BAR ───
+      body: SafeArea(
+        bottom: false,
+        child: TMaxWidth(
+          maxWidth: 860,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
+                child: THeader(title: "Class roster"),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_myClasses.isNotEmpty)
+                      TDropdown<String>(
+                        label: "Class",
+                        icon: Icons.class_rounded,
+                        items: _myClasses,
+                        value: _myClasses.contains(_selectedClass) ? _selectedClass : null,
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedClass = val;
+                            _isLoading = true;
+                          });
+                          _fetchMyStudentsAndAttendance();
+                        },
+                      ),
+                    TSegmented(
+                      labels: const ["Class list", "Scan QR"],
+                      index: tab,
+                      onChanged: (i) => setState(() => _tabController.index = i),
+                    ),
+                    const SizedBox(height: 10),
+                    if (!_isLoading && tab == 0 && _allMyStudents.isNotEmpty)
                       Padding(
-                        padding: EdgeInsets.fromLTRB(hPad - 8, 8, hPad, 0),
+                        padding: const EdgeInsets.only(bottom: 8),
                         child: Row(
                           children: [
-                            IconButton(
-                              onPressed: () => Navigator.maybePop(context),
-                              style: IconButton.styleFrom(
-                                backgroundColor: cardColor,
-                                side: BorderSide(color: PUi.border(isDark)),
-                                minimumSize: const Size(44, 44),
-                              ),
-                              icon: Icon(
-                                Icons.arrow_back_rounded,
-                                color: textColor,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              "Class Roster",
-                              style: PUi.title(isDark, size: 24),
+                            Expanded(child: Text(DateFormat('EEEE d MMMM').format(DateTime.now()), style: TD.t(d).copyWith(fontSize: 14))),
+                            TTag(
+                              "$marked of ${_allMyStudents.length} marked",
+                              tone: marked == _allMyStudents.length ? TTone.success : TTone.info,
                             ),
                           ],
                         ),
                       ),
-
-                      // ─── CLASS FILTER ───
-                      Container(
-                        margin: EdgeInsets.fromLTRB(hPad, 18, hPad, 0),
-                        child: _buildFilterDropdown(
-                          "Select Class",
-                          _myClasses,
-                          _selectedClass,
-                          (val) {
-                            setState(() {
-                              _selectedClass = val;
-                              _isLoading = true;
-                            });
-                            _fetchMyStudentsAndAttendance();
-                          },
-                          isDark,
-                          primaryColor,
-                          cardColor,
-                        ),
-                      ),
-
-                      // ─── PILL TAB BAR ───
-                      Container(
-                        margin: EdgeInsets.fromLTRB(hPad, 14, hPad, 10),
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: PUi.surfaceAlt(isDark),
-                          borderRadius: BorderRadius.circular(40),
-                        ),
-                        child: TabBar(
-                          controller: _tabController,
-                          splashBorderRadius: BorderRadius.circular(40),
-                          tabs: const [
-                            Tab(
-                              height: 42,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.list_alt_rounded, size: 18),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    "Manual List",
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 13.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Tab(
-                              height: 42,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.qr_code_scanner_rounded, size: 18),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    "Scanner",
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 13.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],),
-                      ),
-
-                      // ─── TABS CONTENT ───
-                      Expanded(
-                        child: _isLoading
-                            ? Center(child: TridetaLoader(color: primaryColor))
-                            : TabBarView(
-                                controller: _tabController,
-                                physics: const NeverScrollableScrollPhysics(),
-                                children: [
-                                  _buildManualTab(
-                                    cardColor,
-                                    isDark,
-                                    primaryColor,
-                                    textColor,
-                                    hPad,
-                                  ),
-                                  _buildScannerTab(primaryColor, isDark, hPad),
-                                ],
-                              ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-              );
-            },
+              ),
+              Expanded(
+                child: _isLoading
+                    ? Center(child: CircularProgressIndicator(color: TD.ink(d)))
+                    : tab == 0
+                    ? _buildManualTab(d)
+                    : _buildScannerTab(d),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildManualTab(
-    Color cardColor,
-    bool isDark,
-    Color primaryColor,
-    Color textColor,
-    double hPad,
-  ) {
+  Widget _buildManualTab(bool d) {
     if (_myClasses.isEmpty) {
-      return _buildEmptyState(
-        "No classes assigned.",
-        "You have not been assigned to teach any classes yet.",
-        Icons.class_outlined,
-        isDark,
-      );
+      return const TEmpty(icon: Icons.class_outlined, title: "No classes yet", message: "You have not been given a class to teach yet.");
     }
     if (_allMyStudents.isEmpty) {
-      return _buildEmptyState(
-        "No students found.",
-        "There are currently no students in this class.",
-        Icons.people_outline,
-        isDark,
-      );
+      return const TEmpty(icon: Icons.people_outline, title: "No students", message: "There are no students in this class yet.");
     }
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 14),
-          child: Text(
-            DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now()),
-            style: TextStyle(
-              color: PUi.muted(isDark),
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-              fontSize: 13,
-            ),
-          ),
-        ),
         Expanded(
           child: ListView.builder(
-            padding: EdgeInsets.symmetric(horizontal: hPad),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             itemCount: _allMyStudents.length,
             itemBuilder: (context, index) {
               final student = _allMyStudents[index];
               final String sId = student['id'].toString();
               final status = _attendanceState[sId] ?? 'Unmarked';
-
-              String fName = student['first_name']?.toString() ?? "";
-              String lName = student['last_name']?.toString() ?? "";
-              String initial = fName.isNotEmpty ? fName[0].toUpperCase() : "?";
-              String passportUrl = student['passport_url']?.toString() ?? "";
+              final String name = "${student['last_name'] ?? ''} ${student['first_name'] ?? ''}".trim();
 
               return Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(26),
-                  border: Border.all(color: PUi.border(isDark)),),
-                child: Theme(
-                  data: Theme.of(
-                    context,
-                  ).copyWith(dividerColor: Colors.transparent),
-                  child: ExpansionTile(
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(26)),
-                    ),
-                    collapsedShape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(26)),
-                    ),
-                    tilePadding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 8,
-                    ),
-                    leading: PAvatar(
-                      initial: initial,
-                      imageUrl: passportUrl,
-                      radius: 21,
-                      ringColor: primaryColor,
-                    ),
-                    title: Text(
-                      "$lName $fName".trim().toUpperCase(),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14.5,
-                        color: textColor,
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              student['admission_no']?.toString() ?? "N/A",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: PUi.muted(isDark),
-                                fontSize: 12,
-                              ),
-                            ),
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: TD.card(d), borderRadius: BorderRadius.circular(24)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        TAvatar(imageUrl: student['passport_url']?.toString(), name: name.isEmpty ? '?' : name, size: 42),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.t(d).copyWith(fontSize: 15)),
+                              Text(student['admission_no']?.toString() ?? "No ID", style: TD.u(d, size: 12)),
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          PPill(text: status, color: _getStatusColor(status)),
+                        ),
+                        if (status == 'Unmarked') ...[
+                          TTag("Not marked", tone: _statusTone(status)),
+                          const SizedBox(width: 6),
                         ],
-                      ),
+                        TRoundButton(
+                          icon: Icons.qr_code_rounded,
+                          size: 36,
+                          tooltip: "ID QR code",
+                          onTap: () => showStudentQrCode(context, student, TD.ink(d), d),
+                        ),
+                      ],
                     ),
-                    childrenPadding: const EdgeInsets.only(
-                      left: 18,
-                      right: 18,
-                      bottom: 18,
-                    ),
-                    children: [
-                      Divider(height: 1, color: PUi.border(isDark)),
-                      const SizedBox(height: 16),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        for (final s in _statuses) ...[
                           Expanded(
-                            child: Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: ['Punctual', 'Late', 'Absent', 'Sick']
-                                  .map((s) {
-                                    final isSelected = status == s;
-                                    return ChoiceChip(
-                                      label: Text(
-                                        s,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w800
-                                              : FontWeight.w600,
-                                        ),
-                                      ),
-                                      selected: isSelected,
-                                      selectedColor: _getStatusColor(
-                                        s,
-                                      ).withValues(alpha: 0.15),
-                                      backgroundColor: PUi.surfaceAlt(isDark),
-                                      labelStyle: TextStyle(
-                                        color: isSelected
-                                            ? _getStatusColor(s)
-                                            : PUi.muted(isDark),
-                                      ),
-                                      showCheckmark: false,
-                                      shape: StadiumBorder(
-                                        side: BorderSide(
-                                          color: isSelected
-                                              ? _getStatusColor(
-                                                  s,
-                                                ).withValues(alpha: 0.5)
-                                              : Colors.transparent,
-                                        ),
-                                      ),
-                                      onSelected: (selected) {
-                                        if (selected) {
-                                          setState(
-                                            () => _attendanceState[sId] = s,
-                                          );
-                                        }
-                                      },
-                                    );
-                                  })
-                                  .toList(),
-                            ),
-                          ),
-                          Container(
-                            margin: const EdgeInsets.only(left: 12),
-                            decoration: BoxDecoration(
-                              color: PUi.tint(primaryColor, isDark, 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: IconButton(
-                              icon: Icon(
-                                Icons.qr_code_rounded,
-                                color: primaryColor,
-                                size: 22,
-                              ),
-                              tooltip: "View ID Card QR",
-                              onPressed: () => showStudentQrCode(
-                                context,
-                                student,
-                                primaryColor,
-                                isDark,
+                            child: Material(
+                              color: status == s ? _statusBg(s, d) : TD.bg(d),
+                              borderRadius: BorderRadius.circular(14),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () => setState(() => _attendanceState[sId] = s),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                  child: Text(
+                                    s,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: status == s ? FontWeight.w800 : FontWeight.w600,
+                                      color: status == s ? TD.ink(d) : TD.muted(d),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
+                          if (s != _statuses.last) const SizedBox(width: 6),
                         ],
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ),
               );
             },
           ),
         ),
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 20),
-          decoration: BoxDecoration(
-            color: PUi.surface(isDark),
-            border: Border(top: BorderSide(color: PUi.border(isDark))),
-          ),
-          child: FilledButton(
-            style: PUi.filledPill(primaryColor, height: 56).copyWith(
-              textStyle: const WidgetStatePropertyAll(
-                TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-              ),
-            ),
-            onPressed: _saveManualAttendance,
-            child: const Text("Save Batch Attendance"),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+            child: TButton("Save attendance", icon: Icons.check_rounded, onPressed: _saveManualAttendance),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildScannerTab(Color primaryColor, bool isDark, double hPad) {
+  Widget _buildScannerTab(bool d) {
     if (_selectedClass == null) {
-      return Center(
-        child: Text(
-          "Please select a class first.",
-          style: TextStyle(color: PUi.muted(isDark)),
-        ),
-      );
+      return const TEmpty(icon: Icons.touch_app_outlined, title: "Pick a class first");
     }
-
     return Padding(
-      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 20),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
         child: Stack(
@@ -708,164 +478,25 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
             MobileScanner(controller: _scannerController, onDetect: _onDetect),
             Center(
               child: Container(
-                width: 250,
-                height: 250,
-                decoration: BoxDecoration(
-                  border: Border.all(color: primaryColor, width: 3),
-                  borderRadius: BorderRadius.circular(28),),
+                width: 240,
+                height: 240,
+                decoration: BoxDecoration(border: Border.all(color: Colors.white, width: 3), borderRadius: BorderRadius.circular(28)),
               ),
             ),
             Positioned(
-              bottom: 28,
+              bottom: 24,
               left: 0,
               right: 0,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1E1E1E).withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.qr_code_scanner, color: Colors.white, size: 20),
-                      SizedBox(width: 12),
-                      Text(
-                        "Scan Student ID Card",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+                  child: const Text("Scan the QR on the student's ID card", style: TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w600)),
                 ),
               ),
             ),
             if (_isProcessingScan)
-              Container(
-                color: Colors.black.withValues(alpha: 0.6),
-                child: Center(child: TridetaLoader(color: primaryColor)),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'Punctual':
-        return Colors.green;
-      case 'Late':
-        return Colors.orange;
-      case 'Absent':
-        return Colors.redAccent;
-      case 'Sick':
-        return Colors.purple;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  Widget _buildFilterDropdown(
-    String hint,
-    List<String> items,
-    String? value,
-    Function(String?) onChanged,
-    bool isDark,
-    Color primaryColor,
-    Color cardColor,
-  ) {
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: PUi.border(isDark)),),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          hint: Text(
-            hint,
-            style: TextStyle(
-              color: PUi.muted(isDark),
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          icon: Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: PUi.tint(primaryColor, isDark, 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: primaryColor,
-              size: 20,
-            ),
-          ),
-          items: items
-              .map(
-                (e) => DropdownMenuItem(
-                  value: e,
-                  child: Text(
-                    e,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: PUi.ink(isDark),
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
-          dropdownColor: PUi.surface(isDark),
-          borderRadius: BorderRadius.circular(20),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(
-    String title,
-    String message,
-    IconData icon,
-    bool isDark,
-  ) {
-    final Color accent = Theme.of(context).primaryColor;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PIconBadge(icon: icon, color: accent, size: 96, iconSize: 44),
-            const SizedBox(height: 22),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: PUi.ink(isDark),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: PUi.muted(isDark), fontSize: 14),
-            ),
+              Container(color: Colors.black54, child: const Center(child: CircularProgressIndicator(color: Colors.white))),
           ],
         ),
       ),
@@ -874,112 +505,63 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
 }
 
 // ============================================================================
-// QR GENERATOR & DOWNLOADER COMPONENT (POLISHED)
+// QR CODE: view and save to the gallery
 // ============================================================================
-
-void showStudentQrCode(
-  BuildContext context,
-  Map<String, dynamic> student,
-  Color primaryColor,
-  bool isDark,
-) {
+void showStudentQrCode(BuildContext context, Map<String, dynamic> student, Color primaryColor, bool isDark) {
   final screenshotController = ScreenshotController();
   final String admNo = student['admission_no'] ?? 'NO_ID';
 
   showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      contentPadding: const EdgeInsets.all(30),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            "ID QR Code",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            admNo,
-            style: TextStyle(
-              color: Colors.grey[500],
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(height: 30),
-
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.grey.shade200, width: 2),
-            ),
-            child: SizedBox(
-              width: 200,
-              height: 200,
-              child: Screenshot(
-                controller: screenshotController,
-                child: Container(
-                  color: Colors.white,
-                  alignment: Alignment.center,
-                  child: QrImageView(
-                    data: admNo,
-                    version: QrVersions.auto,
-                    size: 200.0,
-                  ),
-                ),
+    builder: (ctx) => TDialog(
+      icon: Icons.qr_code_rounded,
+      title: "Student QR code",
+      message: admNo,
+      content: Center(
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+          child: SizedBox(
+            width: 210,
+            height: 210,
+            child: Screenshot(
+              controller: screenshotController,
+              child: Container(
+                color: Colors.white,
+                alignment: Alignment.center,
+                child: QrImageView(data: admNo, version: QrVersions.auto, size: 200.0),
               ),
             ),
           ),
-
-          const SizedBox(height: 30),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),),
-              onPressed: () async {
-                final Uint8List? imageBytes = await screenshotController
-                    .capture();
-                if (imageBytes != null) {
-                  try {
-                    if (!await Gal.hasAccess(toAlbum: true)) {
-                      await Gal.requestAccess(toAlbum: true);
-                    }
-                    await Gal.putImageBytes(imageBytes);
-                    if (ctx.mounted) {
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("QR Code saved to Gallery!"),),
-                      );
-                    }
-                  } catch (e) {
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            "Failed to save. Ensure permissions are granted.",
-                          ),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                  }
+        ),
+      ),
+      actions: [
+        Expanded(child: TButton("Close", secondary: true, height: 52, onPressed: () => Navigator.pop(ctx))),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TButton(
+            "Save",
+            icon: Icons.download_rounded,
+            height: 52,
+            onPressed: () async {
+              final Uint8List? imageBytes = await screenshotController.capture();
+              if (imageBytes == null) return;
+              try {
+                if (!await Gal.hasAccess(toAlbum: true)) {
+                  await Gal.requestAccess(toAlbum: true);
                 }
-              },
-              icon: const Icon(
-                Icons.download_rounded,
-                size: 20,
-              ),
-              label: const Text(
-                "Save to Gallery",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
-            ),
+                await Gal.putImageBytes(imageBytes);
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                  if (context.mounted) showTSnack(context, "QR code saved to your gallery.");
+                }
+              } catch (e) {
+                if (context.mounted) showTSnack(context, "Could not save. Please allow photo access.", error: true);
+              }
+            },
           ),
-        ],
-      ),),
+        ),
+      ],
+    ),
   );
 }

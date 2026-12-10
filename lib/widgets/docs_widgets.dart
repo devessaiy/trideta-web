@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/services/docs_storage.dart';
 
 const List<String> kMonthsShort = [
@@ -44,69 +45,14 @@ String friendlyDocError(Object e) {
   return 'Something went wrong. Please check your connection and try again.';
 }
 
-// 🚨 UI UPGRADE: Replaced Native Snackbar with a Premium Custom Popup
+/// Result message for the document screens. A dialog, so it also shows
+/// above an open bottom sheet.
 void showDocSnack(BuildContext context, String message, {bool error = false}) {
-  final bool isDark = Theme.of(context).brightness == Brightness.dark;
-  final Color primaryColor = error ? Colors.redAccent : Colors.green;
-  final IconData icon = error
-      ? Icons.error_outline_rounded
-      : Icons.check_circle_outline_rounded;
-  final String title = error ? "Action Failed" : "Success";
-
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      contentPadding: const EdgeInsets.all(24),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: primaryColor.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: primaryColor, size: 40),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: TD.ink(isDark),
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: TD.muted(isDark),
-              height: 1.4,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 30),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: FilledButton(
-              style: FilledButton.styleFrom(),
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text(
-                "OKAY",
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.0,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),),
+  showTNotice(
+    context,
+    title: error ? "Something went wrong" : "Done",
+    message: message,
+    icon: error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
   );
 }
 
@@ -116,40 +62,16 @@ class NoteStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    late final Color color;
-    late final String label;
     switch (status) {
       case 'submitted':
-        color = Colors.orange.shade800;
-        label = 'Waiting for review';
-        break;
+        return const TTag('Waiting for review', tone: TTone.warning);
       case 'approved':
-        color = Colors.green.shade700;
-        label = 'Approved';
-        break;
+        return const TTag('Approved', tone: TTone.success);
       case 'returned':
-        color = Colors.red.shade700;
-        label = 'Returned';
-        break;
+        return const TTag('Returned', tone: TTone.danger);
       default:
-        color = Colors.grey.shade700;
-        label = 'Draft';
+        return const TTag('Draft');
     }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
   }
 }
 
@@ -168,21 +90,11 @@ class LabeledDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final d = TD.dark(context);
     return InputDecorator(
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-        filled: true,
-        fillColor: isDark
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.grey.shade50,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
@@ -190,11 +102,10 @@ class LabeledDropdown<T> extends StatelessWidget {
           value: value,
           items: items,
           onChanged: onChanged,
-          dropdownColor: TD.card(isDark),
-          icon: Icon(
-            Icons.arrow_drop_down_rounded,
-            color: Theme.of(context).primaryColor,
-          ),
+          borderRadius: BorderRadius.circular(20),
+          dropdownColor: TD.card(d),
+          style: TextStyle(color: TD.ink(d), fontSize: 15, fontWeight: FontWeight.w500),
+          icon: Icon(Icons.expand_more_rounded, color: TD.muted(d)),
         ),
       ),
     );
@@ -208,31 +119,32 @@ class PdfPickerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final d = TD.dark(context);
     final has = pdf != null;
-    final primaryColor = Theme.of(context).primaryColor;
-
-    return OutlinedButton.icon(
-      onPressed: onPick,
-      icon: Icon(
-        has ? Icons.picture_as_pdf_rounded : Icons.attach_file_rounded,
-        color: has ? Colors.redAccent : primaryColor,
+    return TCard(
+      color: has ? TD.mint(d) : TD.chip(d),
+      margin: EdgeInsets.zero,
+      onTap: onPick,
+      child: Row(
+        children: [
+          TChip(icon: has ? Icons.picture_as_pdf_rounded : Icons.attach_file_rounded, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  has ? pdf!.name : 'Choose a PDF file',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TD.t(d).copyWith(fontSize: 15),
+                ),
+                Text(has ? '${(pdf!.size / 1024).round()} KB · tap to change' : 'Tap to pick from your device', style: TD.u(d, size: 12.5)),
+              ],
+            ),
+          ),
+        ],
       ),
-      label: Text(
-        has
-            ? '${pdf!.name} (${(pdf!.size / 1024).round()} KB)'
-            : 'Choose a PDF file',
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: has ? Colors.redAccent : primaryColor,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(55),
-        backgroundColor: (has ? Colors.redAccent : primaryColor).withValues(
-          alpha: 0.05,
-        ),
-        side: BorderSide.none,),
     );
   }
 }

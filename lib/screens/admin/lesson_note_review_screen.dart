@@ -6,7 +6,7 @@ import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/widgets/docs_widgets.dart';
 import 'package:trideta_v2/screens/shared/quiz_questions_screen.dart';
 import 'package:trideta_v2/screens/shared/quiz_results_screen.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 class LessonNoteReviewScreen extends StatefulWidget {
   const LessonNoteReviewScreen({super.key});
@@ -82,7 +82,6 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
     final changed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => _ReviewSheet(
         note: note,
         teacherName: _teacherNames[note['teacher_id'].toString()] ?? 'Teacher',
@@ -91,204 +90,67 @@ class _LessonNoteReviewScreenState extends State<LessonNoteReviewScreen> {
     if (changed == true) await _load();
   }
 
-  List<Map<String, dynamic>> _by(String status) =>
-      _notes.where((n) => n['status'] == status).toList();
+  List<Map<String, dynamic>> _by(String status) => _notes.where((n) => n['status'] == status).toList();
+
+  static const _tabs = ['submitted', 'approved', 'returned'];
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final isDark = TD.dark(context);
+    if (_loading) return const TLoading(title: "Lesson notes");
 
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        backgroundColor: bgColor,
-        appBar: AppBar(
-          title: const Text(
-            'Lesson Note Approvals',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          actions: [
-            IconButton(
-              tooltip: 'Quiz results',
-              icon: const Icon(Icons.insights_rounded),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const QuizResultsScreen()),
-              ),
-            ),
-          ],
-          // 🚨 UI UPGRADE: Integrated the exact AlertsScreen TabBar layout
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(60),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.grey.shade200,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: TabBar(
-                tabs: [
-                  Tab(
-                    text: 'WAITING (${_by('submitted').length})',
-                    iconMargin: EdgeInsets.zero,
-                  ),
-                  const Tab(text: 'APPROVED', iconMargin: EdgeInsets.zero),
-                  const Tab(text: 'RETURNED', iconMargin: EdgeInsets.zero),
-                ],),
-            ),
-          ),),
-        body: _loading
-            ? Center(child: CircularProgressIndicator(color: primaryColor))
-            : Column(
-                children: [
-                  const _AiQuizSwitch(),
-                  Expanded(
-                    child: TabBarView(
-                children: [
-                  _list(
-                    _by('submitted'),
-                    'No lesson notes are waiting for review.',
-                    isDark,
-                    primaryColor,
-                  ),
-                  _list(
-                    _by('approved'),
-                    'No approved lesson notes yet.',
-                    isDark,
-                    primaryColor,
-                  ),
-                  _list(
-                    _by('returned'),
-                    'No returned lesson notes.',
-                    isDark,
-                    primaryColor,
-                  ),
-                ],
-              ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
+    final items = _by(_tabs[_tab]);
+    const empties = [
+      'No lesson notes are waiting for review.',
+      'No approved lesson notes yet.',
+      'No returned lesson notes.',
+    ];
 
-  // 🚨 UI UPGRADE: WhatsApp-style Edge-to-Edge List
-  Widget _list(
-    List<Map<String, dynamic>> items,
-    String empty,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    Color textColor = TD.ink(isDark);
-
-    return RefreshIndicator(
+    return TPage(
+      title: "Lesson notes",
       onRefresh: _load,
-      color: primaryColor,
-      child: items.isEmpty
-          ? ListView(
-              children: [
-                const SizedBox(height: 120),
-                Icon(
-                  Icons.inventory_2_outlined,
-                  size: 60,
-                  color: Colors.grey.shade400,
-                ),
-                const SizedBox(height: 20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: Text(
-                    empty,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : ListView(
-              padding: const EdgeInsets.only(top: 16, bottom: 100),
-              children: [
-                Container(
-                  color: TD.card(isDark),
-                  child: Column(
-                    children: [
-                      for (int i = 0; i < items.length; i++) ...[
-                        ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 8,
-                          ),
-                          leading: CircleAvatar(
-                            backgroundColor: primaryColor.withValues(
-                              alpha: 0.1,
-                            ),
-                            child: Icon(
-                              Icons.menu_book_rounded,
-                              color: primaryColor,
-                              size: 20,
-                            ),
-                          ),
-                          title: Text(
-                            '${items[i]['class_name']} · ${items[i]['subject_name']} · Wk ${items[i]['week_no']}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 13,
-                              color: primaryColor,
-                            ),
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${items[i]['topic']}',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                    color: textColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${_teacherNames[items[i]['teacher_id'].toString()] ?? 'Teacher'} · ${formatShortDate(items[i]['submitted_at'] ?? items[i]['updated_at'])}',
-                                  style: TextStyle(
-                                    color: Colors.grey.shade500,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          isThreeLine: true,
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: Colors.grey.shade400,
-                          ),
-                          onTap: () => _review(items[i]),
+      trailing: TRoundButton(
+        icon: Icons.insights_rounded,
+        tooltip: 'Quiz results',
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const QuizResultsScreen())),
+      ),
+      children: [
+        TMaxWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _AiQuizSwitch(),
+              TSegmented(
+                labels: ['Waiting (${_by('submitted').length})', 'Approved', 'Returned'],
+                index: _tab,
+                onChanged: (i) => setState(() => _tab = i),
+              ),
+              const SizedBox(height: 12),
+              if (items.isEmpty)
+                TEmpty(icon: Icons.inventory_2_outlined, title: empties[_tab])
+              else
+                TGroup(
+                  children: [
+                    for (final n in items)
+                      TRow(
+                        leading: TChip(
+                          icon: Icons.menu_book_rounded,
+                          size: 44,
+                          background: _tab == 0 ? TD.yellow(isDark) : (_tab == 1 ? TD.mint(isDark) : TD.red(isDark)),
                         ),
-                        if (i < items.length - 1)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 80, right: 24),
-                            child: Divider(
-                              height: 1,
-                              color: TD.line(isDark),
-                            ),
-                          ),
-                      ],
-                    ],
-                  ),
+                        title: '${n['topic']}',
+                        subtitle:
+                            '${n['class_name']} · ${n['subject_name']} · Week ${n['week_no']}\n${_teacherNames[n['teacher_id'].toString()] ?? 'Teacher'} · ${formatShortDate(n['submitted_at'] ?? n['updated_at'])}',
+                        chevron: true,
+                        onTap: () => _review(n),
+                      ),
+                  ],
                 ),
-              ],
-            ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -362,130 +224,60 @@ class _ReviewSheetState extends State<_ReviewSheet> {
   @override
   Widget build(BuildContext context) {
     final n = widget.note;
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color sheetColor = TD.card(isDark);
-    Color textColor = TD.ink(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final d = TD.dark(context);
 
-    return Container(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        left: 24,
-        right: 24,
-        top: 20,
-      ),
-      decoration: BoxDecoration(
-        color: sheetColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-      ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 20),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Week ${n['week_no']}: ${n['topic']}',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: textColor,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${n['class_name']} · ${n['subject_name']} · ${n['term']}\nBy ${widget.teacherName}',
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 13,
-                          height: 1.4,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                Expanded(child: Text('Week ${n['week_no']}: ${n['topic']}', style: TD.h(d, size: 20))),
+                const SizedBox(width: 10),
                 NoteStatusChip(status: _status),
               ],
             ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () =>
-                          DocsStorage.open('lesson_notes', _id).catchError((e) {
-                            if (mounted) {
-                              showDocSnack(
-                                context,
-                                friendlyDocError(e),
-                                error: true,
-                              );
-                            }
-                          }),
-                style: OutlinedButton.styleFrom(),
-                icon: Icon(Icons.picture_as_pdf_rounded, color: primaryColor),
-                label: Text(
-                  'OPEN LESSON NOTE',
-                  style: TextStyle(
-                    color: primaryColor,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ),
+            const SizedBox(height: 6),
+            Text(
+              '${n['class_name']} · ${n['subject_name']} · ${n['term']}\nBy ${widget.teacherName}',
+              style: TD.u(d, size: 13.5).copyWith(height: 1.4),
             ),
-            if (_status == 'approved') ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => QuizQuestionsScreen(
-                        noteId: _id,
-                        title:
-                            '${n['class_name']} · ${n['subject_name']} · Week ${n['week_no']}: ${n['topic']}',
+            const SizedBox(height: 16),
+            TGroup(
+              color: TD.bg(d),
+              children: [
+                TRow(
+                  leading: TChip(icon: Icons.picture_as_pdf_rounded, size: 44, background: TD.red(d)),
+                  title: 'Open lesson note',
+                  chevron: true,
+                  onTap: _busy
+                      ? null
+                      : () => DocsStorage.open('lesson_notes', _id).catchError((e) {
+                            if (mounted) showDocSnack(context, friendlyDocError(e), error: true);
+                          }),
+                ),
+                if (_status == 'approved')
+                  TRow(
+                    leading: TChip(icon: Icons.quiz_rounded, size: 44, background: TD.purple(d)),
+                    title: 'Quiz questions',
+                    chevron: true,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => QuizQuestionsScreen(
+                          noteId: _id,
+                          title: '${n['class_name']} · ${n['subject_name']} · Week ${n['week_no']}: ${n['topic']}',
+                        ),
                       ),
                     ),
                   ),
-                  style: OutlinedButton.styleFrom(),
-                  icon: Icon(Icons.quiz_rounded, color: primaryColor),
-                  label: Text(
-                    'QUIZ QUESTIONS',
-                    style: TextStyle(
-                      color: primaryColor,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
-
+              ],
+            ),
+            const SizedBox(height: 16),
             if (_status == 'submitted' || _status == 'approved') ...[
               if (_returning || _status == 'approved') ...[
                 TextField(
@@ -494,42 +286,19 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                   enabled: !_busy,
                   maxLines: 3,
                   maxLength: 1000,
-                  style: TextStyle(
-                    color: textColor,
-                    fontWeight: FontWeight.w500,
-                  ),
                   decoration: InputDecoration(
                     labelText: 'Comment for the teacher',
                     hintText: 'What should be corrected?',
-                    labelStyle: TextStyle(color: Colors.grey.shade500),
-                    filled: true,
-                    fillColor: isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.grey.shade50,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
+                    fillColor: TD.bg(d),
                   ),
                 ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 55,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.redAccent,),
-                    onPressed: _busy ? null : () => _decide('returned'),
-                    icon: const Icon(Icons.reply_rounded, color: Colors.white),
-                    label: const Text(
-                      'RETURN TO TEACHER',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: 8),
+                TButton(
+                  'Return to teacher',
+                  icon: Icons.reply_rounded,
+                  danger: true,
+                  loading: _busy,
+                  onPressed: _busy ? null : () => _decide('returned'),
                 ),
               ],
               if (_status == 'submitted') ...[
@@ -537,113 +306,39 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                   Row(
                     children: [
                       Expanded(
-                        child: SizedBox(
-                          height: 55,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(
-                                color: Colors.redAccent.withValues(alpha: 0.5),
-                              ),),
-                            onPressed: _busy
-                                ? null
-                                : () => setState(() => _returning = true),
-                            child: const Text(
-                              'REJECT',
-                              style: TextStyle(
-                                color: Colors.redAccent,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
+                        child: TButton(
+                          'Return',
+                          secondary: true,
+                          onPressed: _busy ? null : () => setState(() => _returning = true),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: SizedBox(
-                          height: 55,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(),
-                            onPressed: _busy ? null : () => _decide('approved'),
-                            child: const Text(
-                              'APPROVE',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.0,
-                              ),
-                            ),
-                          ),
+                        child: TButton(
+                          'Approve',
+                          icon: Icons.check_rounded,
+                          loading: _busy,
+                          onPressed: _busy ? null : () => _decide('approved'),
                         ),
                       ),
                     ],
                   )
-                else
-                  Center(
-                    child: TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => setState(() => _returning = false),
-                      child: const Text(
-                        'Cancel Return',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
+                else ...[
+                  const SizedBox(height: 8),
+                  TButton('Cancel', secondary: true, onPressed: _busy ? null : () => setState(() => _returning = false)),
+                ],
               ],
             ] else if (_status == 'returned') ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: Colors.redAccent.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.comment_rounded,
-                          color: Colors.redAccent,
-                          size: 16,
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          'YOUR FEEDBACK',
-                          style: TextStyle(
-                            color: Colors.redAccent,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      n['review_comment'] ?? '',
-                      style: const TextStyle(
-                        color: Colors.redAccent,
-                        fontWeight: FontWeight.w600,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
+              TNotice(
+                (n['review_comment'] ?? '').toString(),
+                title: 'Your feedback',
+                tone: TTone.danger,
+                icon: Icons.comment_rounded,
               ),
-              const SizedBox(height: 16),
-              Center(
-                child: Text(
-                  'Waiting for the teacher to fix it and send it again.',
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+              Text(
+                'Waiting for the teacher to fix it and send it again.',
+                textAlign: TextAlign.center,
+                style: TD.u(d, size: 13),
               ),
             ],
           ],
@@ -652,7 +347,6 @@ class _ReviewSheetState extends State<_ReviewSheet> {
     );
   }
 }
-
 
 /// The admin switches AI quiz generation on or off for the school.
 class _AiQuizSwitch extends StatefulWidget {
@@ -707,24 +401,20 @@ class _AiQuizSwitchState extends State<_AiQuizSwitch> {
   Future<void> _toggle(bool value) async {
     if (_schoolId == null) return;
     if (value) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Switch on AI quiz generation?'),
-          content: const Text(
+      final ok = await showTConfirm(
+        context,
+        icon: Icons.auto_awesome_rounded,
+        title: 'Switch on AI quiz questions?',
+        message:
             'When a lesson note is approved, its PDF is sent to Google\'s Gemini to write quiz questions. '
             'Only the lesson note is sent, never student names or answers. '
             'On Google\'s free service, Google may use what it receives to improve its products.\n\n'
             'Teachers check every question before students can see it. '
             'Approved notes of the current term are queued now.',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Switch on')),
-          ],
-        ),
+        confirmLabel: 'Switch on',
+        cancelLabel: 'Not now',
       );
-      if (ok != true) return;
+      if (!ok) return;
     }
     setState(() => _busy = true);
     try {
@@ -745,34 +435,30 @@ class _AiQuizSwitchState extends State<_AiQuizSwitch> {
   @override
   Widget build(BuildContext context) {
     if (!_loaded) return const SizedBox.shrink();
-    final bool d = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 6, 20, 8),
-      decoration: BoxDecoration(
-        color: PUi.surface(d),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: PUi.border(d)),),
-      child: SwitchListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        value: _on,
-        onChanged: _busy ? null : _toggle,
-        secondary: const PIconBadge(
-          icon: Icons.auto_awesome_rounded,
-          color: Colors.indigo,
-          size: 46,
-          iconSize: 22,
-        ),
-        title: Text(
-          'AI quiz generation',
-          style: TextStyle(fontWeight: FontWeight.w800, color: PUi.ink(d)),
-        ),
-        subtitle: Text(
-          _on
-              ? 'On. Approved lesson notes get quiz questions for teachers to review.'
-              : 'Off. Switch on to make quiz questions from approved lesson notes.',
-          style: TextStyle(fontSize: 12.5, color: PUi.muted(d)),
-        ),
+    final d = TD.dark(context);
+    return TCard(
+      color: _on ? TD.purple(d) : TD.card(d),
+      child: Row(
+        children: [
+          const TChip(icon: Icons.auto_awesome_rounded, size: 44),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('AI quiz questions', style: TD.t(d).copyWith(fontSize: 15.5)),
+                const SizedBox(height: 2),
+                Text(
+                  _on
+                      ? 'On. Approved notes get quiz questions for teachers to check.'
+                      : 'Off. Switch on to make quiz questions from approved notes.',
+                  style: TD.u(d, size: 12.5),
+                ),
+              ],
+            ),
+          ),
+          Switch(value: _on, onChanged: _busy ? null : _toggle),
+        ],
       ),
     );
   }

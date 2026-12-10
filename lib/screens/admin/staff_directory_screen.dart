@@ -1,7 +1,6 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
-import 'package:trideta_v2/services/photo_store.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -90,270 +89,95 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
     await _fetchStaff();
   }
 
+  Future<void> _openAdd() async {
+    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddStaffScreen()));
+    if (result == true) {
+      setState(() => _isLoading = true);
+      _fetchStaff();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDark = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "Staff");
 
-    // Premium matte backgrounds
-    Color bgColor = TD.bg(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final roles = <String, int>{};
+    for (final s in _filteredList) {
+      final r = (s['role'] ?? 'teacher').toString().toLowerCase();
+      roles[r] = (roles[r] ?? 0) + 1;
+    }
 
-    Widget mainContent = Column(
+    return TPage(
+      title: "Staff",
+      onRefresh: _handleRefresh,
+      trailing: TRoundButton(icon: Icons.person_add_alt_1_rounded, tooltip: "Add staff", onTap: _openAdd),
       children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-          color: bgColor,
-          child: TextField(
-            controller: _searchCtrl,
-            decoration: InputDecoration(
-              hintText: "Search name or role...",
-              hintStyle: TextStyle(
-                color: TD.faint(isDark),
-                fontSize: 14,
+        TMaxWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              THero(
+                color: TD.purple(isDark),
+                label: "Team",
+                value: "${_filteredList.length}",
+                caption: roles.entries.map((e) => "${e.value} ${e.key}${e.value == 1 ? '' : 's'}").join(' · '),
+                trailing: TChip(icon: Icons.badge_rounded, size: 44),
               ),
-              prefixIcon: Icon(
-                Icons.search_rounded,
-                color: Colors.grey.shade400,
-                size: 20,
+              TSearchField(controller: _searchCtrl, hint: "Search name or role"),
+              const SizedBox(height: 4),
+              TCard(
+                color: TD.yellow(isDark),
+                icon: Icons.person_add_alt_1_rounded,
+                title: "Add a staff member",
+                subtitle: "Teacher, bursar or principal",
+                trailing: const TPill("Add"),
+                onTap: _openAdd,
               ),
-              filled: true,
-              fillColor: isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.grey.shade200,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-              contentPadding: const EdgeInsets.symmetric(vertical: 0),
-            ),
+              if (_filteredList.isEmpty)
+                const TEmpty(icon: Icons.groups_rounded, title: "No staff found")
+              else ...[
+                const TLabel("Everyone"),
+                TGroup(children: [for (final s in _filteredList) _buildStaffCard(s, isDark)]),
+              ],
+            ],
           ),
-        ),
-
-        Expanded(
-          child: _isLoading
-              ? Center(child: TridetaLoader(color: primaryColor))
-              : RefreshIndicator(
-                  onRefresh: _handleRefresh,
-                  color: primaryColor,
-                  child: _filteredList.isEmpty
-                      ? ListView(
-                          children: [
-                            SizedBox(
-                              height: MediaQuery.of(context).size.height * 0.3,
-                            ),
-                            _buildEmptyState(isDark),
-                          ],
-                        )
-                      : Container(
-                          color: bgColor,
-                          child: ListView.builder(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            itemCount: _filteredList.length,
-                            itemBuilder: (context, index) {
-                              return _buildStaffCard(
-                                _filteredList[index],
-                                isDark,
-                                primaryColor,
-                              );
-                            },
-                          ),
-                        ),
-                ),
         ),
       ],
     );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Staff Directory",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
-                ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AddStaffScreen()),
-          );
-          if (result == true) {
-            setState(() => _isLoading = true);
-            _fetchStaff();
-          }
-        },
-        icon: const Icon(Icons.person_add_alt_1_rounded, color: Colors.white),
-        label: const Text(
-          "NEW STAFF",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),),
-    );
   }
 
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.groups_rounded,
-            size: 80,
-            color: TD.line(isDark),
-          ),
-          const SizedBox(height: 15),
-          Text(
-            "No staff members found",
-            style: TextStyle(
-              color: isDark ? Colors.white54 : Colors.grey,
-              fontSize: 16,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStaffCard(
-    Map<String, dynamic> staff,
-    bool isDark,
-    Color primaryColor,
-  ) {
+  Widget _buildStaffCard(Map<String, dynamic> staff, bool isDark) {
     final String id = staff['id'].toString();
-    final String fullName = staff['full_name'] ?? "Unknown Staff";
-    final String designation = staff['designation'] ?? "Staff Member";
-    final String role = (staff['role'] ?? 'TEACHER').toString().toUpperCase();
-    final String? passportUrl = staff['passport_url'];
+    final String fullName = staff['full_name'] ?? "Unknown staff";
+    final String designation = staff['designation'] ?? "Staff member";
+    final String role = (staff['role'] ?? 'teacher').toString().toLowerCase();
 
-    Color roleColor = primaryColor;
-    if (role == 'BURSAR') roleColor = Colors.green;
-    if (role == 'PRINCIPAL') roleColor = Colors.purple;
+    final TTone tone = switch (role) {
+      'bursar' => TTone.success,
+      'principal' => TTone.purple,
+      'admin' => TTone.warning,
+      _ => TTone.info,
+    };
 
-    return Column(
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => StaffProfileScreen(staffData: staff),
-                ),
-              );
-              if (result == true) {
-                setState(() => _isLoading = true);
-                _fetchStaff();
-              }
-            },
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 8,
-              ),
-              leading: Hero(
-                tag: 'staff_avatar_$id',
-                child: Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: roleColor.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                    image: passportUrl != null
-                        ? DecorationImage(
-                            image: PhotoStore.image(passportUrl),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
-                  ),
-                  child: passportUrl == null
-                      ? Center(
-                          child: Text(
-                            fullName.isNotEmpty
-                                ? fullName[0].toUpperCase()
-                                : "?",
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: roleColor,
-                              fontSize: 20,
-                            ),
-                          ),
-                        )
-                      : null,
-                ),
-              ),
-              title: Text(
-                fullName,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  designation,
-                  style: TextStyle(
-                    color: TD.muted(isDark),
-                    fontSize: 13,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              trailing: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: roleColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  role,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: roleColor,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 89, right: 24),
-          child: Divider(
-            height: 1,
-            color: TD.line(isDark),
-          ),
-        ),
-      ],
+    return TRow(
+      leading: Hero(
+        tag: 'staff_avatar_$id',
+        child: TAvatar(imageUrl: staff['passport_url'], name: fullName, size: 46),
+      ),
+      title: fullName,
+      subtitle: designation,
+      trailing: role.isEmpty ? null : TTag(role[0].toUpperCase() + role.substring(1), tone: tone),
+      onTap: () async {
+        final result = await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => StaffProfileScreen(staffData: staff)),
+        );
+        if (result == true) {
+          setState(() => _isLoading = true);
+          _fetchStaff();
+        }
+      },
     );
   }
 }

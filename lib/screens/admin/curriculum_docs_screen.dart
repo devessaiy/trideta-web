@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/services/docs_storage.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
@@ -92,20 +94,16 @@ class _CurriculumDocsScreenState extends State<CurriculumDocsScreen> {
   }
 
   Future<void> _remove(Map<String, dynamic> doc) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Remove this document?'),
-        content: const Text(
-          'Teachers will no longer see it. You can send a new one at any time.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
-        ],
-      ),
+    final ok = await showTConfirm(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: 'Remove this document?',
+      message: 'Teachers will no longer see it. You can send a new one at any time.',
+      confirmLabel: 'Remove',
+      cancelLabel: 'Back',
+      danger: true,
     );
-    if (ok != true) return;
+    if (!ok) return;
     try {
       await retryIdempotent(
         () async => await _supabase
@@ -124,9 +122,6 @@ class _CurriculumDocsScreenState extends State<CurriculumDocsScreen> {
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (_) => _IssueDocSheet(
         schoolId: _schoolId!,
         session: _session,
@@ -142,71 +137,66 @@ class _CurriculumDocsScreenState extends State<CurriculumDocsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = TD.dark(context);
+    if (_loading) return const TLoading(title: "Curriculum");
+
     final grouped = <String, List<Map<String, dynamic>>>{};
     for (final d in _docs) {
       if (d['deleted_at'] != null) continue;
       grouped.putIfAbsent(d['class_name'].toString(), () => []).add(d);
     }
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Curriculum Documents')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _loading ? null : _issue,
-        icon: const Icon(Icons.upload_file_rounded),
-        label: const Text('Send document'),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: grouped.isEmpty
-                  ? ListView(
-                      children: const [
-                        SizedBox(height: 120),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 32),
-                          child: Text(
-                            'No documents yet.\n\nTap Send document to send a syllabus or a scheme of work to the teachers of a subject. They will be able to download it.',
-                            textAlign: TextAlign.center,
+    return TPage(
+      title: "Curriculum",
+      onRefresh: _load,
+      trailing: TRoundButton(icon: Icons.upload_file_rounded, tooltip: "Send document", onTap: _issue),
+      children: [
+        TMaxWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TCard(
+                color: TD.yellow(isDark),
+                icon: Icons.upload_file_rounded,
+                title: "Send a document",
+                subtitle: "Syllabus or scheme of work for a subject's teachers",
+                trailing: const TPill("Send"),
+                onTap: _issue,
+              ),
+              if (grouped.isEmpty)
+                const TEmpty(
+                  icon: Icons.menu_book_rounded,
+                  title: "No documents yet",
+                  message: "Send a syllabus or scheme of work, and the teachers of that subject can download it.",
+                )
+              else
+                for (final entry in grouped.entries) ...[
+                  TLabel(entry.key),
+                  TGroup(
+                    children: [
+                      for (final d in entry.value)
+                        TRow(
+                          leading: TChip(icon: Icons.picture_as_pdf_rounded, size: 44, background: TD.red(isDark)),
+                          title: d['title'].toString(),
+                          subtitle:
+                              '${d['subject_name']} · ${kindLabel(d['kind'].toString())} · ${d['session']}${d['term'] != null ? ' · ${d['term']}' : ''}\nSent ${formatShortDate(d['created_at'])}',
+                          onTap: () => _open(d),
+                          trailing: PopupMenuButton<String>(
+                            icon: Icon(Icons.more_horiz_rounded, color: TD.muted(isDark)),
+                            onSelected: (v) => v == 'open' ? _open(d) : _remove(d),
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'open', child: Text('Open')),
+                              PopupMenuItem(value: 'remove', child: Text('Remove')),
+                            ],
                           ),
                         ),
-                      ],
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                      children: [
-                        for (final entry in grouped.entries) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-                            child: Text(
-                              entry.key,
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                            ),
-                          ),
-                          for (final d in entry.value)
-                            Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: const Icon(Icons.picture_as_pdf_rounded, color: Colors.redAccent),
-                                title: Text(d['title'].toString()),
-                                subtitle: Text(
-                                  '${d['subject_name']} · ${kindLabel(d['kind'].toString())} · ${d['session']}${d['term'] != null ? ' · ${d['term']}' : ''}\nSent ${formatShortDate(d['created_at'])}',
-                                ),
-                                isThreeLine: true,
-                                onTap: () => _open(d),
-                                trailing: PopupMenuButton<String>(
-                                  onSelected: (v) => v == 'open' ? _open(d) : _remove(d),
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(value: 'open', child: Text('Open')),
-                                    PopupMenuItem(value: 'remove', child: Text('Remove')),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ],
-                    ),
-            ),
+                    ],
+                  ),
+                ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -332,33 +322,27 @@ class _IssueDocSheetState extends State<_IssueDocSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final d = TD.dark(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 20),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Send a document to teachers',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('Send a document', style: TD.h(d, size: 20)),
             const SizedBox(height: 4),
-            Text(
-              'Teachers assigned to that subject and class can download it.',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5),
-            ),
+            Text('Teachers of that subject and class can download it.', style: TD.u(d, size: 13.5)),
             const SizedBox(height: 16),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'syllabus', label: Text('Syllabus')),
-                ButtonSegment(value: 'scheme', label: Text('Scheme of work')),
-              ],
-              selected: {_kind},
-              onSelectionChanged: (s) => setState(() {
-                _kind = s.first;
+            TSegmented(
+              labels: const ['Syllabus', 'Scheme of work'],
+              index: _kind == 'syllabus' ? 0 : 1,
+              onChanged: (i) => setState(() {
+                _kind = i == 0 ? 'syllabus' : 'scheme';
                 _autoTitle();
               }),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             LabeledDropdown<String>(
               label: 'Class',
               value: _classId,
@@ -370,11 +354,9 @@ class _IssueDocSheetState extends State<_IssueDocSheet> {
             ),
             const SizedBox(height: 12),
             LabeledDropdown<String>(
-              label: _loadingSubjects ? 'Subject (loading...)' : 'Subject',
+              label: _loadingSubjects ? 'Subject (loading…)' : 'Subject',
               value: _subject,
-              items: [
-                for (final s in _subjects) DropdownMenuItem(value: s, child: Text(s)),
-              ],
+              items: [for (final s in _subjects) DropdownMenuItem(value: s, child: Text(s))],
               onChanged: _busy
                   ? null
                   : (v) => setState(() {
@@ -382,12 +364,14 @@ class _IssueDocSheetState extends State<_IssueDocSheet> {
                       _autoTitle();
                     }),
             ),
-            const SizedBox(height: 12),
-            Text(
-              _kind == 'scheme'
-                  ? 'For ${widget.term}, ${widget.session}'
-                  : 'For the ${widget.session} session',
-              style: TextStyle(color: Colors.grey.shade700, fontSize: 12.5),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TTag(
+                _kind == 'scheme' ? '${widget.term}, ${widget.session}' : '${widget.session} session',
+                tone: TTone.info,
+                icon: Icons.event_rounded,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -395,29 +379,12 @@ class _IssueDocSheetState extends State<_IssueDocSheet> {
               textCapitalization: TextCapitalization.sentences,
               enabled: !_busy,
               maxLength: 200,
-              decoration: InputDecoration(
-                labelText: 'Title',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+              decoration: const InputDecoration(labelText: 'Title'),
             ),
             const SizedBox(height: 4),
             PdfPickerTile(pdf: _pdf, onPick: _busy ? null : _pick),
             const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: FilledButton.icon(
-                onPressed: _busy ? null : _send,
-                icon: _busy
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary),
-                      )
-                    : Icon(Icons.send_rounded),
-                label: Text(_busy ? 'Sending...' : 'Send to teachers'),
-              ),
-            ),
+            TButton(_busy ? 'Sending…' : 'Send to teachers', icon: Icons.send_rounded, loading: _busy, onPressed: _busy ? null : _send),
           ],
         ),
       ),

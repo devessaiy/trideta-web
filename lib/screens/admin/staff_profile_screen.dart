@@ -4,6 +4,7 @@ import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -135,7 +136,8 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
           alignment: Alignment.center,
           children: [
             InteractiveViewer(
-              child: Image(image: PhotoStore.image(imageUrl),
+              child: Image(
+                image: PhotoStore.image(imageUrl),
                 fit: BoxFit.contain,
                 width: double.infinity,
                 height: double.infinity,
@@ -144,48 +146,52 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
             Positioned(
               top: 40,
               left: 20,
-              child: IconButton(
-                icon: const Icon(
-                  Icons.arrow_back_rounded,
-                  color: Colors.white,
-                  size: 30,
-                ),
-                onPressed: () => Navigator.pop(ctx),
+              child: TRoundButton(
+                icon: Icons.arrow_back_rounded,
+                background: Colors.white24,
+                color: Colors.white,
+                onTap: () => Navigator.pop(ctx),
               ),
             ),
             Positioned(
               bottom: 40,
-              child: Column(
+              left: 24,
+              right: 24,
+              child: Row(
                 children: [
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white24,
-                      foregroundColor: Colors.white,
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white24,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(54),
+                      ),
+                      onPressed: () async {
+                        final Uri url = Uri.parse(imageUrl);
+                        if (await canLaunchUrl(url)) {
+                          await launchUrl(url, mode: LaunchMode.externalApplication);
+                        }
+                      },
+                      icon: const Icon(Icons.download_rounded),
+                      label: const Text("Save"),
                     ),
-                    onPressed: () async {
-                      final Uri url = Uri.parse(imageUrl);
-                      if (await canLaunchUrl(url)) {
-                        await launchUrl(
-                          url,
-                          mode: LaunchMode.externalApplication,
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.download_rounded),
-                    label: const Text("SAVE TO DEVICE"),
                   ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(),
-                    onPressed: () async {
-                      Navigator.pop(ctx);
-                      await _pickImage();
-                      if (_pickedFile != null) {
-                        await _saveQuickPhotoChange();
-                      }
-                    },
-                    icon: const Icon(Icons.edit_rounded),
-                    label: const Text("CHANGE PHOTO"),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: Colors.black,
+                        minimumSize: const Size.fromHeight(54),
+                      ),
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await _pickImage();
+                        if (_pickedFile != null) await _saveQuickPhotoChange();
+                      },
+                      icon: const Icon(Icons.edit_rounded),
+                      label: const Text("Change photo"),
+                    ),
                   ),
                 ],
               ),
@@ -416,14 +422,12 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
     String? classTeacherError;
     bool isChecking = false;
 
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color cardColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final bool isDark = TD.dark(context);
 
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 600),
       builder: (context) {
         return StatefulBuilder(
@@ -439,368 +443,162 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
               }
             }
 
-            return Container(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-                left: 24,
-                right: 24,
-                top: 20,
-              ),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(30),
-                ),
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey[300],
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      "Assign Role",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    Row(
+            Widget pick(String label, IconData icon, bool sel, VoidCallback onTap) => Expanded(
+                  child: TCard(
+                    color: sel ? TD.mint(isDark) : TD.bg(isDark),
+                    margin: EdgeInsets.zero,
+                    onTap: onTap,
+                    child: Column(
                       children: [
-                        _buildRoleCard(
-                          "Class Teacher",
-                          Icons.star_border,
-                          roleType == 'class_teacher',
-                          isDark,
-                          primaryColor,
-                          () {
-                            setModalState(() {
-                              roleType = 'class_teacher';
-                              selectedClass = null;
-                              classTeacherError = null;
-                            });
-                          },
-                        ),
-                        const SizedBox(width: 12),
-                        _buildRoleCard(
-                          "Subject Teacher",
-                          Icons.book_outlined,
-                          roleType == 'subject_teacher',
-                          isDark,
-                          primaryColor,
-                          () {
-                            setModalState(() {
-                              roleType = 'subject_teacher';
-                              selectedSubject = null;
-                              selectedClassesForSubject.clear();
-                            });
-                          },
-                        ),
+                        Icon(icon, color: TD.ink(isDark), size: 26),
+                        const SizedBox(height: 8),
+                        Text(label, textAlign: TextAlign.center, style: TD.t(isDark).copyWith(fontSize: 14)),
                       ],
                     ),
-                    const SizedBox(height: 24),
+                  ),
+                );
 
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text("Assign a role", style: TD.h(isDark, size: 20)),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        pick("Class teacher", Icons.star_border_rounded, roleType == 'class_teacher', () {
+                          setModalState(() {
+                            roleType = 'class_teacher';
+                            selectedClass = null;
+                            classTeacherError = null;
+                          });
+                        }),
+                        const SizedBox(width: 10),
+                        pick("Subject teacher", Icons.menu_book_rounded, roleType == 'subject_teacher', () {
+                          setModalState(() {
+                            roleType = 'subject_teacher';
+                            selectedSubject = null;
+                            selectedClassesForSubject.clear();
+                          });
+                        }),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
                     if (roleType == 'class_teacher') ...[
-                      Text(
-                        "Assign Class",
-                        style: TextStyle(
-                          color: TD.muted(isDark),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.05)
-                              : Colors.grey[50],
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: TD.line(isDark),
-                          ),
-                        ),
-                        child: DropdownButtonFormField<String>(
-                          dropdownColor: cardColor,
-                          initialValue: selectedClass,
-                          hint: const Text("Select Class"),
-                          isExpanded: true,
-                          items: _activeClasses
-                              .map(
-                                (c) =>
-                                    DropdownMenuItem(value: c, child: Text(c)),
-                              )
-                              .toList(),
-                          onChanged: (val) async {
-                            setModalState(() {
-                              selectedClass = val;
-                              isChecking = true;
-                              classTeacherError = null;
-                            });
-                            final takenBy = await _checkAvailability(
-                              val!,
-                              null,
-                            );
-                            setModalState(() {
-                              isChecking = false;
-                              if (takenBy != null) {
-                                classTeacherError = "Taken by $takenBy";
-                              }
-                            });
-                          },
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                          ),
-                        ),
+                      TDropdown<String>(
+                        label: "Class",
+                        icon: Icons.class_rounded,
+                        items: _activeClasses,
+                        value: selectedClass,
+                        onChanged: (val) async {
+                          if (val == null) return;
+                          setModalState(() {
+                            selectedClass = val;
+                            isChecking = true;
+                            classTeacherError = null;
+                          });
+                          final takenBy = await _checkAvailability(val, null);
+                          setModalState(() {
+                            isChecking = false;
+                            if (takenBy != null) classTeacherError = "$val already has a class teacher: $takenBy";
+                          });
+                        },
                       ),
                       if (isChecking)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: LinearProgressIndicator(minHeight: 2),
-                        ),
+                        LinearProgressIndicator(minHeight: 2, color: TD.ink(isDark), backgroundColor: TD.chip(isDark)),
                       if (classTeacherError != null)
+                        TNotice(classTeacherError!, tone: TTone.danger, icon: Icons.warning_amber_rounded),
+                    ],
+                    if (roleType == 'subject_teacher') ...[
+                      TDropdown<String>(
+                        label: "Subject",
+                        icon: Icons.menu_book_rounded,
+                        items: _activeSubjects,
+                        value: selectedSubject,
+                        onChanged: (val) {
+                          setModalState(() {
+                            selectedSubject = val;
+                            selectedClassesForSubject.clear();
+                            classAvailabilityStatus.clear();
+                          });
+                        },
+                      ),
+                      const TLabel("Classes"),
+                      if (selectedSubject == null)
+                        Text("Pick a subject first.", style: TD.u(isDark, size: 13.5))
+                      else if (validClasses.isEmpty)
+                        Text("No class offers this subject.", style: TextStyle(color: TD.danger(isDark), fontSize: 13.5))
+                      else
                         Container(
-                          margin: const EdgeInsets.only(top: 10),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
+                          constraints: const BoxConstraints(maxHeight: 260),
+                          decoration: BoxDecoration(color: TD.bg(isDark), borderRadius: BorderRadius.circular(20)),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListView(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.symmetric(vertical: 4),
                             children: [
-                              const Icon(
-                                Icons.warning_amber_rounded,
-                                color: Colors.red,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  classTeacherError!,
-                                  style: const TextStyle(
-                                    color: Colors.red,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                              for (final className in validClasses)
+                                CheckboxListTile(
+                                  title: Text(
+                                    className,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w500,
+                                      color: classAvailabilityStatus[className] != null ? TD.muted(isDark) : TD.ink(isDark),
+                                    ),
                                   ),
+                                  subtitle: classAvailabilityStatus[className] != null
+                                      ? Text(
+                                          classAvailabilityStatus[className]!,
+                                          style: TextStyle(color: TD.danger(isDark), fontSize: 12),
+                                        )
+                                      : null,
+                                  value: selectedClassesForSubject.contains(className),
+                                  onChanged: classAvailabilityStatus[className] != null &&
+                                          !selectedClassesForSubject.contains(className)
+                                      ? null
+                                      : (checked) async {
+                                          if (checked == true) {
+                                            final takenBy = await _checkAvailability(className, selectedSubject);
+                                            if (takenBy != null) {
+                                              setModalState(() => classAvailabilityStatus[className] = "Taken by $takenBy");
+                                            } else {
+                                              setModalState(() {
+                                                classAvailabilityStatus.remove(className);
+                                                selectedClassesForSubject.add(className);
+                                              });
+                                            }
+                                          } else {
+                                            setModalState(() {
+                                              selectedClassesForSubject.remove(className);
+                                              classAvailabilityStatus.remove(className);
+                                            });
+                                          }
+                                        },
                                 ),
-                              ),
                             ],
                           ),
                         ),
                     ],
-
-                    if (roleType == 'subject_teacher') ...[
-                      Text(
-                        "1. Select Subject",
-                        style: TextStyle(
-                          color: TD.muted(isDark),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.05)
-                              : Colors.grey[50],
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: TD.line(isDark),
-                          ),
-                        ),
-                        child: DropdownButtonFormField<String>(
-                          dropdownColor: cardColor,
-                          initialValue: selectedSubject,
-                          hint: const Text("Choose Subject"),
-                          isExpanded: true,
-                          items: _activeSubjects
-                              .map(
-                                (s) =>
-                                    DropdownMenuItem(value: s, child: Text(s)),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            setModalState(() {
-                              selectedSubject = val;
-                              selectedClassesForSubject.clear();
-                              classAvailabilityStatus.clear();
-                            });
-                          },
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        "2. Target Classes",
-                        style: TextStyle(
-                          color: TD.muted(isDark),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        height: 200,
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: TD.line(isDark),
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.02)
-                              : Colors.white,
-                        ),
-                        child: selectedSubject == null
-                            ? Center(
-                                child: Text(
-                                  "Select a subject first",
-                                  style: TextStyle(color: Colors.grey[400]),
-                                ),
-                              )
-                            : validClasses.isEmpty
-                            ? Center(
-                                child: Text(
-                                  "No classes offer this subject",
-                                  style: TextStyle(color: Colors.red[300]),
-                                ),
-                              )
-                            : ListView.separated(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
-                                ),
-                                separatorBuilder: (ctx, i) => Divider(
-                                  height: 1,
-                                  color: isDark
-                                      ? Colors.white10
-                                      : Colors.grey[100],
-                                ),
-                                itemCount: validClasses.length,
-                                itemBuilder: (ctx, index) {
-                                  final className = validClasses[index];
-                                  final errorMsg =
-                                      classAvailabilityStatus[className];
-                                  final isSelected = selectedClassesForSubject
-                                      .contains(className);
-
-                                  return CheckboxListTile(
-                                    title: Text(
-                                      className,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w500,
-                                        color: errorMsg != null
-                                            ? Colors.grey
-                                            : (TD.ink(isDark)),
-                                      ),
-                                    ),
-                                    subtitle: errorMsg != null
-                                        ? Text(
-                                            errorMsg,
-                                            style: const TextStyle(
-                                              color: Colors.red,
-                                              fontSize: 11,
-                                            ),
-                                          )
-                                        : null,
-                                    value: isSelected,
-                                    activeColor: primaryColor,
-                                    checkboxShape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    onChanged: errorMsg != null && !isSelected
-                                        ? null
-                                        : (checked) async {
-                                            if (checked == true) {
-                                              final takenBy =
-                                                  await _checkAvailability(
-                                                    className,
-                                                    selectedSubject,
-                                                  );
-                                              if (takenBy != null) {
-                                                setModalState(
-                                                  () =>
-                                                      classAvailabilityStatus[className] =
-                                                          "Taken by $takenBy",
-                                                );
-                                              } else {
-                                                setModalState(() {
-                                                  classAvailabilityStatus
-                                                      .remove(className);
-                                                  selectedClassesForSubject.add(
-                                                    className,
-                                                  );
-                                                });
-                                              }
-                                            } else {
-                                              setModalState(() {
-                                                selectedClassesForSubject
-                                                    .remove(className);
-                                                classAvailabilityStatus.remove(
-                                                  className,
-                                                );
-                                              });
-                                            }
-                                          },
-                                  );
-                                },
-                              ),
-                      ),
-                    ],
-                    const SizedBox(height: 30),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 55,
-                      child: ElevatedButton(
-                        onPressed: (isChecking || classTeacherError != null)
-                            ? null
-                            : () {
-                                if (roleType == 'class_teacher') {
-                                  if (selectedClass == null) return;
-                                  _saveAssignments([selectedClass!], null);
-                                } else {
-                                  if (selectedSubject == null ||
-                                      selectedClassesForSubject.isEmpty) {
-                                    return;
-                                  }
-                                  _saveAssignments(
-                                    selectedClassesForSubject,
-                                    selectedSubject,
-                                  );
-                                }
-                                Navigator.pop(context);
-                              },
-                        style: ElevatedButton.styleFrom(),
-                        child: const Text(
-                          "AUTHORIZE ROLE",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                      ),
+                    const SizedBox(height: 20),
+                    TButton(
+                      "Assign role",
+                      icon: Icons.check_rounded,
+                      onPressed: (isChecking || classTeacherError != null)
+                          ? null
+                          : () {
+                              if (roleType == 'class_teacher') {
+                                if (selectedClass == null) return;
+                                _saveAssignments([selectedClass!], null);
+                              } else {
+                                if (selectedSubject == null || selectedClassesForSubject.isEmpty) return;
+                                _saveAssignments(selectedClassesForSubject, selectedSubject);
+                              }
+                              Navigator.pop(context);
+                            },
                     ),
                   ],
                 ),
@@ -809,60 +607,6 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
           },
         );
       },
-    );
-  }
-
-  Widget _buildRoleCard(
-    String title,
-    IconData icon,
-    bool isSelected,
-    bool isDark,
-    Color primaryColor,
-    VoidCallback onTap,
-  ) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? primaryColor.withValues(alpha: 0.1)
-                : (isDark
-                      ? Colors.white.withValues(alpha: 0.02)
-                      : Colors.white),
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(
-              color: isSelected
-                  ? primaryColor
-                  : (TD.line(isDark)),
-              width: isSelected ? 2 : 1,
-            ),
-          ),
-          child: Column(
-            children: [
-              Icon(
-                icon,
-                color: isSelected ? primaryColor : Colors.grey,
-                size: 28,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: isSelected
-                      ? primaryColor
-                      : (TD.muted(isDark)),
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -913,78 +657,38 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
     }
   }
 
-  // 🚨 UI FIX: Security check added to require typing "CONFIRM"
   Future<void> _deleteStaffProfile() async {
     String confirmText = "";
 
-    bool confirm =
-        await showDialog(
+    final bool confirm = await showDialog<bool>(
           context: context,
           builder: (ctx) => StatefulBuilder(
-            builder: (ctx, setS) => AlertDialog(
-              title: const Row(
-                children: [
-                  Icon(Icons.person_off_rounded, color: Colors.red),
-                  SizedBox(width: 10),
-                  Text(
-                    "Remove Staff?",
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    "Are you sure you want to remove ${widget.staffData['full_name']}? This will revoke their access to the app.",
-                  ),
-                  const SizedBox(height: 15),
-                  TextField(
-                    onChanged: (val) => setS(() => confirmText = val),
-                    textCapitalization: TextCapitalization.characters,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: "Type CONFIRM to continue",
-                      labelStyle: TextStyle(color: Colors.red.shade300),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: Colors.red,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+            builder: (ctx, setS) => TDialog(
+              icon: Icons.person_off_rounded,
+              danger: true,
+              title: "Remove ${widget.staffData['full_name'] ?? 'this staff member'}?",
+              message: "They lose access to the app straight away. Type CONFIRM to continue.",
+              content: TextField(
+                onChanged: (val) => setS(() => confirmText = val),
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                decoration: const InputDecoration(hintText: "Type CONFIRM"),
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text(
-                    "CANCEL",
-                    style: TextStyle(color: Colors.grey),
+                Expanded(
+                  child: TButton("Cancel", secondary: true, height: 52, onPressed: () => Navigator.pop(ctx, false)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TButton(
+                    "Remove",
+                    danger: true,
+                    height: 52,
+                    onPressed: confirmText.trim().toUpperCase() == "CONFIRM" ? () => Navigator.pop(ctx, true) : null,
                   ),
                 ),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                  onPressed: confirmText == "CONFIRM"
-                      ? () => Navigator.pop(ctx, true)
-                      : null,
-                  child: const Text(
-                    "CONFIRM",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],),
+              ],
+            ),
           ),
         ) ??
         false;
@@ -994,14 +698,8 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
     try {
       setState(() => _isLoading = true);
 
-      await _supabase
-          .from('staff_assignments')
-          .delete()
-          .eq('staff_id', widget.staffData['id']);
-      await _supabase
-          .from('profiles')
-          .delete()
-          .eq('id', widget.staffData['id']);
+      await _supabase.from('staff_assignments').delete().eq('staff_id', widget.staffData['id']);
+      await _supabase.from('profiles').delete().eq('id', widget.staffData['id']);
 
       if (mounted) {
         showSuccessDialog(
@@ -1014,372 +712,155 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
       }
     } catch (e) {
       setState(() => _isLoading = false);
-      showAuthErrorDialog(
-        "Failed to remove staff member. They might have active dependencies.",
-      );
+      showAuthErrorDialog("Failed to remove staff member. They might have active dependencies.");
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    // 🚨 UI FIX: Pure Material Matte Backgrounds globally applied
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
+    final bool isDark = TD.dark(context);
 
     final staff = widget.staffData;
-    final String fullName = staff['full_name'] ?? "Staff Member";
+    final String fullName = staff['full_name'] ?? "Staff member";
     final String rawRole = staff['role']?.toString().toLowerCase() ?? 'staff';
-    final String displayRole = staff['designation'] ?? rawRole.toUpperCase();
+    final String displayRole = staff['designation'] ?? (rawRole.isEmpty ? 'Staff' : rawRole[0].toUpperCase() + rawRole.substring(1));
     final String id = staff['id'].toString();
-    final String staffEmail = staff['email'] ?? 'No email available';
-
+    final String staffEmail = staff['email'] ?? 'No email';
     final bool isBursar = rawRole == 'bursar' || rawRole == 'finance';
-    Color roleBadgeColor = (isBursar) ? Colors.green : primaryColor;
+    final bool hasPhoto = _currentImagePath != null && PhotoStore.isUsable(_currentImagePath!);
 
-    Widget mainContent = SingleChildScrollView(
-      child: Column(
-        children: [
-          // 🚨 HEADER: Restored Student Profile look (Big centered avatar with border ring)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.only(top: 30, bottom: 30),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Hero(
-                  tag: 'staff_avatar_$id',
-                  child: GestureDetector(
-                    onTap: () {
-                      if (_currentImagePath != null &&
-                          PhotoStore.isUsable(_currentImagePath!)) {
-                        _showImagePreview(_currentImagePath!);
-                      } else {
-                        _pickImage().then((_) {
-                          if (_pickedFile != null) _saveQuickPhotoChange();
-                        });
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: roleBadgeColor.withValues(alpha: 0.3),
-                          width: 2,
-                        ),
-                      ),
-                      child: CircleAvatar(
-                        radius: 65,
-                        backgroundColor: roleBadgeColor.withValues(alpha: 0.1),
-                        backgroundImage:
-                            _currentImagePath != null &&
-                                PhotoStore.isUsable(_currentImagePath!)
-                            ? PhotoStore.image(_currentImagePath!)
-                            : null,
-                        child:
-                            _currentImagePath == null ||
-                                !PhotoStore.isUsable(_currentImagePath!)
-                            ? Center(
-                                child: Text(
-                                  fullName.isNotEmpty
-                                      ? fullName[0].toUpperCase()
-                                      : "?",
-                                  style: TextStyle(
-                                    fontSize: 40,
-                                    fontWeight: FontWeight.bold,
-                                    color: roleBadgeColor,
-                                  ),
+    return TPage(
+      title: "Staff profile",
+      children: [
+        TMaxWidth(
+          maxWidth: 640,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: isBursar ? TD.mint(isDark) : TD.purple(isDark),
+                  borderRadius: BorderRadius.circular(32),
+                ),
+                child: Column(
+                  children: [
+                    Hero(
+                      tag: 'staff_avatar_$id',
+                      child: GestureDetector(
+                        onTap: () {
+                          if (hasPhoto) {
+                            _showImagePreview(_currentImagePath!);
+                          } else {
+                            _pickImage().then((_) {
+                              if (_pickedFile != null) _saveQuickPhotoChange();
+                            });
+                          }
+                        },
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            TAvatar(imageUrl: hasPhoto ? _currentImagePath : null, name: fullName, size: 96),
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: TD.ink(isDark),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: isBursar ? TD.mint(isDark) : TD.purple(isDark), width: 3),
                                 ),
-                              )
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  fullName,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.5,
-                    color: textColor,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  displayRole,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.grey.shade500,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  staffEmail,
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  "Tap photo to preview or change",
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: primaryColor,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          if (isBursar) ...[
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 12,
-              ),
-              leading: const Icon(
-                Icons.account_balance_wallet_rounded,
-                size: 28,
-                color: Colors.green,
-              ),
-              title: Text(
-                "Financial Access",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: textColor,
-                ),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  "This staff member has full access to the Finance Centre to record payments and manage fee structures.",
-                  style: TextStyle(
-                    color: TD.muted(isDark),
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-          ] else ...[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 24, 24, 8),
-                  child: Text(
-                    "ACTIVE ROLES",
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.grey,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-
-                // 🚨 RESTORED: Assign New Role perfectly formatted as a native WhatsApp row
-                InkWell(
-                  onTap: _showAddResponsibilityModal,
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 8,
-                    ),
-                    leading: CircleAvatar(
-                      radius: 20,
-                      backgroundColor: primaryColor.withValues(alpha: 0.1),
-                      child: Icon(Icons.add_rounded, color: primaryColor),
-                    ),
-                    title: Text(
-                      "Assign New Role",
-                      style: TextStyle(
-                        color: primaryColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 80, right: 24),
-                  child: Divider(
-                    height: 1,
-                    color: TD.line(isDark),
-                  ),
-                ),
-
-                if (_isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(30),
-                    child: TridetaLoader(),
-                  )
-                else if (_myAssignments.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(40),
-                    child: Center(
-                      child: Text(
-                        "No classes or subjects assigned.",
-                        style: TextStyle(
-                          color: TD.faint(isDark),
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.zero,
-                    itemCount: _myAssignments.length,
-                    itemBuilder: (context, index) {
-                      final item = _myAssignments[index];
-                      final isClassTeacher = item['subject_assigned'] == null;
-
-                      return Column(
-                        children: [
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 4,
-                            ),
-                            leading: CircleAvatar(
-                              radius: 20,
-                              backgroundColor: isClassTeacher
-                                  ? Colors.orange.withValues(alpha: 0.1)
-                                  : primaryColor.withValues(alpha: 0.1),
-                              child: Icon(
-                                isClassTeacher
-                                    ? Icons.star_rounded
-                                    : Icons.menu_book_rounded,
-                                color: isClassTeacher
-                                    ? Colors.orange
-                                    : primaryColor,
-                                size: 18,
-                              ),
-                            ),
-                            title: Text(
-                              item['class_assigned'],
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: textColor,
-                              ),
-                            ),
-                            subtitle: Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                isClassTeacher
-                                    ? "Form Master"
-                                    : "${item['subject_assigned']} Teacher",
-                                style: TextStyle(
-                                  color: isClassTeacher
-                                      ? Colors.orange[700]
-                                      : Colors.grey[500],
-                                  fontSize: 13,
+                                child: Icon(
+                                  hasPhoto ? Icons.zoom_in_rounded : Icons.camera_alt_rounded,
+                                  size: 15,
+                                  color: TD.onInk(isDark),
                                 ),
                               ),
                             ),
-                            trailing: IconButton(
-                              icon: const Icon(
-                                Icons.remove_circle_outline_rounded,
-                                color: Colors.red,
-                              ),
-                              onPressed: () => _deleteAssignment(item['id']),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 80, right: 24),
-                            child: Divider(
-                              height: 1,
-                              color: TD.line(isDark),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                const SizedBox(height: 24),
-              ],
-            ),
-          ],
-
-          // 🚨 RESTORED: Remove Staff Member perfectly placed at the bottom
-          InkWell(
-            onTap: _deleteStaffProfile,
-            child: const ListTile(
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 12,
-              ),
-              leading: Icon(
-                Icons.delete_outline_rounded,
-                color: Colors.red,
-                size: 28,
-              ),
-              title: Text(
-                "Remove Staff Member",
-                style: TextStyle(
-                  color: Colors.red,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 40),
-        ],
-      ),
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Staff Profile",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      // 🚨 SHAPE-SHIFTER: LayoutBuilder
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            // 💻 DESKTOP LAYOUT (Constrained Center Column)
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border(
-                      left: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                      right: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  child: mainContent,
+                    const SizedBox(height: 14),
+                    Text(fullName, textAlign: TextAlign.center, style: TD.h(isDark, size: 22)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        TPill(displayRole, small: true),
+                        TPill(staffEmail, small: true, leading: const Icon(Icons.mail_outline_rounded, size: 14)),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            );
-          } else {
-            // 📱 MOBILE LAYOUT
-            return mainContent;
-          }
-        },
-      ),
+              if (isBursar) ...[
+                const TLabel("Access"),
+                TCard(
+                  icon: Icons.account_balance_wallet_rounded,
+                  title: "Finance access",
+                  subtitle: "Can record payments and view fees in the Finance Centre.",
+                ),
+              ] else ...[
+                const TLabel("Classes and subjects"),
+                TGroup(
+                  children: [
+                    TRow(
+                      leading: TChip(icon: Icons.add_rounded, size: 44, background: TD.yellow(isDark)),
+                      title: "Assign a role",
+                      subtitle: "Class teacher or subject teacher",
+                      chevron: true,
+                      onTap: _showAddResponsibilityModal,
+                    ),
+                    if (_isLoading)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(isDark))),
+                      )
+                    else if (_myAssignments.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Text("No class or subject yet.", textAlign: TextAlign.center, style: TD.u(isDark)),
+                      )
+                    else
+                      for (final item in _myAssignments)
+                        TRow(
+                          leading: TChip(
+                            icon: item['subject_assigned'] == null ? Icons.star_rounded : Icons.menu_book_rounded,
+                            size: 44,
+                            background: item['subject_assigned'] == null ? TD.mint(isDark) : TD.blue(isDark),
+                          ),
+                          title: item['class_assigned'],
+                          subtitle: item['subject_assigned'] == null ? "Class teacher" : "${item['subject_assigned']} teacher",
+                          trailing: TRoundButton(
+                            icon: Icons.remove_rounded,
+                            tooltip: "Remove role",
+                            color: TD.danger(isDark),
+                            background: TD.red(isDark),
+                            size: 38,
+                            onTap: () => _deleteAssignment(item['id']),
+                          ),
+                        ),
+                  ],
+                ),
+              ],
+              const TLabel("Danger zone"),
+              TCard(
+                color: TD.red(isDark),
+                leading: TChip(icon: Icons.person_off_rounded, size: 44, color: TD.danger(isDark)),
+                title: "Remove staff member",
+                titleColor: TD.danger(isDark),
+                subtitle: "Takes away their access to the app.",
+                onTap: _deleteStaffProfile,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

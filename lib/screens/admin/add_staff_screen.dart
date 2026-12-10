@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/main.dart'; // To access isInteractingWithSystem
 
 class AddStaffScreen extends StatefulWidget {
@@ -102,19 +102,19 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
 
     if (val.length < 6) {
       _passwordStrength = "Too short (Min 6 characters)";
-      _strengthColor = Colors.red;
+      _strengthColor = TD.danger(TD.dark(context));
     } else if (!hasLetters || !hasNumbers) {
       _passwordStrength = "Weak (Add letters & numbers)";
-      _strengthColor = Colors.orange;
+      _strengthColor = TD.warning(TD.dark(context));
     } else if (hasLetters && hasNumbers && !hasSpecial && val.length >= 6) {
       _passwordStrength = "Good Password";
-      _strengthColor = primaryColor;
+      _strengthColor = TD.info(TD.dark(context));
     } else if (hasLetters && hasNumbers && hasSpecial && val.length >= 8) {
       _passwordStrength = "Strong Password";
-      _strengthColor = Colors.green;
+      _strengthColor = TD.success(TD.dark(context));
     } else {
       _passwordStrength = "Good Password";
-      _strengthColor = primaryColor;
+      _strengthColor = TD.info(TD.dark(context));
     }
 
     setState(() {});
@@ -217,350 +217,151 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
-    Color subTextColor = TD.muted(isDark);
-    Color fieldBgColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
-
+    final bool isDark = TD.dark(context);
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Register Staff",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          bool isDesktop = constraints.maxWidth > 800;
-          if (isDesktop) {
-            // 💻 DESKTOP LAYOUT
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 20),
-                  decoration: BoxDecoration(
-                    color: fieldBgColor,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: TD.line(isDark),
-                    ),),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: _buildFormContent(
-                      isDark,
-                      primaryColor,
-                      textColor,
-                      subTextColor,
-                      isDesktop,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          } else {
-            // 📱 MOBILE LAYOUT
-            return _buildFormContent(
-              isDark,
-              primaryColor,
-              textColor,
-              subTextColor,
-              isDesktop,
-            );
-          }
-        },
-      ),
-    );
-  }
-
-  Widget _buildFormContent(
-    bool isDark,
-    Color primaryColor,
-    Color textColor,
-    Color subTextColor,
-    bool isDesktop,
-  ) {
-    return Form(
-      key: _formKey,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+      body: SafeArea(
+        bottom: false,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- HEADER PHOTO ---
-            Center(
-              child: Column(
-                children: [
-                  GestureDetector(
-                    onTap: _pickImage,
-                    child: CircleAvatar(
-                      radius: 60,
-                      backgroundColor: primaryColor.withValues(alpha: 0.1),
-                      backgroundImage: _webImage != null
-                          ? MemoryImage(_webImage!)
-                          : null,
-                      child: _webImage == null
-                          ? Icon(
-                              Icons.add_a_photo,
-                              size: 40,
-                              color: primaryColor,
-                            )
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    "Staff Photo",
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.grey,
-                    ),
-                  ),
-                ],
-              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(title: "Add staff"),
             ),
-            const SizedBox(height: 40),
-
-            // --- STAFF ROLE ---
-            _buildSectionTitle("Employment Information", Icons.work_outline),
-            const SizedBox(height: 15),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildDropdown(
-                    "Role",
-                    ['Teacher', 'Bursar'],
-                    _selectedRole,
-                    (v) => setState(() {
-                      _selectedRole = v!;
-                    }),
-                    isDark,
-                    primaryColor,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 15),
-            _buildTextField(
-              _designationController,
-              "Official Designation (e.g., Head of Science)",
-              Icons.badge_outlined,
-              isDark,
-              isRequired: false,
-            ),
-            const SizedBox(height: 30),
-
-            // --- PERSONAL DETAILS ---
-            _buildSectionTitle("Personal Details", Icons.person_outline),
-            const SizedBox(height: 15),
-
-            // 🚨 FIXED: Responsive Name Layout
-            if (isDesktop)
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildTextField(
-                      _firstNameController,
-                      "First Name",
-                      Icons.badge,
-                      isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 15),
-                  Expanded(
-                    child: _buildTextField(
-                      _lastNameController,
-                      "Last Name",
-                      null,
-                      isDark,
-                    ),
-                  ),
-                ],
-              )
-            else
-              Column(
-                children: [
-                  _buildTextField(
-                    _firstNameController,
-                    "First Name",
-                    Icons.badge,
-                    isDark,
-                  ),
-                  const SizedBox(height: 15),
-                  _buildTextField(
-                    _lastNameController,
-                    "Last Name",
-                    Icons.badge_outlined,
-                    isDark,
-                  ),
-                ],
-              ),
-
-            const SizedBox(height: 15),
-            _buildTextField(
-              _phoneController,
-              "Phone Number",
-              Icons.phone_outlined,
-              isDark,
-              isNumber: true,
-            ),
-            const SizedBox(height: 30),
-
-            // --- AUTH DETAILS ---
-            _buildSectionTitle("System Access", Icons.security_outlined),
-            const SizedBox(height: 15),
-            _buildTextField(
-              _emailController,
-              "Email Address",
-              Icons.email_outlined,
-              isDark,
-              isEmail: true,
-            ),
-            const SizedBox(height: 15),
-
-            // PASSWORD
-            TextFormField(
-              controller: _passwordController,
-              obscureText: _isObscure1,
-              onChanged: (val) => _checkPasswordStrength(val, primaryColor),
-              validator: (v) {
-                if (v!.isEmpty) return "Required";
-                if (v.length < 6) return "Min 6 characters";
-                return null;
-              },
-              decoration: InputDecoration(
-                labelText: "Create Password",
-                prefixIcon: const Icon(Icons.lock_outline, color: Colors.grey),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _isObscure1 ? Icons.visibility_off : Icons.visibility,
-                    color: Colors.grey,
-                  ),
-                  onPressed: () => setState(() => _isObscure1 = !_isObscure1),
-                ),
-                filled: true,
-                fillColor: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.grey[50],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(
-                    color: TD.line(isDark),
-                  ),
-                ),
-              ),
-            ),
-            if (_passwordStrength.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8, left: 10),
-                child: Text(
-                  _passwordStrength,
-                  style: TextStyle(
-                    color: _strengthColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 15),
-
-            // CONFIRM PASSWORD
-            TextFormField(
-              controller: _confirmPasswordController,
-              obscureText: _isObscure2,
-              onChanged: _checkMatch,
-              validator: (v) => v!.isEmpty ? "Required" : null,
-              decoration: InputDecoration(
-                labelText: "Confirm Password",
-                prefixIcon: const Icon(Icons.lock_outline, color: Colors.grey),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _isObscure2 ? Icons.visibility_off : Icons.visibility,
-                    color: Colors.grey,
-                  ),
-                  onPressed: () => setState(() => _isObscure2 = !_isObscure2),
-                ),
-                filled: true,
-                fillColor: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.grey[50],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(
-                    color: TD.line(isDark),
-                  ),
-                ),
-              ),
-            ),
-            if (!_passwordsMatch && _confirmPasswordController.text.isNotEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 8, left: 10),
-                child: Text(
-                  "Passwords do not match",
-                  style: TextStyle(
-                    color: Colors.red,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-
-            const SizedBox(height: 50),
-
-            // --- SUBMIT ---
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(),
-                onPressed: _isLoading ? null : _saveStaff,
-                child: _isLoading
-                    ? const TridetaLoader()
-                    : const Text(
-                        "REGISTER STAFF",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.5,
-                        ),
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+                  children: [
+                    TMaxWidth(
+                      maxWidth: 680,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _formChildren(isDark),
                       ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 50),
           ],
         ),
       ),
     );
   }
 
-  // --- HELPERS ---
-
-  Widget _buildSectionTitle(String title, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, color: Colors.grey, size: 20),
-        const SizedBox(width: 8),
-        Text(
-          title.toUpperCase(),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.grey,
-            letterSpacing: 1.2,
-            fontSize: 12,
+  List<Widget> _formChildren(bool isDark) {
+    final bool wide = MediaQuery.of(context).size.width > 700;
+    return [
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(color: TD.purple(isDark), borderRadius: BorderRadius.circular(32)),
+        child: Row(
+          children: [
+            GestureDetector(
+              onTap: _pickImage,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  TAvatar(
+                    name: _firstNameController.text.isEmpty ? "+" : _firstNameController.text,
+                    image: _webImage != null ? MemoryImage(_webImage!) : null,
+                    size: 76,
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: TD.ink(isDark),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: TD.purple(isDark), width: 3),
+                      ),
+                      child: Icon(Icons.camera_alt_rounded, size: 14, color: TD.onInk(isDark)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("Staff photo", style: TD.t(isDark).copyWith(fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text("Tap to add a clear face photo. It appears on their staff ID.", style: TD.u(isDark, size: 13)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const TLabel("Job"),
+      TDropdown<String>(
+        label: "Role",
+        icon: Icons.work_outline_rounded,
+        items: const ['Teacher', 'Bursar'],
+        value: _selectedRole,
+        onChanged: (v) => setState(() => _selectedRole = v!),
+      ),
+      _buildTextField(_designationController, "Title (e.g. Head of Science)", Icons.badge_outlined, isDark, isRequired: false),
+      const TLabel("Personal details"),
+      TFieldPair(
+        minFieldWidth: wide ? 200 : 10000,
+        first: _buildTextField(_firstNameController, "First name", Icons.person_outline_rounded, isDark),
+        second: _buildTextField(_lastNameController, "Last name", Icons.person_outline_rounded, isDark),
+      ),
+      _buildTextField(_phoneController, "Phone number", Icons.phone_outlined, isDark, isNumber: true),
+      const TLabel("Sign-in"),
+      _buildTextField(_emailController, "Email address", Icons.email_outlined, isDark, isEmail: true),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextFormField(
+          controller: _passwordController,
+          obscureText: _isObscure1,
+          onChanged: (val) => _checkPasswordStrength(val, TD.ink(isDark)),
+          validator: (v) {
+            if (v!.isEmpty) return "Required";
+            if (v.length < 6) return "Use at least 6 characters";
+            return null;
+          },
+          decoration: InputDecoration(
+            labelText: "Password",
+            prefixIcon: const Icon(Icons.lock_outline_rounded),
+            suffixIcon: IconButton(
+              icon: Icon(_isObscure1 ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+              onPressed: () => setState(() => _isObscure1 = !_isObscure1),
+            ),
+            helperText: _passwordStrength.isEmpty ? null : _passwordStrength,
+            helperStyle: TextStyle(color: _strengthColor, fontWeight: FontWeight.w600),
           ),
         ),
-      ],
-    );
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextFormField(
+          controller: _confirmPasswordController,
+          obscureText: _isObscure2,
+          onChanged: _checkMatch,
+          validator: (v) => v!.isEmpty ? "Required" : null,
+          decoration: InputDecoration(
+            labelText: "Confirm password",
+            prefixIcon: const Icon(Icons.lock_outline_rounded),
+            suffixIcon: IconButton(
+              icon: Icon(_isObscure2 ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+              onPressed: () => setState(() => _isObscure2 = !_isObscure2),
+            ),
+            helperText: (!_passwordsMatch && _confirmPasswordController.text.isNotEmpty) ? "Passwords do not match" : null,
+            helperStyle: TextStyle(color: TD.danger(isDark), fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
+      TButton("Add staff", icon: Icons.person_add_alt_1_rounded, loading: _isLoading, onPressed: _isLoading ? null : _saveStaff),
+    ];
   }
 
   Widget _buildTextField(
@@ -572,83 +373,15 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
     bool isEmail = false,
     bool isNumber = false,
   }) {
-    return TextFormField(
-      controller: ctrl,
-      textCapitalization: (isEmail || isNumber)
-          ? TextCapitalization.none
-          : TextCapitalization.words,
-      keyboardType: isEmail
-          ? TextInputType.emailAddress
-          : (isNumber ? TextInputType.phone : TextInputType.text),
-      inputFormatters: isNumber
-          ? [FilteringTextInputFormatter.digitsOnly]
-          : null,
-      validator: isRequired
-          ? (v) => v!.trim().isEmpty ? "Required field" : null
-          : null,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: icon != null ? Icon(icon, color: Colors.grey) : null,
-        filled: true,
-        fillColor: isDark
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.grey[50],
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(
-            color: TD.line(isDark),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDropdown(
-    String hint,
-    List<String> items,
-    String? value,
-    Function(String?) onChanged,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey[50],
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: TD.line(isDark),
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          hint: Padding(
-            padding: const EdgeInsets.only(left: 15),
-            child: Text(hint, style: const TextStyle(color: Colors.grey)),
-          ),
-          icon: Padding(
-            padding: const EdgeInsets.only(right: 15),
-            child: Icon(Icons.arrow_drop_down, color: primaryColor),
-          ),
-          items: items
-              .map(
-                (e) => DropdownMenuItem(
-                  value: e,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 15),
-                    child: Text(e),
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
-          dropdownColor: TD.card(isDark),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        controller: ctrl,
+        textCapitalization: (isEmail || isNumber) ? TextCapitalization.none : TextCapitalization.words,
+        keyboardType: isEmail ? TextInputType.emailAddress : (isNumber ? TextInputType.phone : TextInputType.text),
+        inputFormatters: isNumber ? [FilteringTextInputFormatter.digitsOnly] : null,
+        validator: isRequired ? (v) => v!.trim().isEmpty ? "Required" : null : null,
+        decoration: InputDecoration(labelText: label, prefixIcon: icon != null ? Icon(icon) : null),
       ),
     );
   }

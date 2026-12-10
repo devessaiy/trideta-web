@@ -1,7 +1,7 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb and Uint8List
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -183,220 +183,93 @@ class _SchoolProfileScreenState extends State<SchoolProfileScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color cardColor = TD.card(isDark);
+    final bool isDark = TD.dark(context);
+    if (_isLoading) return const TLoading(title: "School profile");
 
-    // 🚨 DYNAMIC COLOR INJECTION
-    Color tridetaBlue = Theme.of(context).primaryColor;
+    final ImageProvider? logo = _webImage != null
+        ? MemoryImage(_webImage!)
+        : (_currentLogoUrl != null ? PhotoStore.image(_currentLogoUrl!) : null);
 
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: const Center(child: TridetaLoader()),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "School Profile",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            // --- LOGO PICKER SECTION ---
-            Center(
-              child: Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  GestureDetector(
-                    onTap: _pickImage,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        shape: BoxShape.circle,),
-                      child: CircleAvatar(
-                        radius: 60,
-                        backgroundColor: tridetaBlue.withValues(alpha: 0.05),
-                        backgroundImage: _webImage != null
-                            ? MemoryImage(_webImage!)
-                            : (_currentLogoUrl != null
-                                      ? PhotoStore.image(_currentLogoUrl!)
-                                      : null),
-                        child: (_webImage == null && _currentLogoUrl == null)
-                            ? Icon(
-                                Icons.school_rounded,
-                                color: tridetaBlue.withValues(alpha: 0.5),
-                                size: 50,
-                              )
-                            : null,
+    return TPage(
+      title: "School profile",
+      bottom: TButton("Save changes", icon: Icons.check_rounded, loading: _isSaving, onPressed: _isSaving ? null : _saveProfile),
+      children: [
+        TMaxWidth(
+          maxWidth: 640,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: TD.blue(isDark), borderRadius: BorderRadius.circular(32)),
+                child: Row(
+                  children: [
+                    GestureDetector(
+                      onTap: _pickImage,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          TAvatar(name: _nameController.text.isEmpty ? "S" : _nameController.text, image: logo, size: 80),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: TD.ink(isDark),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: TD.blue(isDark), width: 3),
+                              ),
+                              child: Icon(Icons.camera_alt_rounded, size: 14, color: TD.onInk(isDark)),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  // Camera Icon Badge
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: tridetaBlue,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: bgColor, width: 3),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("School logo", style: TD.t(isDark).copyWith(fontSize: 16)),
+                          const SizedBox(height: 4),
+                          Text("Tap to change. It appears on report cards, receipts and IDs.", style: TD.u(isDark, size: 13)),
+                        ],
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.camera_alt_rounded,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 15),
-            const Text(
-              "Tap to update School Logo",
-              style: TextStyle(color: Colors.grey, fontSize: 12),
-            ),
-            const SizedBox(height: 40),
-
-            // --- FORM SECTION ---
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: TD.line(isDark),
+                  ],
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildSectionLabel("OFFICIAL IDENTITY", isDark, tridetaBlue),
-                  TextField(
-                    controller: _nameController,
-                    textCapitalization: TextCapitalization.words,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                    decoration: _inputStyle(
-                      "School Name",
-                      Icons.account_balance_rounded,
-                      isDark,
-                      tridetaBlue,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  _buildSectionLabel("CONTACT & LOCATION", isDark, tridetaBlue),
-                  // 🚨 NEW: Official Email Field
-                  TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: _inputStyle(
-                      "Official Email",
-                      Icons.email_rounded,
-                      isDark,
-                      tridetaBlue,
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-
-                  // 🚨 NEW: Contact Phone Field
-                  TextField(
-                    controller: _phoneController,
-                    keyboardType: TextInputType.phone,
-                    decoration: _inputStyle(
-                      "Contact Phone",
-                      Icons.phone_rounded,
-                      isDark,
-                      tridetaBlue,
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-
-                  TextField(
-                    controller: _addressController,
-                    textCapitalization: TextCapitalization.words,
-                    maxLines: 3,
-                    decoration: _inputStyle(
-                      "Physical Address",
-                      Icons.location_on_rounded,
-                      isDark,
-                      tridetaBlue,
-                    ),
-                  ),
-                ],
+              const TLabel("School name"),
+              TextField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: "School name", prefixIcon: Icon(Icons.account_balance_rounded)),
               ),
-            ),
-            const SizedBox(height: 40),
-
-            // --- SAVE BUTTON ---
-            SizedBox(
-              width: double.infinity,
-              height: 60,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(),
-                onPressed: _isSaving ? null : _saveProfile,
-                icon: _isSaving
-                    ? const SizedBox()
-                    : const Icon(
-                        Icons.cloud_upload_rounded,
-                        ),
-                label: _isSaving
-                    ? const TridetaLoader()
-                    : const Text(
-                        "SAVE PROFILE CHANGES",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
+              const TLabel("Contact and address"),
+              TextField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: "Official email", prefixIcon: Icon(Icons.email_outlined)),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: "Phone", prefixIcon: Icon(Icons.phone_outlined)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _addressController,
+                textCapitalization: TextCapitalization.words,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: "Address", prefixIcon: Icon(Icons.location_on_outlined)),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-  }
-
-  // 🚨 Passed the dynamic color down to the helpers
-  Widget _buildSectionLabel(String text, bool isDark, Color tridetaBlue) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10, left: 4),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontWeight: FontWeight.w800,
-          color: tridetaBlue,
-          fontSize: 11,
-          letterSpacing: 1.2,
-        ),
-      ),
-    );
-  }
-
-  InputDecoration _inputStyle(
-    String label,
-    IconData icon,
-    bool isDark,
-    Color tridetaBlue,
-  ) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: Icon(icon, color: tridetaBlue, size: 20),
-      filled: true,
-      fillColor: isDark
-          ? Colors.white.withValues(alpha: 0.03)
-          : Colors.grey[50],
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide.none,
-      ),
+      ],
     );
   }
 }

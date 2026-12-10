@@ -1,45 +1,37 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 // ===========================================================================
-// 🚨 SHARED INPUT STYLING
+// SHARED INPUT STYLING (the app theme supplies the fill and shape)
 // ===========================================================================
-InputDecoration buildConfigInputStyle(
-  String label,
-  IconData icon,
-  bool isDark,
-  Color primaryColor,
-) {
-  return InputDecoration(
-    labelText: label,
-    labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-    prefixIcon: Icon(icon, color: primaryColor, size: 18),
-    filled: true,
-    fillColor: isDark
-        ? Colors.white.withValues(alpha: 0.03)
-        : Colors.grey.shade50,
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide.none,
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(
-        color: TD.line(isDark),
-      ),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(
-        color: primaryColor.withValues(alpha: 0.5),
-        width: 2,
-      ),
-    ),
-  );
+InputDecoration buildConfigInputStyle(String label, IconData icon, bool isDark, Color primaryColor) {
+  return InputDecoration(labelText: label, prefixIcon: Icon(icon, size: 20));
+}
+
+/// Title row at the top of a setup panel.
+class _PanelTitle extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Widget? trailing;
+  const _PanelTitle({required this.icon, required this.title, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    return Row(
+      children: [
+        TChip(icon: icon, size: 40),
+        const SizedBox(width: 12),
+        Expanded(child: Text(title, style: TD.t(d).copyWith(fontSize: 16))),
+        ?trailing,
+      ],
+    );
+  }
 }
 
 // ===========================================================================
-// 🚨 CLASSES MANAGEMENT PANEL
+// CLASSES PANEL
 // ===========================================================================
 class ClassesPanel extends StatelessWidget {
   final List<Map<String, dynamic>> classes;
@@ -65,163 +57,70 @@ class ClassesPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color cardColor = TD.card(isDark);
-
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: TD.line(isDark),
-          width: 1.5,
-        ),),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: primaryColor.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.school_rounded,
-                  color: primaryColor,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                "Manage Classes",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
+          const _PanelTitle(icon: Icons.school_rounded, title: "Classes"),
+          const SizedBox(height: 4),
+          Text("Drag to set the class order. Promotion follows this order.", style: TD.u(isDark, size: 12.5)),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: classController,
                   textCapitalization: TextCapitalization.characters,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                  decoration: buildConfigInputStyle(
-                    "Add new class",
-                    Icons.add_business_rounded,
-                    isDark,
-                    primaryColor,
-                  ),
+                  decoration: buildConfigInputStyle("New class (e.g. JSS 1)", Icons.add_business_rounded, isDark, primaryColor),
                   onSubmitted: (_) => onAddClass(),
                 ),
               ),
-              const SizedBox(width: 12),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.all(16),),
-                onPressed: onAddClass,
-                child: const Icon(Icons.add_rounded),
+              const SizedBox(width: 10),
+              TRoundButton(
+                icon: Icons.add_rounded,
+                size: 54,
+                background: TD.ink(isDark),
+                color: TD.onInk(isDark),
+                tooltip: "Add class",
+                onTap: onAddClass,
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 14),
           Expanded(
             child: classes.isEmpty
-                ? const Center(
-                    child: Text(
-                      "No classes configured.",
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  )
+                ? const TEmpty(icon: Icons.school_outlined, title: "No classes yet", message: "Add your first class above.")
                 : ReorderableListView.builder(
                     itemCount: classes.length,
                     onReorder: onReorder,
+                    padding: const EdgeInsets.only(bottom: 20),
                     itemBuilder: (ctx, i) {
-                      var cls = classes[i];
-
-                      Map<String, dynamic> promoCriteria =
-                          cls['promotion_criteria'] ?? {};
-                      List<dynamic> coreSubs =
-                          promoCriteria['core_subjects'] ?? [];
-                      bool hasCoreRules = coreSubs.isNotEmpty;
-
+                      final cls = classes[i];
+                      final Map<String, dynamic> promo = cls['promotion_criteria'] ?? {};
+                      final List<dynamic> coreSubs = promo['core_subjects'] ?? [];
                       return Container(
                         key: ValueKey(cls['name']),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.02)
-                              : Colors.grey.shade50,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: TD.line(isDark),
-                          ),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          title: Row(
-                            children: [
-                              Text(
-                                cls['name'],
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              if (hasCoreRules) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.redAccent.withValues(
-                                      alpha: 0.1,
-                                    ),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Icon(
-                                    Icons.rule_folder_rounded,
-                                    color: Colors.redAccent,
-                                    size: 12,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          leading: Icon(
-                            Icons.drag_indicator_rounded,
-                            color: Colors.grey.shade400,
-                            size: 20,
-                          ),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(color: TD.card(isDark), borderRadius: BorderRadius.circular(20)),
+                        child: TRow(
+                          leading: Icon(Icons.drag_indicator_rounded, color: TD.muted(isDark)),
+                          title: cls['name'],
+                          subtitle: coreSubs.isEmpty
+                              ? "Pass mark ${promo['pass_mark'] ?? 40}%"
+                              : "Pass mark ${promo['pass_mark'] ?? 40}% · ${coreSubs.length} must-pass subject${coreSubs.length == 1 ? '' : 's'}",
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.settings_rounded,
-                                  size: 18,
-                                  color: Colors.blue,
-                                ),
-                                onPressed: () => onEditClass(cls),
-                                tooltip: "Configure",
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 18,
-                                  color: Colors.redAccent,
-                                ),
-                                onPressed: () => onRemoveClass(cls),
+                              TRoundButton(icon: Icons.tune_rounded, size: 38, tooltip: "Configure", onTap: () => onEditClass(cls)),
+                              const SizedBox(width: 6),
+                              TRoundButton(
+                                icon: Icons.delete_outline_rounded,
+                                size: 38,
+                                tooltip: "Remove",
+                                background: TD.red(isDark),
+                                color: TD.danger(isDark),
+                                onTap: () => onRemoveClass(cls),
                               ),
                             ],
                           ),
@@ -237,7 +136,7 @@ class ClassesPanel extends StatelessWidget {
 }
 
 // ===========================================================================
-// 🚨 SUBJECTS MANAGEMENT PANEL
+// SUBJECTS PANEL
 // ===========================================================================
 class SubjectsPanel extends StatelessWidget {
   final List<Map<String, dynamic>> classes;
@@ -274,265 +173,121 @@ class SubjectsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (classes.isEmpty) {
-      return const Center(
-        child: Text(
-          "Add a class first to manage subjects.",
-          style: TextStyle(color: Colors.grey),
-        ),
-      );
+      return const TEmpty(icon: Icons.library_books_outlined, title: "Add a class first", message: "Subjects belong to classes.");
     }
 
-    Color cardColor = TD.card(isDark);
-
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: TD.line(isDark),
-          width: 1.5,
-        ),),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: primaryColor.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.library_books_rounded,
-                      color: primaryColor,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    "Manage Subjects",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              if (classSubjects.isNotEmpty)
-                TextButton.icon(
-                  onPressed: onCopySubjects,
-                  icon: const Icon(Icons.copy_all_rounded, size: 18),
-                  label: const Text("Copy to..."),
-                  style: TextButton.styleFrom(
-                    textStyle: const TextStyle(fontWeight: FontWeight.bold),),
-                ),
-            ],
-          ),
-          const SizedBox(height: 20),
-
-          DropdownButtonFormField<String>(
-            initialValue: selectedClassName,
-            dropdownColor: TD.card(isDark),
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: TD.ink(isDark),
-              fontSize: 14,
-            ),
-            decoration: buildConfigInputStyle(
-              "Target Class",
-              Icons.filter_alt_rounded,
-              isDark,
-              primaryColor,
-            ),
-            items: classes
-                .map(
-                  (c) => DropdownMenuItem<String>(
-                    value: c['name'],
-                    child: Text(c['name']),
-                  ),
-                )
-                .toList(),
-            onChanged: onTargetClassChanged,
-          ),
-          const SizedBox(height: 15),
-
-          // 🚨 THE FIX: Stacked Layout to completely eliminate RenderFlex Overflows
-          Column(
-            children: [
-              TextField(
-                controller: subjectController,
-                textCapitalization: TextCapitalization.characters,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-                decoration: buildConfigInputStyle(
-                  "Add subject",
-                  Icons.add_task_rounded,
-                  isDark,
-                  primaryColor,
-                ),
-                onSubmitted: (_) => onAddSubject(),
-              ),
-              const SizedBox(height: 15),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: subjectType,
-                      dropdownColor: TD.card(isDark),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: TD.ink(isDark),
-                        fontSize: 13,
-                      ),
-                      isExpanded: true,
-                      decoration: buildConfigInputStyle(
-                        "Type",
-                        Icons.category_rounded,
-                        isDark,
-                        primaryColor,
-                      ),
-                      items: ['Compulsory', 'Elective']
-                          .map(
-                            (t) => DropdownMenuItem(value: t, child: Text(t)),
-                          )
-                          .toList(),
-                      onChanged: onSubjectTypeChanged,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.all(16),),
-                    onPressed: onAddSubject,
-                    child: const Icon(Icons.add_rounded),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 30),
-
-          Expanded(
-            child: selectedClassName == null
-                ? const Center(child: Text("Select a class to view subjects"))
-                : ListView(
-                    children: [
-                      _buildSubjectCategory("Compulsory", isDark, Colors.green),
-                      const SizedBox(height: 25),
-                      _buildSubjectCategory("Elective", isDark, Colors.orange),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSubjectCategory(String type, bool isDark, Color color) {
-    final subs = classSubjects
-        .where((s) => s['class_name'] == selectedClassName && s['type'] == type)
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
+        _PanelTitle(
+          icon: Icons.library_books_rounded,
+          title: "Subjects",
+          trailing: classSubjects.isNotEmpty
+              ? TPill("Copy to…", small: true, leading: const Icon(Icons.copy_all_rounded, size: 15), onTap: onCopySubjects)
+              : null,
+        ),
+        const SizedBox(height: 14),
+        TDropdown<String>(
+          label: "Class",
+          icon: Icons.class_rounded,
+          items: [for (final c in classes) c['name'].toString()],
+          value: selectedClassName,
+          onChanged: onTargetClassChanged,
+        ),
+        TextField(
+          controller: subjectController,
+          textCapitalization: TextCapitalization.characters,
+          decoration: buildConfigInputStyle("New subject", Icons.add_task_rounded, isDark, primaryColor),
+          onSubmitted: (_) => onAddSubject(),
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
-            Icon(
-              type == 'Compulsory'
-                  ? Icons.stars_rounded
-                  : Icons.star_border_rounded,
-              size: 14,
-              color: color,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              "$type Subjects",
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                color: Colors.grey.shade500,
-                letterSpacing: 1.2,
+            Expanded(
+              child: TSegmented(
+                labels: const ['Compulsory', 'Elective'],
+                index: subjectType == 'Elective' ? 1 : 0,
+                onChanged: (i) => onSubjectTypeChanged(i == 0 ? 'Compulsory' : 'Elective'),
               ),
+            ),
+            const SizedBox(width: 10),
+            TRoundButton(
+              icon: Icons.add_rounded,
+              size: 50,
+              background: TD.ink(isDark),
+              color: TD.onInk(isDark),
+              tooltip: "Add subject",
+              onTap: onAddSubject,
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        if (selectedClassName == null)
+          const TEmpty(icon: Icons.touch_app_outlined, title: "Pick a class to see its subjects")
+        else ...[
+          _buildSubjectCategory("Compulsory", isDark),
+          _buildSubjectCategory("Elective", isDark),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSubjectCategory(String type, bool isDark) {
+    final subs = classSubjects.where((s) => s['class_name'] == selectedClassName && s['type'] == type).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TLabel("$type · ${subs.length}"),
         if (subs.isEmpty)
-          Text(
-            "No $type subjects added.",
-            style: TextStyle(
-              fontStyle: FontStyle.italic,
-              color: Colors.grey.shade400,
-              fontSize: 13,
-            ),
-          )
+          Text("No $type subjects yet.".replaceFirst(type, type.toLowerCase()), style: TD.u(isDark, size: 13))
         else
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: subs.map((s) {
-              return InkWell(
-                onTap: () => onEditSubject(s),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.only(
-                    left: 14,
-                    right: 6,
-                    top: 6,
-                    bottom: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? color.withValues(alpha: 0.1)
-                        : color.withValues(alpha: 0.05),
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in subs)
+                Material(
+                  color: type == 'Compulsory' ? TD.mint(isDark) : TD.blue(isDark),
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: color.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        s['subject_name'],
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: TD.ink(isDark),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      InkWell(
-                        onTap: () => onRemoveSubject(s),
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: Colors.redAccent.withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
+                    onTap: () => onEditSubject(s),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(s['subject_name'], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: TD.ink(isDark))),
+                          const SizedBox(width: 6),
+                          InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => onRemoveSubject(s),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(color: TD.card(isDark), shape: BoxShape.circle),
+                              child: Icon(Icons.close_rounded, size: 13, color: TD.danger(isDark)),
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.close_rounded,
-                            size: 12,
-                            color: Colors.redAccent,
-                          ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              );
-            }).toList(),
+            ],
           ),
       ],
     );
   }
 }
 
+/// Cancel + primary pair for the setup dialogs.
+List<Widget> _dialogActions(BuildContext context, String label, VoidCallback onConfirm) => [
+  Expanded(child: TButton("Cancel", secondary: true, height: 52, onPressed: () => Navigator.pop(context))),
+  const SizedBox(width: 10),
+  Expanded(child: TButton(label, height: 52, onPressed: onConfirm)),
+];
+
 // ===========================================================================
-// 🚨 EDIT CLASS DIALOG (PROMOTION STANDARDS ONLY)
+// EDIT CLASS DIALOG (PROMOTION STANDARDS ONLY)
 // ===========================================================================
 class EditClassDialog extends StatefulWidget {
   final Map<String, dynamic> schoolClass;
@@ -580,173 +335,70 @@ class _EditClassDialogState extends State<EditClassDialog> {
 
   @override
   Widget build(BuildContext context) {
-
-    return AlertDialog(
-      title: const Text(
-        "Edit Class Configuration",
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: editController,
-              textCapitalization: TextCapitalization.characters,
-              decoration: buildConfigInputStyle(
-                "Class Name",
-                Icons.class_rounded,
-                widget.isDark,
-                widget.primaryColor,
+    final d = TD.dark(context);
+    return TDialog(
+      icon: Icons.tune_rounded,
+      title: "Class settings",
+      content: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.55),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: editController,
+                textCapitalization: TextCapitalization.characters,
+                decoration: buildConfigInputStyle("Class name", Icons.class_rounded, d, widget.primaryColor),
               ),
-            ),
-            const SizedBox(height: 25),
-
-            const Text(
-              "Academic Promotion Standards",
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: widget.isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: TD.line(widget.isDark),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const TLabel("Promotion"),
+              Row(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        "Minimum Pass Mark",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: widget.primaryColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          "${passMark.toInt()}%",
-                          style: TextStyle(
-                            color: widget.primaryColor,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Slider(
-                    value: passMark,
-                    min: 0,
-                    max: 100,
-                    divisions: 100,
-                    activeColor: widget.primaryColor,
-                    onChanged: (val) => setState(() => passMark = val),
-                  ),
-                  const SizedBox(height: 15),
-                  const Text(
-                    "Core Subjects (Must Pass)",
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  const SizedBox(height: 8),
-                  if (widget.availableSubjects.isEmpty)
-                    Text(
-                      "Add subjects to this class first to assign core requirements.",
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey.shade500,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    )
-                  else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: widget.availableSubjects.map((sub) {
-                        bool isCore = coreSubjects.contains(sub);
-                        return FilterChip(
-                          label: Text(
-                            sub,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isCore
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: isCore
-                                  ? Colors.white
-                                  : (TD.ink(widget.isDark)),
-                            ),
-                          ),
-                          selected: isCore,
-                          showCheckmark: false,
-                          selectedColor: Colors.redAccent,
-                          backgroundColor: TD.line(widget.isDark),
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                coreSubjects.add(sub);
-                              } else {
-                                coreSubjects.remove(sub);
-                              }
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
+                  Expanded(child: Text("Pass mark", style: TD.t(d).copyWith(fontSize: 14))),
+                  TTag("${passMark.toInt()}%", tone: TTone.info),
                 ],
               ),
-            ),
-          ],
+              Slider(
+                value: passMark,
+                min: 0,
+                max: 100,
+                divisions: 100,
+                onChanged: (val) => setState(() => passMark = val),
+              ),
+              Text("Must-pass subjects", style: TD.t(d).copyWith(fontSize: 14)),
+              const SizedBox(height: 8),
+              if (widget.availableSubjects.isEmpty)
+                Text("Add subjects to this class first.", style: TD.u(d, size: 12.5))
+              else
+                TMultiChips(
+                  options: widget.availableSubjects,
+                  selected: coreSubjects.toSet(),
+                  onToggle: (sub) => setState(() {
+                    if (coreSubjects.contains(sub)) {
+                      coreSubjects.remove(sub);
+                    } else {
+                      coreSubjects.add(sub);
+                    }
+                  }),
+                ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text(
-            "Cancel",
-            style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-          ),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(),
-          onPressed: () {
-            Navigator.pop(context, {
-              'newName': editController.text.trim().toUpperCase(),
-              'session': null,
-              'term': null,
-              'promo_criteria': {
-                'pass_mark': passMark.toInt(),
-                'core_subjects': coreSubjects,
-              },
-            });
-          },
-          child: const Text(
-            "Save Config",
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ),
-      ],);
+      actions: _dialogActions(context, "Save", () {
+        Navigator.pop(context, {
+          'newName': editController.text.trim().toUpperCase(),
+          'session': null,
+          'term': null,
+          'promo_criteria': {'pass_mark': passMark.toInt(), 'core_subjects': coreSubjects},
+        });
+      }),
+    );
   }
 }
 
 // ===========================================================================
-// 🚨 EDIT SUBJECT DIALOG
+// EDIT SUBJECT DIALOG
 // ===========================================================================
 class EditSubjectDialog extends StatefulWidget {
   final String initialName;
@@ -781,45 +433,22 @@ class _EditSubjectDialogState extends State<EditSubjectDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(
-        "Rename Subject",
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
+    return TDialog(
+      icon: Icons.edit_rounded,
+      title: "Rename subject",
       content: TextField(
         controller: editController,
         textCapitalization: TextCapitalization.characters,
         autofocus: true,
-        decoration: buildConfigInputStyle(
-          "Subject Name",
-          Icons.book_rounded,
-          widget.isDark,
-          widget.primaryColor,
-        ),
+        decoration: buildConfigInputStyle("Subject name", Icons.book_rounded, widget.isDark, widget.primaryColor),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text(
-            "Cancel",
-            style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-          ),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(),
-          onPressed: () =>
-              Navigator.pop(context, editController.text.trim().toUpperCase()),
-          child: const Text(
-            "Save",
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ),
-      ],);
+      actions: _dialogActions(context, "Save", () => Navigator.pop(context, editController.text.trim().toUpperCase())),
+    );
   }
 }
 
 // ===========================================================================
-// 🚨 COPY SUBJECTS DIALOG
+// COPY SUBJECTS DIALOG
 // ===========================================================================
 class CopySubjectsDialog extends StatefulWidget {
   final String sourceClassName;
@@ -844,81 +473,34 @@ class _CopySubjectsDialogState extends State<CopySubjectsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        "Copy Subjects to...",
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          color: widget.primaryColor,
-        ),
-      ),
-      content: SizedBox(
-        width: 300,
-        height: 300,
-        child: Column(
+    final d = TD.dark(context);
+    return TDialog(
+      icon: Icons.copy_all_rounded,
+      title: "Copy subjects",
+      message: "From ${widget.sourceClassName} to the classes you pick.",
+      content: Container(
+        constraints: const BoxConstraints(maxHeight: 300),
+        decoration: BoxDecoration(color: TD.bg(d), borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: ListView(
+          shrinkWrap: true,
           children: [
-            Text(
-              "Copying from ${widget.sourceClassName}",
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+            for (final cls in widget.availableClasses)
+              CheckboxListTile(
+                title: Text(cls, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: TD.ink(d))),
+                value: selectedTargets.contains(cls),
+                onChanged: (val) => setState(() {
+                  if (val == true) {
+                    selectedTargets.add(cls);
+                  } else {
+                    selectedTargets.remove(cls);
+                  }
+                }),
               ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: TD.line(widget.isDark),
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: ListView(
-                  children: widget.availableClasses.map((cls) {
-                    return CheckboxListTile(
-                      title: Text(
-                        cls,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      value: selectedTargets.contains(cls),
-                      activeColor: widget.primaryColor,
-                      onChanged: (val) {
-                        setState(() {
-                          if (val == true) {
-                            selectedTargets.add(cls);
-                          } else {
-                            selectedTargets.remove(cls);
-                          }
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text(
-            "Cancel",
-            style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-          ),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(),
-          onPressed: () => Navigator.pop(context, selectedTargets),
-          child: const Text(
-            "Apply",
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ),
-      ],);
+      actions: _dialogActions(context, "Copy", () => Navigator.pop(context, selectedTargets)),
+    );
   }
 }

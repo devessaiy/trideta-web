@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/main.dart' show isInteractingWithSystem;
 import 'package:trideta_v2/services/photo_store.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
 
 /// School admin: the school's public page (what guests see in "Find a
 /// school") and its news posts. Nothing shows to guests until "Show my
@@ -19,7 +19,6 @@ class PublicProfileScreen extends StatefulWidget {
 
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
   final _db = Supabase.instance.client;
-  static const _accent = Color(0xFF1E3A8A);
 
   bool _loading = true;
   bool _saving = false;
@@ -209,18 +208,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   }
 
   Future<void> _deletePost(Map<String, dynamic> post) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Remove this post?'),
-        content: const Text('It will no longer be shown to anyone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Remove')),
-        ],
-      ),
+    final ok = await showTConfirm(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: 'Remove this post?',
+      message: 'It will no longer be shown to anyone.',
+      confirmLabel: 'Remove',
+      danger: true,
     );
-    if (ok != true) return;
+    if (!ok) return;
     try {
       await _db.from('posts').update({'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq('id', post['id']);
       await _loadPosts();
@@ -232,23 +228,34 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
 
   // ------------------------------------------------------------------ build
 
+  int _tab = 0;
+
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        backgroundColor: PUi.bg(d),
-        appBar: AppBar(
-          title: const Text('Public profile'),
-          bottom: const TabBar(tabs: [Tab(text: 'School page'), Tab(text: 'News posts')]),
+    final d = TD.dark(context);
+    if (_loading) return const TLoading(title: 'Public page');
+    return TPage(
+      title: 'Public page',
+      trailing: _tab == 1 ? TRoundButton(icon: Icons.edit_outlined, tooltip: 'New post', onTap: () => _editPost()) : null,
+      onRefresh: () async {
+        await _loadPosts();
+        if (mounted) setState(() {});
+      },
+      children: [
+        TMaxWidth(
+          maxWidth: 680,
+          child: _error != null
+              ? TEmpty(icon: Icons.cloud_off_rounded, title: 'Could not load', message: _error)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TSegmented(labels: const ['School page', 'News posts'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+                    const SizedBox(height: 14),
+                    if (_tab == 0) ..._profileTab(d) else ..._postsTab(d),
+                  ],
+                ),
         ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)))
-                : TabBarView(children: [_profileTab(d), _postsTab(d)]),
-      ),
+      ],
     );
   }
 
@@ -261,141 +268,145 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         maxLength: max,
         keyboardType: type ?? InputKind.keyboard(label, maxLines: lines),
         textCapitalization: InputKind.caps(label, maxLines: lines),
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        decoration: InputDecoration(labelText: label),
       ),
     );
   }
 
-  Widget _profileTab(bool d) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        PCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _listed,
-            onChanged: (v) => setState(() => _listed = v),
-            title: const Text('Show my school publicly', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Guests can find your school, see this page and read your public posts. '
-                'Students, staff, fees and results are never shown.'),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
+  List<Widget> _profileTab(bool d) {
+    return [
+      TCard(
+        color: _listed ? TD.mint(d) : TD.card(d),
+        child: Row(
           children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: PUi.surfaceAlt(d),
-              backgroundImage: PhotoStore.provider(_logoUrl),
-              child: PhotoStore.isUsable(_logoUrl) ? null : const Icon(Icons.school),
-            ),
-            const SizedBox(width: 12),
+            const TChip(icon: Icons.public_rounded, size: 44),
+            const SizedBox(width: 14),
             Expanded(
-              child: Text('The logo comes from your school profile.',
-                  style: TextStyle(color: PUi.muted(d))),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _field(_name, 'School name', max: 120),
-        _field(_tagline, 'Short tagline (e.g. "Excellence and character")', max: 160),
-        _field(_description, 'About the school', lines: 5, max: 2000),
-        TFieldPair(
-          minFieldWidth: 160,
-          gap: 12,
-          first: _field(_town, 'Town / city', max: 80),
-          second: _field(_state, 'State', max: 80),
-        ),
-        _field(_address, 'Address', max: 200),
-        _field(_phone, 'Phone', max: 40, type: TextInputType.phone),
-        _field(_email, 'Email', max: 120, type: TextInputType.emailAddress),
-        _field(_website, 'Website', max: 200, type: TextInputType.url),
-        const SizedBox(height: 8),
-        Text('PHOTOS (${_photos.length}/6)', style: PUi.sectionLabel(d)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final p in _photos)
-              Stack(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image(image: PhotoStore.image(p), width: 96, height: 96, fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(width: 96, height: 96, color: PUi.surfaceAlt(d))),
-                  ),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: IconButton.filledTonal(
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: () => setState(() => _photos = _photos.where((x) => x != p).toList()),
-                    ),
+                  Text('Show my school publicly', style: TD.t(d).copyWith(fontSize: 15.5)),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Guests can find your school, see this page and read public posts. Students, staff, fees and results are never shown.',
+                    style: TD.u(d, size: 12.5),
                   ),
                 ],
               ),
-            if (_photos.length < 6)
-              InkWell(
-                onTap: _saving ? null : _addPhoto,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: PUi.border(d)),
-                  ),
-                  child: const Icon(Icons.add_a_photo_outlined),
-                ),
-              ),
+            ),
+            Switch(value: _listed, onChanged: (v) => setState(() => _listed = v)),
           ],
         ),
-        const SizedBox(height: 20),
-        _chipEditor(d, 'CLASSES OFFERED', _levels, 20, (v) => setState(() => _levels = v)),
-        const SizedBox(height: 16),
-        _chipEditor(d, 'SUBJECTS', _subjects, 60, (v) => setState(() => _subjects = v)),
-        const SizedBox(height: 24),
-        FilledButton(
-          style: PUi.filledPill(_accent),
-          onPressed: _saving ? null : _save,
-          child: _saving
-              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Text('Save'),
+      ),
+      TCard(
+        child: Row(
+          children: [
+            TAvatar(imageUrl: _logoUrl, name: _name.text.isEmpty ? 'S' : _name.text, size: 52),
+            const SizedBox(width: 12),
+            Expanded(child: Text('The logo comes from your school profile.', style: TD.u(d, size: 13.5))),
+          ],
         ),
-        const SizedBox(height: 32),
-      ],
-    );
+      ),
+      const TLabel('About'),
+      _field(_name, 'School name', max: 120),
+      _field(_tagline, 'Short tagline (e.g. "Excellence and character")', max: 160),
+      _field(_description, 'About the school', lines: 5, max: 2000),
+      const TLabel('Contact'),
+      TFieldPair(
+        minFieldWidth: 160,
+        first: _field(_town, 'Town / city', max: 80),
+        second: _field(_state, 'State', max: 80),
+      ),
+      _field(_address, 'Address', max: 200),
+      _field(_phone, 'Phone', max: 40, type: TextInputType.phone),
+      _field(_email, 'Email', max: 120, type: TextInputType.emailAddress),
+      _field(_website, 'Website', max: 200, type: TextInputType.url),
+      TLabel('Photos · ${_photos.length} of 6'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final p in _photos)
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image(
+                    image: PhotoStore.image(p),
+                    width: 96,
+                    height: 96,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(width: 96, height: 96, color: TD.chip(d)),
+                  ),
+                ),
+                Positioned(
+                  right: 4,
+                  top: 4,
+                  child: TRoundButton(
+                    icon: Icons.close_rounded,
+                    size: 28,
+                    background: Colors.black54,
+                    color: Colors.white,
+                    onTap: () => setState(() => _photos = _photos.where((x) => x != p).toList()),
+                  ),
+                ),
+              ],
+            ),
+          if (_photos.length < 6)
+            Material(
+              color: TD.card(d),
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                onTap: _saving ? null : _addPhoto,
+                borderRadius: BorderRadius.circular(18),
+                child: SizedBox(width: 96, height: 96, child: Icon(Icons.add_a_photo_outlined, color: TD.ink(d))),
+              ),
+            ),
+        ],
+      ),
+      _chipEditor(d, 'Classes offered', _levels, 20, (v) => setState(() => _levels = v)),
+      _chipEditor(d, 'Subjects', _subjects, 60, (v) => setState(() => _subjects = v)),
+      const SizedBox(height: 20),
+      TButton('Save', icon: Icons.check_rounded, loading: _saving, onPressed: _saving ? null : _save),
+      const SizedBox(height: 24),
+    ];
   }
 
   Widget _chipEditor(bool d, String label, List<String> items, int max, ValueChanged<List<String>> onChanged) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('$label (${items.length}/$max)', style: PUi.sectionLabel(d)),
-        const SizedBox(height: 8),
+        TLabel('$label · ${items.length} of $max'),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             for (final i in items)
-              InputChip(label: Text(i), onDeleted: () => onChanged(items.where((x) => x != i).toList())),
+              TPill(
+                i,
+                small: true,
+                leading: Icon(Icons.close_rounded, size: 14, color: TD.ink(d)),
+                onTap: () => onChanged(items.where((x) => x != i).toList()),
+              ),
             if (items.length < max)
-              ActionChip(
-                avatar: const Icon(Icons.add, size: 16),
-                label: const Text('Add'),
-                onPressed: () async {
+              TPill(
+                'Add',
+                small: true,
+                background: TD.ink(d),
+                color: TD.onInk(d),
+                leading: Icon(Icons.add_rounded, size: 15, color: TD.onInk(d)),
+                onTap: () async {
                   final c = TextEditingController();
                   final v = await showDialog<String>(
                     context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text('Add to ${label.toLowerCase()}'),
+                    builder: (ctx) => TDialog(
+                      icon: Icons.add_rounded,
+                      title: 'Add to ${label.toLowerCase()}',
                       content: TextField(controller: c, autofocus: true, maxLength: 60, textCapitalization: TextCapitalization.sentences),
                       actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                        FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Add')),
+                        Expanded(child: TButton('Cancel', secondary: true, height: 52, onPressed: () => Navigator.pop(ctx))),
+                        const SizedBox(width: 10),
+                        Expanded(child: TButton('Add', height: 52, onPressed: () => Navigator.pop(ctx, c.text.trim()))),
                       ],
                     ),
                   );
@@ -408,71 +419,59 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     );
   }
 
-  Widget _postsTab(bool d) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _editPost(),
-        icon: const Icon(Icons.edit_outlined),
-        label: const Text('New post'),
+  List<Widget> _postsTab(bool d) {
+    return [
+      TCard(
+        color: TD.yellow(d),
+        icon: Icons.edit_outlined,
+        title: 'Write a post',
+        subtitle: 'News, events and achievements',
+        trailing: const TPill('New'),
+        onTap: () => _editPost(),
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await _loadPosts();
-          if (mounted) setState(() {});
-        },
-        child: _posts.isEmpty
-            ? ListView(children: const [
-                PEmptyState(
-                  title: 'No posts yet',
-                  message: 'Share news, events and achievements. Public posts are shown to guests '
-                      'when your school is listed; "members only" posts are for your staff and parents.',
-                  accent: _accent,
-                ),
-              ])
-            : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                itemCount: _posts.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (_, i) {
-                  final p = _posts[i];
-                  final media = List<String>.from(p['media'] ?? const []);
-                  return PCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          PPill(
-                            text: p['visibility'] == 'members' ? 'MEMBERS ONLY' : 'PUBLIC',
-                            color: p['visibility'] == 'members' ? Colors.orange : Colors.green,
-                          ),
-                          const Spacer(),
-                          Text(_date(p['created_at']), style: TextStyle(fontSize: 12, color: PUi.muted(d))),
-                          PopupMenuButton<String>(
-                            onSelected: (v) => v == 'edit' ? _editPost(p) : _deletePost(p),
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'edit', child: Text('Edit')),
-                              PopupMenuItem(value: 'delete', child: Text('Remove')),
-                            ],
-                          ),
-                        ]),
-                        if ((p['title'] ?? '').toString().isNotEmpty)
-                          Text(p['title'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                        const SizedBox(height: 4),
-                        Text(p['body'] ?? '', maxLines: 4, overflow: TextOverflow.ellipsis),
-                        if (media.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text('${media.length} photo${media.length == 1 ? '' : 's'}',
-                              style: TextStyle(fontSize: 12, color: PUi.muted(d))),
-                        ],
+      if (_posts.isEmpty)
+        const TEmpty(
+          icon: Icons.campaign_outlined,
+          title: 'No posts yet',
+          message: 'Public posts show to guests when your school is listed. Members-only posts are for your staff and parents.',
+        )
+      else
+        for (final p in _posts)
+          TCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    p['visibility'] == 'members'
+                        ? const TTag('Members only', tone: TTone.warning, icon: Icons.lock_outline_rounded)
+                        : const TTag('Public', tone: TTone.success, icon: Icons.public_rounded),
+                    const Spacer(),
+                    Text(_date(p['created_at']), style: TD.u(d, size: 12)),
+                    PopupMenuButton<String>(
+                      icon: Icon(Icons.more_horiz_rounded, color: TD.muted(d)),
+                      onSelected: (v) => v == 'edit' ? _editPost(p) : _deletePost(p),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'edit', child: Text('Edit')),
+                        PopupMenuItem(value: 'delete', child: Text('Remove')),
                       ],
                     ),
-                  );
-                },
-              ),
-      ),
-    );
+                  ],
+                ),
+                if ((p['title'] ?? '').toString().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(p['title'], style: TD.t(d).copyWith(fontSize: 16)),
+                ],
+                const SizedBox(height: 4),
+                Text(p['body'] ?? '', maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(color: TD.ink(d), height: 1.4)),
+                if (List<String>.from(p['media'] ?? const []).isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  TTag('${(p['media'] as List).length} photo${(p['media'] as List).length == 1 ? '' : 's'}', icon: Icons.photo_outlined),
+                ],
+              ],
+            ),
+          ),
+    ];
   }
 }
 
@@ -564,36 +563,34 @@ class _PostEditorState extends State<_PostEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
+    final d = TD.dark(context);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         children: [
-          Text(widget.post == null ? 'New post' : 'Edit post', style: PUi.title(d, size: 22)),
-          const SizedBox(height: 16),
+          Text(widget.post == null ? 'New post' : 'Edit post', style: TD.h(d, size: 20)),
+          const SizedBox(height: 14),
           TextField(
             controller: _title,
             textCapitalization: TextCapitalization.sentences,
             maxLength: 150,
-            decoration: const InputDecoration(labelText: 'Title (optional)', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Title (optional)'),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           TextField(
             controller: _body,
             textCapitalization: TextCapitalization.sentences,
             maxLines: 6,
             maxLength: 5000,
-            decoration: const InputDecoration(labelText: 'What would you like to share?', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'What would you like to share?'),
           ),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'public', label: Text('Public'), icon: Icon(Icons.public)),
-              ButtonSegment(value: 'members', label: Text('Members only'), icon: Icon(Icons.lock_outline)),
-            ],
-            selected: {_visibility},
-            onSelectionChanged: (s) => setState(() => _visibility = s.first),
+          const SizedBox(height: 6),
+          TSegmented(
+            labels: const ['Public', 'Members only'],
+            index: _visibility == 'members' ? 1 : 0,
+            onChanged: (i) => setState(() => _visibility = i == 0 ? 'public' : 'members'),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -601,37 +598,45 @@ class _PostEditorState extends State<_PostEditor> {
             runSpacing: 8,
             children: [
               for (final m in _media)
-                Stack(children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image(image: PhotoStore.image(m), width: 72, height: 72, fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(width: 72, height: 72, color: PUi.surfaceAlt(d))),
-                  ),
-                  Positioned(
-                    right: -6,
-                    top: -6,
-                    child: IconButton(
-                      icon: const Icon(Icons.cancel, size: 20),
-                      onPressed: () => setState(() => _media = _media.where((x) => x != m).toList()),
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image(
+                        image: PhotoStore.image(m),
+                        width: 72,
+                        height: 72,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(width: 72, height: 72, color: TD.chip(d)),
+                      ),
                     ),
-                  ),
-                ]),
+                    Positioned(
+                      right: 3,
+                      top: 3,
+                      child: TRoundButton(
+                        icon: Icons.close_rounded,
+                        size: 24,
+                        background: Colors.black54,
+                        color: Colors.white,
+                        onTap: () => setState(() => _media = _media.where((x) => x != m).toList()),
+                      ),
+                    ),
+                  ],
+                ),
               if (_media.length < 6)
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _addPhoto,
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: const Text('Photo'),
+                Material(
+                  color: TD.chip(d),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    onTap: _busy ? null : _addPhoto,
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(width: 72, height: 72, child: Icon(Icons.add_photo_alternate_outlined, color: TD.ink(d))),
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 16),
-          FilledButton(
-            style: PUi.filledPill(const Color(0xFF1E3A8A)),
-            onPressed: _busy ? null : _save,
-            child: _busy
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : Text(widget.post == null ? 'Post' : 'Save'),
-          ),
+          TButton(widget.post == null ? 'Post' : 'Save', icon: Icons.send_rounded, loading: _busy, onPressed: _busy ? null : _save),
         ],
       ),
     );

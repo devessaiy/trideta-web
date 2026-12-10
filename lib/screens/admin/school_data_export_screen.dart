@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 
 class SchoolDataExportScreen extends StatefulWidget {
@@ -287,385 +287,108 @@ class _SchoolDataExportScreenState extends State<SchoolDataExportScreen>
     }
   }
 
-  void _confirmAnnihilation(bool isDark) {
+  Future<void> _confirmAnnihilation(bool isDark) async {
     if (_downloadedTables.length < _tablesToExport.length) {
-      _executeAnnihilation(); // Triggers the visual lockout error
+      _executeAnnihilation(); // Shows why it is still locked.
       return;
     }
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              color: Colors.redAccent,
-              size: 30,
-            ),
-            SizedBox(width: 10),
-            Text(
-              "Final Confirmation",
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                color: Colors.redAccent,
-                fontSize: 18,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          "You are about to permanently delete your entire school database AND completely wipe all associated parent, teacher, and admin login accounts (except parents with active students in other Trideta schools).\n\nThis action is irreversible. Do you wish to proceed?",
-          style: TextStyle(
-            height: 1.5,
-            fontSize: 14,
-            color: TD.ink(isDark),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              "CANCEL",
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-            ),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _executeAnnihilation();
-            },
-            child: const Text(
-              "I UNDERSTAND, DELETE",
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],),
+    final ok = await showTConfirm(
+      context,
+      icon: Icons.warning_amber_rounded,
+      title: "Delete the whole school?",
+      message:
+          "This permanently deletes your school's data AND the parent, teacher and admin logins (except parents with children in other Trideta schools).\n\nThis cannot be undone.",
+      confirmLabel: "Delete everything",
+      danger: true,
     );
+    if (ok) _executeAnnihilation();
   }
 
-  // ===========================================================================
-  // 🚨 CARDLESS, WHATSAPP-STYLE EDGE-TO-EDGE UI
-  // ===========================================================================
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color surfaceColor = TD.card(isDark);
-    Color textColor = TD.ink(isDark);
-    bool allSecured = _downloadedTables.length >= _tablesToExport.length;
+    final bool isDark = TD.dark(context);
+    final bool allSecured = _downloadedTables.length >= _tablesToExport.length;
 
-    Widget mainContent = CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        // ─── 1. EDGE-TO-EDGE WARNING & PROGRESS HEADER ───
-        SliverToBoxAdapter(
-          child: Container(
-            width: double.infinity,
-            color: surfaceColor,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.pop(context, _downloadedTables);
+      },
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+                child: THeader(title: "Export data", onBack: () => Navigator.pop(context, _downloadedTables)),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.redAccent.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.privacy_tip_rounded,
-                        color: Colors.redAccent,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
+                    TMaxWidth(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            "Data Extraction Required",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                              color: textColor,
-                              letterSpacing: -0.3,
-                            ),
+                          THero(
+                            color: allSecured ? TD.mint(isDark) : TD.yellow(isDark),
+                            label: "Backed up",
+                            value: "${_downloadedTables.length} of ${_tablesToExport.length}",
+                            caption: allSecured
+                                ? "Every table is saved to this device."
+                                : "Download a CSV of each table below. All are needed before the school can be closed.",
+                            trailing: TChip(icon: allSecured ? Icons.verified_rounded : Icons.download_rounded, size: 44),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            "Before terminating your Trideta service, you must securely download a CSV backup of all ${_tablesToExport.length} database tables below.",
-                            style: TextStyle(
-                              color: TD.muted(isDark),
-                              height: 1.4,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
+                          const TLabel("Tables"),
+                          TGroup(
+                            children: [
+                              for (final t in _tablesToExport)
+                                Builder(builder: (_) {
+                                  final String tName = t['table']!;
+                                  final String tLabel = t['label']!;
+                                  final bool done = _downloadedTables.contains(tName);
+                                  final bool busy = _currentlyDownloading == tName;
+                                  return TRow(
+                                    leading: TChip(
+                                      icon: done ? Icons.check_rounded : Icons.table_chart_rounded,
+                                      size: 44,
+                                      background: done ? TD.mint(isDark) : TD.blue(isDark),
+                                    ),
+                                    title: tLabel,
+                                    subtitle: done ? "Saved · $tName.csv" : "Not saved yet",
+                                    trailing: busy
+                                        ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: TD.ink(isDark)))
+                                        : done
+                                        ? Icon(Icons.cloud_done_rounded, color: TD.success(isDark))
+                                        : TPill(
+                                            "Export",
+                                            small: true,
+                                            background: TD.ink(isDark),
+                                            color: TD.onInk(isDark),
+                                            onTap: _currentlyDownloading != null ? null : () => _downloadTable(tName, tLabel),
+                                          ),
+                                    onTap: (done || _currentlyDownloading != null) ? null : () => _downloadTable(tName, tLabel),
+                                  );
+                                }),
+                            ],
+                          ),
+                          const TLabel("Close the school"),
+                          TCard(
+                            color: TD.red(isDark),
+                            leading: TChip(icon: Icons.delete_forever_rounded, size: 44, color: TD.danger(isDark)),
+                            title: _isDeleting ? "Deleting…" : "Delete school and all data",
+                            titleColor: TD.danger(isDark),
+                            subtitle: "Only after every table above is saved.",
+                            onTap: _isDeleting ? null : () => _confirmAnnihilation(isDark),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: (allSecured ? Colors.green : Colors.redAccent)
-                        .withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        allSecured
-                            ? Icons.verified_rounded
-                            : Icons.lock_clock_rounded,
-                        size: 16,
-                        color: allSecured ? Colors.green : Colors.redAccent,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        "${_downloadedTables.length} OF ${_tablesToExport.length} TABLES SECURED",
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 11,
-                          letterSpacing: 1.0,
-                          color: allSecured ? Colors.green : Colors.redAccent,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        SliverToBoxAdapter(
-          child: Divider(
-            height: 1,
-            color: TD.line(isDark),
-          ),
-        ),
-
-        // ─── 2. SECTION LABEL ───
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-            child: Text(
-              "DATABASE TABLES",
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 11,
-                color: Colors.grey.shade500,
-                letterSpacing: 1.2,
               ),
-            ),
-          ),
-        ),
-
-        // ─── 3. WHATSAPP-STYLE EDGE-TO-EDGE TABLE LIST ───
-        SliverList(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            final tableMap = _tablesToExport[index];
-            final String tName = tableMap['table']!;
-            final String tLabel = tableMap['label']!;
-            final bool isDownloaded = _downloadedTables.contains(tName);
-            final bool isDownloadingThis = _currentlyDownloading == tName;
-
-            return Container(
-              color: surfaceColor,
-              child: Column(
-                children: [
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 6,
-                    ),
-                    leading: CircleAvatar(
-                      backgroundColor: isDownloaded
-                          ? Colors.green.withValues(alpha: 0.1)
-                          : Colors.blue.withValues(alpha: 0.1),
-                      child: Icon(
-                        isDownloaded
-                            ? Icons.check_circle_rounded
-                            : Icons.table_chart_rounded,
-                        color: isDownloaded ? Colors.green : Colors.blue,
-                        size: 20,
-                      ),
-                    ),
-                    title: Text(
-                      tLabel,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: textColor,
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        isDownloaded
-                            ? "Secured • $tName.csv"
-                            : "Pending Download • $tName",
-                        style: TextStyle(
-                          color: isDownloaded
-                              ? Colors.green
-                              : Colors.grey.shade500,
-                          fontWeight: isDownloaded
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    trailing: isDownloadingThis
-                        ? const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: TridetaLoader(color: Colors.blue),
-                          )
-                        : (isDownloaded
-                              ? const Icon(
-                                  Icons.cloud_done_rounded,
-                                  color: Colors.green,
-                                )
-                              : FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 8,
-                                    ),),
-                                  onPressed: _currentlyDownloading != null
-                                      ? null
-                                      : () => _downloadTable(tName, tLabel),
-                                  icon: const Icon(
-                                    Icons.download_rounded,
-                                    size: 16,
-                                    ),
-                                  label: const Text(
-                                    "EXPORT",
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 11,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
-                                )),
-                    onTap: (isDownloaded || _currentlyDownloading != null)
-                        ? null
-                        : () => _downloadTable(tName, tLabel),
-                  ),
-                  if (index < _tablesToExport.length - 1)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 88, right: 24),
-                      child: Divider(
-                        height: 1,
-                        color: TD.line(isDark),
-                      ),
-                    ),
-                ],
-              ),
-            );
-          }, childCount: _tablesToExport.length),
-        ),
-
-        const SliverToBoxAdapter(child: SizedBox(height: 40)),
-      ],
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context, _downloadedTables),
-        ),
-        title: const Text(
-          "Export & Termination Hub",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(
-                        color: TD.line(isDark),
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
-                ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        decoration: BoxDecoration(
-          color: surfaceColor,
-          border: Border(
-            top: BorderSide(
-              color: TD.line(isDark),
-              width: 1,
-            ),
-          ),
-        ),
-        child: SafeArea(
-          child: SizedBox(
-            width: double.infinity,
-            height: 55,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.redAccent,),
-              onPressed: _isDeleting
-                  ? null
-                  : () => _confirmAnnihilation(isDark),
-              icon: _isDeleting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: TridetaLoader(color: Colors.white),
-                    )
-                  : const Icon(
-                      Icons.delete_forever_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-              label: Text(
-                _isDeleting
-                    ? "WIPING ACCOUNTS & DATA..."
-                    : "UNDERSTOOD, TERMINATE.",
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  letterSpacing: 1.0,
-                  fontSize: 14,
-                ),
-              ),
-            ),
+            ],
           ),
         ),
       ),

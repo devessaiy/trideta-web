@@ -1,6 +1,6 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -390,76 +390,37 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
   // ===========================================================================
 
   void _showDeleteConflictDialog() {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
-            SizedBox(width: 10),
-            Text(
-              "Action Blocked",
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-            ),
-          ],
-        ),
-        content: Text(
-          "Some classes or subjects weren't deleted because they still have "
-          "students or past scores, which must be kept. Move the students to "
-          "another class first. For help, contact Trideta IT Support.",
-          style: TextStyle(
-            fontSize: 14,
-            color: TD.ink(isDark),
-            height: 1.5,
-          ),
-        ),
+      builder: (ctx) => TDialog(
+        icon: Icons.warning_amber_rounded,
+        title: "Some items were kept",
+        message:
+            "Some classes or subjects were not deleted because they still have students or past scores, which must be kept. Move the students to another class first. For help, contact Trideta IT Support.",
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              "Close",
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-            ),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final String message =
-                  "Hello Trideta Support, I need help safely deleting a subject that contains past records for my school.";
-              final Uri whatsappUrl = Uri.parse(
-                "https://wa.me/2347015339793?text=${Uri.encodeComponent(message)}",
-              );
-
-              if (await canLaunchUrl(whatsappUrl)) {
-                await launchUrl(
-                  whatsappUrl,
-                  mode: LaunchMode.externalApplication,
-                );
-              } else {
-                final Uri smsUrl = Uri.parse(
-                  "sms:+2347015339793?body=${Uri.encodeComponent(message)}",
-                );
-                if (await canLaunchUrl(smsUrl)) {
-                  await launchUrl(smsUrl);
+          Expanded(child: TButton("Close", secondary: true, height: 52, onPressed: () => Navigator.pop(ctx))),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TButton(
+              "Get help",
+              icon: Icons.support_agent_rounded,
+              height: 52,
+              onPressed: () async {
+                Navigator.pop(ctx);
+                const String message =
+                    "Hello Trideta Support, I need help safely deleting a subject that contains past records for my school.";
+                final Uri whatsappUrl = Uri.parse("https://wa.me/2347015339793?text=${Uri.encodeComponent(message)}");
+                if (await canLaunchUrl(whatsappUrl)) {
+                  await launchUrl(whatsappUrl, mode: LaunchMode.externalApplication);
+                } else {
+                  final Uri smsUrl = Uri.parse("sms:+2347015339793?body=${Uri.encodeComponent(message)}");
+                  if (await canLaunchUrl(smsUrl)) await launchUrl(smsUrl);
                 }
-              }
-            },
-            icon: const Icon(
-              Icons.support_agent_rounded,
-              size: 18,
-            ),
-            label: const Text(
-              "Contact IT Support",
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-              ),
+              },
             ),
           ),
-        ],),
+        ],
+      ),
     );
   }
 
@@ -603,70 +564,8 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
     }
   }
 
-  // 🚨 UI UPGRADE: Custom Popup instead of Native SnackBar
   void _showDuplicateAlert(String message) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        contentPadding: const EdgeInsets.all(24),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.info_outline_rounded,
-                color: Colors.orange,
-                size: 40,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              "Notice",
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                color: TD.ink(isDark),
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: TD.muted(isDark),
-                height: 1.4,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.orange.shade800,),
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text(
-                  "OKAY",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),),
-    );
+    showTNotice(context, title: "Note", message: message, icon: Icons.info_outline_rounded);
   }
 
   void _applySubjectsToMultipleClasses(List<String> targetClasses) {
@@ -740,157 +639,71 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
   // ===========================================================================
 
   Widget _buildOffDaysSelector(bool isDark, Color primaryColor) {
-    Color textColor = TD.ink(isDark);
-    String summaryText = _selectedOffDays.isEmpty
+    final String summaryText = _selectedOffDays.isEmpty
         ? "Open all 7 days"
-        : "Closed: ${_selectedOffDays.map((d) => d.substring(0, 3)).join(', ')}";
+        : "Closed on ${_selectedOffDays.map((d) => d.substring(0, 3)).join(', ')}";
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: TCard(
+        color: TD.yellow(isDark),
+        margin: EdgeInsets.zero,
         onTap: () => setState(() => _isOffDaysExpanded = !_isOffDaysExpanded),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: primaryColor.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.calendar_today_rounded,
-                      color: primaryColor,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "School Operating Days",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
-                            color: textColor,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          summaryText,
-                          style: TextStyle(
-                            color: _selectedOffDays.isEmpty
-                                ? Colors.green
-                                : Colors.orange,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    _isOffDaysExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: Colors.grey.shade400,
-                  ),
-                ],
-              ),
-              AnimatedCrossFade(
-                duration: const Duration(milliseconds: 250),
-                crossFadeState: _isOffDaysExpanded
-                    ? CrossFadeState.showSecond
-                    : CrossFadeState.showFirst,
-                firstChild: const SizedBox(width: double.infinity, height: 0),
-                secondChild: Padding(
-                  padding: const EdgeInsets.only(top: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const TChip(icon: Icons.calendar_today_rounded, size: 44),
+                const SizedBox(width: 14),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "Select the days your school is CLOSED. Teachers will be blocked from recording attendance on these days.",
-                        style: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontSize: 12,
-                          height: 1.4,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _daysOfWeek.map((day) {
-                          bool isSelected = _selectedOffDays.contains(day);
-                          return GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                if (isSelected) {
-                                  _selectedOffDays.remove(day);
-                                } else {
-                                  _selectedOffDays.add(day);
-                                }
-                              });
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? Colors.orange.withValues(alpha: 0.15)
-                                    : (isDark
-                                          ? Colors.white.withValues(alpha: 0.05)
-                                          : Colors.grey.shade200.withValues(
-                                              alpha: 0.6,
-                                            )),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (isSelected) ...[
-                                    const Icon(
-                                      Icons.check_rounded,
-                                      size: 14,
-                                      color: Colors.orange,
-                                    ),
-                                    const SizedBox(width: 4),
-                                  ],
-                                  Text(
-                                    day.substring(0, 3),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: isSelected
-                                          ? Colors.orange
-                                          : (TD.ink(isDark)),
-                                      fontWeight: isSelected
-                                          ? FontWeight.w900
-                                          : FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
+                      Text("School days", style: TD.t(isDark).copyWith(fontSize: 15.5)),
+                      const SizedBox(height: 2),
+                      Text(summaryText, style: TD.u(isDark, size: 13).copyWith(color: TD.ink(isDark).withValues(alpha: 0.7))),
                     ],
                   ),
                 ),
+                Icon(
+                  _isOffDaysExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                  color: TD.ink(isDark),
+                ),
+              ],
+            ),
+            if (_isOffDaysExpanded) ...[
+              const SizedBox(height: 12),
+              Text(
+                "Pick the days the school is closed. Teachers cannot take attendance on those days.",
+                style: TD.u(isDark, size: 13).copyWith(color: TD.ink(isDark).withValues(alpha: 0.7)),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final day in _daysOfWeek)
+                    TPill(
+                      day.substring(0, 3),
+                      small: true,
+                      background: _selectedOffDays.contains(day) ? TD.ink(isDark) : TD.card(isDark),
+                      color: _selectedOffDays.contains(day) ? TD.onInk(isDark) : TD.ink(isDark),
+                      leading: _selectedOffDays.contains(day)
+                          ? Icon(Icons.close_rounded, size: 14, color: TD.onInk(isDark))
+                          : null,
+                      onTap: () => setState(() {
+                        if (_selectedOffDays.contains(day)) {
+                          _selectedOffDays.remove(day);
+                        } else {
+                          _selectedOffDays.add(day);
+                        }
+                      }),
+                    ),
+                ],
               ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -898,207 +711,127 @@ class _SchoolConfigurationScreenState extends State<SchoolConfigurationScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final bool isDark = TD.dark(context);
+    final Color primaryColor = TD.ink(isDark);
+    if (_isLoading) return const TLoading(title: "School setup");
 
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
-      );
-    }
+    final classes = ClassesPanel(
+      classes: _classes,
+      classController: _classController,
+      isDark: isDark,
+      primaryColor: primaryColor,
+      onAddClass: _addClass,
+      onEditClass: _editClass,
+      onRemoveClass: _removeClass,
+      onReorder: (oldIdx, newIdx) {
+        setState(() {
+          if (newIdx > oldIdx) newIdx -= 1;
+          _classes.insert(newIdx, _classes.removeAt(oldIdx));
+        });
+      },
+    );
+    final subjects = SubjectsPanel(
+      classes: _classes,
+      classSubjects: _classSubjects,
+      subjectController: _subjectController,
+      selectedClassName: _selectedClassName,
+      subjectType: _subjectType,
+      isDark: isDark,
+      primaryColor: primaryColor,
+      onTargetClassChanged: (val) => setState(() => _selectedClassName = val),
+      onSubjectTypeChanged: (val) => setState(() => _subjectType = val!),
+      onAddSubject: _addSubject,
+      onEditSubject: _editSubject,
+      onRemoveSubject: _removeSubject,
+      onCopySubjects: _showDuplicateDialog,
+    );
 
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "System Configuration",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Result Method',
-            icon: const Icon(Icons.calculate_rounded),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ResultMethodScreen()),
-            ),
-          ),
-        ],),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 900) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1200),
-                child: Column(
-                  children: [
-                    _buildOffDaysSelector(isDark, primaryColor),
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            flex: 4,
-                            child: ClassesPanel(
-                              classes: _classes,
-                              classController: _classController,
-                              isDark: isDark,
-                              primaryColor: primaryColor,
-                              onAddClass: _addClass,
-                              onEditClass: _editClass,
-                              onRemoveClass: _removeClass,
-                              onReorder: (oldIdx, newIdx) {
-                                setState(() {
-                                  if (newIdx > oldIdx) newIdx -= 1;
-                                  _classes.insert(
-                                    newIdx,
-                                    _classes.removeAt(oldIdx),
-                                  );
-                                });
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 24),
-                          Expanded(
-                            flex: 6,
-                            child: SubjectsPanel(
-                              classes: _classes,
-                              classSubjects: _classSubjects,
-                              subjectController: _subjectController,
-                              selectedClassName: _selectedClassName,
-                              subjectType: _subjectType,
-                              isDark: isDark,
-                              primaryColor: primaryColor,
-                              onTargetClassChanged: (val) =>
-                                  setState(() => _selectedClassName = val),
-                              onSubjectTypeChanged: (val) =>
-                                  setState(() => _subjectType = val!),
-                              onAddSubject: _addSubject,
-                              onEditSubject: _editSubject,
-                              onRemoveSubject: _removeSubject,
-                              onCopySubjects: _showDuplicateDialog,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(
+                title: "School setup",
+                trailing: TRoundButton(
+                  icon: Icons.calculate_rounded,
+                  tooltip: 'Result method',
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ResultMethodScreen())),
                 ),
               ),
-            );
-          } else {
-            return DefaultTabController(
-              length: 2,
-              child: NestedScrollView(
-                headerSliverBuilder: (context, innerBoxIsScrolled) {
-                  return [
-                    SliverToBoxAdapter(
-                      child: _buildOffDaysSelector(isDark, primaryColor),
-                    ),
-                    SliverPersistentHeader(
-                      pinned: true,
-                      delegate: _StickyTabBarDelegate(
-                        backgroundColor: bgColor,
-                        child: Container(
-                          height: 48,
-                          margin: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.05)
-                                : Colors.grey.shade200,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: TabBar(
-                            tabs: const [
-                              Tab(text: "CLASSES", iconMargin: EdgeInsets.zero),
-                              Tab(
-                                text: "SUBJECTS",
-                                iconMargin: EdgeInsets.zero,
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth > 900) {
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1200),
+                        child: Column(
+                          children: [
+                            _buildOffDaysSelector(isDark, primaryColor),
+                            Expanded(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(flex: 4, child: classes),
+                                  const SizedBox(width: 24),
+                                  Expanded(flex: 6, child: subjects),
+                                ],
                               ),
-                            ],),
+                            ),
+                          ],
                         ),
                       ),
+                    );
+                  }
+                  return DefaultTabController(
+                    length: 2,
+                    child: NestedScrollView(
+                      headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                        SliverToBoxAdapter(child: _buildOffDaysSelector(isDark, primaryColor)),
+                        SliverPersistentHeader(
+                          pinned: true,
+                          delegate: _StickyTabBarDelegate(
+                            backgroundColor: TD.bg(isDark),
+                            child: Container(
+                              height: 48,
+                              margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
+                              decoration: BoxDecoration(color: TD.chip(isDark), borderRadius: BorderRadius.circular(24)),
+                              child: const TabBar(
+                                tabs: [
+                                  Tab(text: "Classes", iconMargin: EdgeInsets.zero),
+                                  Tab(text: "Subjects", iconMargin: EdgeInsets.zero),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      body: TabBarView(children: [classes, subjects]),
                     ),
-                  ];
+                  );
                 },
-                body: TabBarView(
-                  children: [
-                    ClassesPanel(
-                      classes: _classes,
-                      classController: _classController,
-                      isDark: isDark,
-                      primaryColor: primaryColor,
-                      onAddClass: _addClass,
-                      onEditClass: _editClass,
-                      onRemoveClass: _removeClass,
-                      onReorder: (oldIdx, newIdx) {
-                        setState(() {
-                          if (newIdx > oldIdx) newIdx -= 1;
-                          _classes.insert(newIdx, _classes.removeAt(oldIdx));
-                        });
-                      },
-                    ),
-                    SubjectsPanel(
-                      classes: _classes,
-                      classSubjects: _classSubjects,
-                      subjectController: _subjectController,
-                      selectedClassName: _selectedClassName,
-                      subjectType: _subjectType,
-                      isDark: isDark,
-                      primaryColor: primaryColor,
-                      onTargetClassChanged: (val) =>
-                          setState(() => _selectedClassName = val),
-                      onSubjectTypeChanged: (val) =>
-                          setState(() => _subjectType = val!),
-                      onAddSubject: _addSubject,
-                      onEditSubject: _editSubject,
-                      onRemoveSubject: _removeSubject,
-                      onCopySubjects: _showDuplicateDialog,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-        },
-      ),
-      bottomNavigationBar: _buildBottomBar(bgColor, primaryColor),
-    );
-  }
-
-  Widget _buildBottomBar(Color bgColor, Color primaryColor) {
-    return Container(
-      color: bgColor,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      child: SafeArea(
-        child: SizedBox(
-          width: double.infinity,
-          height: 55,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(),
-            onPressed: _isSaving ? null : _saveConfig,
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: TridetaLoader(),
-                  )
-                : const Icon(
-                    Icons.security_update_good_rounded,
-                    ),
-            label: Text(
-              _isSaving ? "SAVING..." : "SECURE SYSTEM CONFIGURATION",
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.0,
               ),
             ),
-          ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: TMaxWidth(
+                  maxWidth: 800,
+                  child: TButton(
+                    _isSaving ? "Saving…" : "Save setup",
+                    icon: Icons.check_rounded,
+                    loading: _isSaving,
+                    onPressed: _isSaving ? null : _saveConfig,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

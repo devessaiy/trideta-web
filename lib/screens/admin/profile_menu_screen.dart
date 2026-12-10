@@ -3,13 +3,14 @@ import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/services/notification_service.dart';
 import 'package:trideta_v2/screens/shared/about_trideta_screen.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trideta_v2/screens/admin/school_data_export_screen.dart';
 import 'package:trideta_v2/widgets/color_picker_sheet.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/admin/school_profile_screen.dart';
@@ -89,241 +90,94 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
   }
 
   void _showThemeSelectionPopup(SharedPreferences prefs) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
+    showTSheet(
+      context,
+      builder: (ctx) {
+        final d = TD.dark(ctx);
+        Widget option(IconData icon, String title, ThemeMode mode) {
+          final sel = themeNotifier.value == mode;
+          return TRow(
+            leading: TChip(icon: icon, size: 44, background: sel ? TD.mint(d) : TD.chip(d)),
+            title: title,
+            trailing: Icon(
+              sel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              color: sel ? TD.ink(d) : TD.muted(d),
+            ),
+            onTap: () async {
+              themeNotifier.value = mode;
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setBool('has_chosen_theme', true);
+              await prefs.setString('saved_theme', mode.toString().split('.').last);
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+          );
+        }
 
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          "Choose Appearance",
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: PUi.ink(isDark),
-          ),
-        ),
-        content: SizedBox(
-          width: 300,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildThemeOption(
-                ctx,
-                Icons.brightness_auto,
-                "System Default",
-                ThemeMode.system,
-                isDark,
-                primaryColor,
-              ),
-              const SizedBox(height: 10),
-              _buildThemeOption(
-                ctx,
-                Icons.light_mode,
-                "Light Mode",
-                ThemeMode.light,
-                isDark,
-                primaryColor,
-              ),
-              const SizedBox(height: 10),
-              _buildThemeOption(
-                ctx,
-                Icons.dark_mode,
-                "Dark Mode",
-                ThemeMode.dark,
-                isDark,
-                primaryColor,
-              ),
-            ],
-          ),
-        ),),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text("Appearance", style: TD.h(d, size: 20)),
+            const SizedBox(height: 14),
+            TGroup(
+              color: TD.bg(d),
+              children: [
+                option(Icons.brightness_auto_rounded, "Match my phone", ThemeMode.system),
+                option(Icons.light_mode_rounded, "Light", ThemeMode.light),
+                option(Icons.dark_mode_rounded, "Dark", ThemeMode.dark),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildThemeOption(
-    BuildContext ctx,
-    IconData icon,
-    String title,
-    ThemeMode mode,
-    bool isDark,
-    Color primary,
-  ) {
-    return Material(
-      color: PUi.surfaceAlt(isDark),
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: () async {
-          themeNotifier.value = mode;
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setBool('has_chosen_theme', true);
-          await prefs.setString('saved_theme', mode.toString().split('.').last);
-          if (ctx.mounted) Navigator.pop(ctx);
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          child: Row(
-            children: [
-              Icon(icon, color: primary, size: 24),
-              const SizedBox(width: 14),
-              Text(
-                title,
-                style: TextStyle(
-                  color: PUi.ink(isDark),
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showContactSupportOptions(
-    BuildContext context,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
-        decoration: BoxDecoration(
-          color: PUi.surface(isDark),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-          border: Border.all(color: PUi.border(isDark)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: PUi.border(isDark),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text("Contact Support", style: PUi.title(isDark, size: 24)),
-              const SizedBox(height: 8),
-              Text(
-                "Choose how you would like to reach out to our team.",
-                style: TextStyle(color: PUi.muted(isDark), fontSize: 13.5),
-              ),
-              const SizedBox(height: 22),
-              PCard(
-                radius: 22,
-                shadow: false,
-                color: PUi.surfaceAlt(isDark),
-                borderColor: Colors.transparent,
-                padding: const EdgeInsets.all(14),
-                onTap: () {
-                  launchUrl(
-                    Uri(
+  void _showContactSupportOptions(BuildContext context, bool isDark, Color primaryColor) {
+    showTSheet(
+      context,
+      builder: (ctx) {
+        final d = TD.dark(ctx);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text("Contact support", style: TD.h(d, size: 20)),
+            const SizedBox(height: 6),
+            Text("Choose how to reach our team.", style: TD.u(d, size: 13.5)),
+            const SizedBox(height: 14),
+            TGroup(
+              color: TD.bg(d),
+              children: [
+                TRow(
+                  leading: TChip(icon: Icons.email_rounded, size: 44, background: TD.blue(d)),
+                  title: "Email us",
+                  subtitle: "trideta.app@gmail.com",
+                  chevron: true,
+                  onTap: () {
+                    launchUrl(Uri(
                       scheme: 'mailto',
                       path: 'trideta.app@gmail.com',
                       query: 'subject=TriDeta Admin Support Request',
-                    ),
-                  );
-                  Navigator.pop(ctx);
-                },
-                child: Row(
-                  children: [
-                    const PIconBadge(
-                      icon: Icons.email,
-                      color: Colors.blue,
-                      size: 46,
-                      iconSize: 22,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Email Us",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                              color: PUi.ink(isDark),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            "trideta.app@gmail.com",
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: PUi.muted(isDark),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ));
+                    Navigator.pop(ctx);
+                  },
                 ),
-              ),
-              const SizedBox(height: 12),
-              PCard(
-                radius: 22,
-                shadow: false,
-                color: PUi.surfaceAlt(isDark),
-                borderColor: Colors.transparent,
-                padding: const EdgeInsets.all(14),
-                onTap: () {
-                  launchUrl(Uri.parse("https://wa.me/2347040686186"));
-                  Navigator.pop(ctx);
-                },
-                child: Row(
-                  children: [
-                    const PIconBadge(
-                      icon: Icons.chat,
-                      color: Colors.green,
-                      size: 46,
-                      iconSize: 22,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "WhatsApp Us",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                              color: PUi.ink(isDark),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            "07040686186",
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: PUi.muted(isDark),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                TRow(
+                  leading: TChip(icon: Icons.chat_rounded, size: 44, background: TD.mint(d)),
+                  title: "WhatsApp us",
+                  subtitle: "07040686186",
+                  chevron: true,
+                  onTap: () {
+                    launchUrl(Uri.parse("https://wa.me/2347040686186"));
+                    Navigator.pop(ctx);
+                  },
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -471,517 +325,186 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
     }
   }
 
-  // 🚨 NEW: Dynamic color logic for subscription badge
-  Color _getSubscriptionColor(String status) {
+  TTone _subscriptionTone(String status) {
     status = status.toLowerCase();
-    if (status.contains('active') || status.contains('trial')) {
-      return Colors.green;
-    } else if (status.contains('terminated') ||
-        status.contains('suspended') ||
-        status.contains('paused')) {
-      return Colors.redAccent;
+    if (status.contains('active') || status.contains('trial')) return TTone.success;
+    if (status.contains('terminated') || status.contains('suspended') || status.contains('paused')) {
+      return TTone.danger;
     }
-    return Colors.orange;
+    return TTone.warning;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-
-    final user = Supabase.instance.client.auth.currentUser;
-    String email = user?.email ?? 'admin@trideta.com';
-
-    Color subColor = _getSubscriptionColor(_subscriptionStatus);
-
-    return Scaffold(
-      backgroundColor: PUi.bg(isDark),
-      body: PBackdrop(
-        accent: primaryColor,
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-              // --- PROFILE HEADER ---
-              Center(
-                child: Column(
-                  children: [
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: primaryColor.withValues(alpha: 0.4),
-                          width: 2,
-                        ),
-                      ),
-                      child: CircleAvatar(
-                        radius: 46,
-                        backgroundColor: PUi.tint(primaryColor, isDark, 0.12),
-                        child: Icon(
-                          Icons.admin_panel_settings,
-                          size: 44,
-                          color: primaryColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      "School Administrator",
-                      style: PUi.title(isDark, size: 26),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: PUi.surface(isDark),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(color: PUi.border(isDark)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.mail_outline_rounded,
-                            size: 16,
-                            color: PUi.muted(isDark),
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              email,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                color: PUi.muted(isDark),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // 🚨 DYNAMIC SUBSCRIPTION BADGE
-                    if (_isLoadingStatus)
-                      const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else
-                      PPill(
-                        text: _subscriptionStatus.toUpperCase(),
-                        color: subColor,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 36),
-
-              // --- APP CUSTOMIZATION SECTION ---
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text("APP CUSTOMIZATION", style: PUi.sectionLabel(isDark)),
-              ),
-              const SizedBox(height: 12),
-              _buildSettingsItem(
-                title: "App Theme",
-                subtitle: "Light, Dark, or System Default",
-                icon: Icons.brightness_6,
-                color: primaryColor,
-                isDark: isDark,
-                onTap: () async {
-                  final prefs = await SharedPreferences.getInstance();
-                  _showThemeSelectionPopup(prefs);
-                },
-              ),
-              _buildSettingsItem(
-                title: "School Brand Color",
-                subtitle: "Used on ID cards, report cards and receipts",
-                icon: Icons.color_lens,
-                color: primaryColor,
-                isDark: isDark,
-                onTap: () {
-                  showModalBottomSheet(
-                    context: context,
-                    backgroundColor: Colors.transparent,
-                    isScrollControlled: true,
-                    builder: (ctx) =>
-                        ColorPickerSheet(currentColor: appColorNotifier.value),
-                  );
-                },
-              ),
-              const SizedBox(height: 30),
-
-              // --- ACCOUNT SETTINGS SECTION ---
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text("SCHOOL MANAGEMENT", style: PUi.sectionLabel(isDark)),
-              ),
-              const SizedBox(height: 12),
-              _buildSettingsItem(
-                title: "Update School Profile",
-                subtitle: "Name, logo, address, and session",
-                icon: Icons.domain,
-                color: Colors.teal,
-                isDark: isDark,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SchoolProfileScreen(),
-                  ),
-                ),
-              ),
-              _buildSettingsItem(
-                title: "Public Profile & News",
-                subtitle: "Let guests find your school and read your posts",
-                icon: Icons.public,
-                color: Colors.blue,
-                isDark: isDark,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const PublicProfileScreen(),
-                  ),
-                ),
-              ),
-              _buildSettingsItem(
-                title: "System Configuration",
-                subtitle: "Manage terms, active classes, and subjects",
-                icon: Icons.settings_applications,
-                color: Colors.orange,
-                isDark: isDark,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SchoolConfigurationScreen(),
-                  ),
-                ),
-              ),
-              _buildSettingsItem(
-                title: "Staff Attendance",
-                subtitle: "Daily check-in and check-out (Premium)",
-                icon: Icons.how_to_reg_rounded,
-                color: Colors.indigo,
-                isDark: isDark,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const StaffAttendanceAdminScreen(),
-                  ),
-                ),
-              ),
-              _buildSettingsItem(
-                title: "End of Term Proceedings",
-                subtitle: "Process term closures & freeze data",
-                icon: Icons.update_rounded,
-                color: const Color(0xFF96B703),
-                isDark: isDark,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const EndOfTermProceedingsScreen(),
-                  ),
-                ),
-              ),
-              _buildSettingsItem(
-                title: "End of Year Proceedings",
-                subtitle: "Promote students & graduate seniors",
-                icon: Icons.warning_amber_rounded,
-                color: Colors.redAccent,
-                isDark: isDark,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const EndOfYearProcessingScreen(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 30),
-
-              // --- DATA & SECURITY SECTION ---
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text("DATA & SECURITY", style: PUi.sectionLabel(isDark)),
-              ),
-              const SizedBox(height: 12),
-              _buildSettingsItem(
-                title: "Export All Data (CSV)",
-                subtitle: "Download school records and reports",
-                icon: Icons.download_rounded,
-                color: Colors.blueAccent,
-                isDark: isDark,
-                onTap: () async {
-                  final supabase = Supabase.instance.client;
-                  final user = supabase.auth.currentUser;
-                  if (user != null) {
-                    final profile = await supabase
-                        .from('profiles')
-                        .select('school_id')
-                        .eq('id', user.id)
-                        .single();
-                    if (context.mounted) {
-                      final result = await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SchoolDataExportScreen(
-                            schoolId: profile['school_id'],
-                            alreadyDownloaded: _downloadedTables,
-                          ),
-                        ),
-                      );
-                      if (result != null && result is Set<String>) {
-                        setState(() {
-                          _downloadedTables.addAll(result);
-                        });
-                      }
-                    }
-                  }
-                },
-              ),
-              _buildSettingsItem(
-                title: "Security Settings",
-                subtitle: "Password & Biometrics",
-                icon: Icons.security,
-                color: Colors.brown,
-                isDark: isDark,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SecuritySettingsScreen(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 30),
-
-              // --- SUPPORT & LEGAL SECTION ---
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text("SUPPORT & LEGAL", style: PUi.sectionLabel(isDark)),
-              ),
-              const SizedBox(height: 12),
-              _buildSettingsItem(
-                title: "Help Center & Tutorials",
-                subtitle: "Learn how to use TriDeta",
-                icon: Icons.help_outline,
-                color: Colors.blueGrey,
-                isDark: isDark,
-                onTap: () async {
-                  final Uri url = Uri.parse(
-                    'https://www.youtube.com/@SkynexOfficial',
-                  );
-                  if (!await launchUrl(url)) {
-                    debugPrint('Could not launch $url');
-                  }
-                },
-              ),
-              _buildSettingsItem(
-                title: "Contact Support",
-                subtitle: "Email or WhatsApp our team",
-                icon: Icons.support_agent,
-                color: Colors.blueGrey,
-                isDark: isDark,
-                onTap: () =>
-                    _showContactSupportOptions(context, isDark, primaryColor),
-              ),
-              _buildSettingsItem(
-                title: "Terms of Service",
-                icon: Icons.description_outlined,
-                color: Colors.blueGrey,
-                isDark: isDark,
-                onTap: () async {
-                  final Uri url = Uri.parse(
-                    'https://skynex.com.ng/trideta-terms',
-                  );
-                  launchUrl(url);
-                },
-              ),
-              _buildSettingsItem(
-                title: "Privacy Policy",
-                icon: Icons.privacy_tip_outlined,
-                color: Colors.blueGrey,
-                isDark: isDark,
-                onTap: () async {
-                  final Uri url = Uri.parse(
-                    'https://skynex.com.ng/trideta-privacy-policy',
-                  );
-                  launchUrl(url);
-                },
-              ),
-              _buildSettingsItem(
-                title: "About Trideta",
-                subtitle: "Version, features and Skynex",
-                icon: Icons.info_outline_rounded,
-                color: Colors.teal,
-                isDark: isDark,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AboutTridetaScreen(),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 30),
-
-              // --- LOGOUT BUTTON ---
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.redAccent.withValues(alpha: 0.1),
-                    foregroundColor: Colors.redAccent,
-                    shape: StadiumBorder(
-                      side: BorderSide(
-                        color: Colors.redAccent.withValues(alpha: 0.3),
-                      ),
-                    ),),
-                  onPressed: () async {
-                    bool confirmLogout =
-                        await showDialog(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text(
-                              "Confirm Logout",
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            content: const Text(
-                              "Are you sure you want to log out of your account?",
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text(
-                                  "Cancel",
-                                  style: TextStyle(
-                                    color: Colors.grey,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: Colors.redAccent,
-                                  shape: const StadiumBorder(),
-                                ),
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text(
-                                  "Log Out",
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],),
-                        ) ??
-                        false;
-
-                    if (!confirmLogout) return;
-
-                    if (context.mounted) {
-                      showDialog(
-                        context: context,
-                        barrierDismissible: false,
-                        builder: (ctx) => const Center(child: TridetaLoader()),
-                      );
-                    }
-
-                    await NotificationService.removeThisDeviceToken();
-                    await Supabase.instance.client.auth.signOut();
-
-                    if (context.mounted) {
-                      Navigator.pushAndRemoveUntil(
-                        context,
-                        MaterialPageRoute(builder: (_) => const LoginScreen()),
-                        (route) => false,
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.logout),
-                  label: const Text(
-                    "LOG OUT",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 40),
-                  ],
-                ),
-              ),
-            ),
-          ),
+  Future<void> _openExport() async {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+    final profile = await supabase.from('profiles').select('school_id').eq('id', user.id).single();
+    if (!mounted) return;
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SchoolDataExportScreen(
+          schoolId: profile['school_id'],
+          alreadyDownloaded: _downloadedTables,
         ),
       ),
     );
+    if (result != null && result is Set<String>) {
+      setState(() => _downloadedTables.addAll(result));
+    }
   }
 
-  // 🚨 UI FIX: Replaced heavy shadow/border container with a sleek, flat ListTile and Divider
-  Widget _buildSettingsItem({
-    required String title,
-    String? subtitle,
-    required IconData icon,
-    required Color color,
-    required bool isDark,
-    required VoidCallback onTap,
-    Widget? trailing,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: PCard(
-        radius: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        onTap: onTap,
-        child: Row(
-          children: [
-            PIconBadge(icon: icon, color: color, size: 46, iconSize: 22),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15.5,
-                      letterSpacing: -0.1,
-                      color: PUi.ink(isDark),
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
+  Future<void> _logout() async {
+    final confirmLogout = await showTConfirm(
+      context,
+      icon: Icons.logout_rounded,
+      title: "Log out?",
+      message: "You will need your email and password to sign in again.",
+      confirmLabel: "Log out",
+      danger: true,
+    );
+    if (!confirmLogout || !mounted) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const Center(child: CircularProgressIndicator(color: Colors.white)),
+    );
+
+    await NotificationService.removeThisDeviceToken();
+    await Supabase.instance.client.auth.signOut();
+
+    if (mounted) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+    }
+  }
+
+  void _go(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = TD.dark(context);
+    final user = Supabase.instance.client.auth.currentUser;
+    final String email = user?.email ?? '';
+
+    return TPage(
+      title: "Profile",
+      showBack: false,
+      children: [
+        TMaxWidth(
+          maxWidth: 680,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(color: TD.mint(isDark), borderRadius: BorderRadius.circular(32)),
+                child: Row(
+                  children: [
+                    const TChip(icon: Icons.admin_panel_settings_rounded, size: 64, round: true),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("School admin", style: TD.h(isDark, size: 20)),
+                          const SizedBox(height: 2),
+                          Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.u(isDark, size: 13.5)),
+                          const SizedBox(height: 8),
+                          if (_isLoadingStatus)
+                            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: TD.ink(isDark)))
+                          else
+                            TTag(
+                              _subscriptionStatus.isEmpty ? 'Unknown' : _subscriptionStatus[0].toUpperCase() + _subscriptionStatus.substring(1),
+                              tone: _subscriptionTone(_subscriptionStatus),
+                              icon: Icons.workspace_premium_rounded,
+                            ),
+                        ],
+                      ),
                     ),
                   ],
+                ),
+              ),
+              const TLabel("Appearance"),
+              TGroup(
+                children: [
+                  TRow(
+                    icon: Icons.brightness_6_rounded,
+                    title: "App theme",
+                    subtitle: "Light, dark or match my phone",
+                    chevron: true,
+                    onTap: () async {
+                      final prefs = await SharedPreferences.getInstance();
+                      _showThemeSelectionPopup(prefs);
+                    },
+                  ),
+                  TRow(
+                    icon: Icons.color_lens_rounded,
+                    title: "School brand colour",
+                    subtitle: "Used on ID cards, report cards and receipts",
+                    chevron: true,
+                    onTap: () => showModalBottomSheet(
+                      context: context,
+                      backgroundColor: Colors.transparent,
+                      isScrollControlled: true,
+                      builder: (ctx) => ColorPickerSheet(currentColor: appColorNotifier.value),
+                    ),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            trailing ??
-                Icon(Icons.chevron_right_rounded, size: 24, color: PUi.muted(isDark)),
-          ],
+              const TLabel("School"),
+              TGroup(
+                children: [
+                  TRow(icon: Icons.domain_rounded, title: "School profile", subtitle: "Name, logo, address and session", chevron: true, onTap: () => _go(const SchoolProfileScreen())),
+                  TRow(icon: Icons.public_rounded, title: "Public page and news", subtitle: "Let guests find your school", chevron: true, onTap: () => _go(const PublicProfileScreen())),
+                  TRow(icon: Icons.tune_rounded, title: "School setup", subtitle: "Terms, classes and subjects", chevron: true, onTap: () => _go(const SchoolConfigurationScreen())),
+                  TRow(icon: Icons.how_to_reg_rounded, title: "Staff attendance", subtitle: "Daily check-in and check-out (Premium)", chevron: true, onTap: () => _go(const StaffAttendanceAdminScreen())),
+                ],
+              ),
+              const TLabel("Term and year"),
+              TGroup(
+                children: [
+                  TRow(icon: Icons.update_rounded, title: "End of term", subtitle: "Close the term and freeze its records", chevron: true, onTap: () => _go(const EndOfTermProceedingsScreen())),
+                  TRow(icon: Icons.event_repeat_rounded, title: "End of year", subtitle: "Promote students and graduate the final class", chevron: true, onTap: () => _go(const EndOfYearProcessingScreen())),
+                ],
+              ),
+              const TLabel("Data and security"),
+              TGroup(
+                children: [
+                  TRow(icon: Icons.download_rounded, title: "Export all data (CSV)", subtitle: "Download school records", chevron: true, onTap: _openExport),
+                  TRow(icon: Icons.security_rounded, title: "Security", subtitle: "Password and fingerprint", chevron: true, onTap: () => _go(const SecuritySettingsScreen())),
+                ],
+              ),
+              const TLabel("Help"),
+              TGroup(
+                children: [
+                  TRow(
+                    icon: Icons.play_circle_outline_rounded,
+                    title: "Tutorials",
+                    subtitle: "Learn how to use Trideta",
+                    chevron: true,
+                    onTap: () async {
+                      final Uri url = Uri.parse('https://www.youtube.com/@SkynexOfficial');
+                      if (!await launchUrl(url)) debugPrint('Could not launch $url');
+                    },
+                  ),
+                  TRow(icon: Icons.support_agent_rounded, title: "Contact support", subtitle: "Email or WhatsApp", chevron: true, onTap: () => _showContactSupportOptions(context, isDark, TD.ink(isDark))),
+                  TRow(icon: Icons.description_outlined, title: "Terms of service", chevron: true, onTap: () => launchUrl(Uri.parse('https://skynex.com.ng/trideta-terms'))),
+                  TRow(icon: Icons.privacy_tip_outlined, title: "Privacy policy", chevron: true, onTap: () => launchUrl(Uri.parse('https://skynex.com.ng/trideta-privacy-policy'))),
+                  TRow(icon: Icons.info_outline_rounded, title: "About Trideta", subtitle: "Version and features", chevron: true, onTap: () => _go(const AboutTridetaScreen())),
+                ],
+              ),
+              const SizedBox(height: 20),
+              TButton("Log out", icon: Icons.logout_rounded, danger: true, secondary: true, onPressed: _logout),
+              const SizedBox(height: 100),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -1048,327 +571,131 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen>
     }
   }
 
+  Widget _passwordDialog({
+    required BuildContext ctx,
+    required IconData icon,
+    required String title,
+    required String message,
+    required String label,
+    required String confirmLabel,
+    required TextEditingController ctrl,
+    required VoidCallback onConfirm,
+  }) {
+    return TDialog(
+      icon: icon,
+      title: title,
+      message: message,
+      content: TextField(controller: ctrl, obscureText: true, decoration: InputDecoration(labelText: label)),
+      actions: [
+        Expanded(child: TButton("Cancel", secondary: true, height: 52, onPressed: () => Navigator.pop(ctx))),
+        const SizedBox(width: 10),
+        Expanded(child: TButton(confirmLabel, height: 52, onPressed: onConfirm)),
+      ],
+    );
+  }
+
   void _showBiometricPasswordPrompt(String email) {
     final passCtrl = TextEditingController();
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          "Verify Password",
-          style: TextStyle(fontWeight: FontWeight.bold, color: primaryColor),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              "To enable quick biometric login, please enter your password one time to securely encrypt it on this device.",
-            ),
-            const SizedBox(height: 15),
-            TextField(
-              controller: passCtrl,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: "Current Password",
-                filled: true,
-                fillColor: isDark ? Colors.black26 : Colors.grey[100],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(),
-            onPressed: () async {
-              if (passCtrl.text.isEmpty) return;
-              Navigator.pop(ctx);
-              await _biometricService.saveCredentials(
-                email,
-                passCtrl.text.trim(),
-              );
-              await _biometricService.setBiometricEnabled(true);
-              setState(() => _isBiometricEnabled = true);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("Biometric login successfully enabled!"),),
-                );
-              }
-            },
-            child: const Text(
-              "Save & Enable",
-              style: TextStyle(),
-            ),
-          ),
-        ],),
+      builder: (ctx) => _passwordDialog(
+        ctx: ctx,
+        icon: Icons.fingerprint_rounded,
+        title: "Confirm your password",
+        message: "Enter your password once so fingerprint sign-in can use it on this phone. It is stored encrypted.",
+        label: "Current password",
+        confirmLabel: "Turn on",
+        ctrl: passCtrl,
+        onConfirm: () async {
+          if (passCtrl.text.isEmpty) return;
+          Navigator.pop(ctx);
+          await _biometricService.saveCredentials(email, passCtrl.text.trim());
+          await _biometricService.setBiometricEnabled(true);
+          setState(() => _isBiometricEnabled = true);
+          if (mounted) showTSnack(context, "Fingerprint sign-in is on.");
+        },
+      ),
     );
   }
 
   void _showPasswordModal(Color currentPrimary) {
     final passCtrl = TextEditingController();
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          "Change Admin Password",
-          style: TextStyle(fontWeight: FontWeight.bold, color: currentPrimary),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              "Please enter your new password below. You will be signed out of other devices.",
-              style: TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 15),
-            TextField(
-              controller: passCtrl,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: "New Password",
-                filled: true,
-                fillColor: isDark ? Colors.black12 : Colors.grey[100],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: currentPrimary),
-            onPressed: () async {
-              if (passCtrl.text.trim().length < 6) {
-                showAuthErrorDialog(
-                  "Password must be at least 6 characters long.",
-                );
-                return;
-              }
-              Navigator.pop(ctx);
-              try {
-                await Supabase.instance.client.auth.updateUser(
-                  UserAttributes(password: passCtrl.text.trim()),
-                );
-
-                await _biometricService.deleteCredentials();
-                await _biometricService.setBiometricEnabled(false);
-                _loadSecurityPreferences();
-
-                if (mounted) {
-                  showSuccessDialog(
-                    "Password Updated",
-                    "Password updated securely. If you use Biometrics, please re-enable them.",
-                  );
-                }
-              } catch (e) {
-                if (mounted) showAuthErrorDialog(e.toString());
-              }
-            },
-            child: const Text(
-              "Update Password",
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],),
+      builder: (ctx) => _passwordDialog(
+        ctx: ctx,
+        icon: Icons.lock_reset_rounded,
+        title: "Change password",
+        message: "You will be signed out of your other devices.",
+        label: "New password (6+ characters)",
+        confirmLabel: "Update",
+        ctrl: passCtrl,
+        onConfirm: () async {
+          if (passCtrl.text.trim().length < 6) {
+            showAuthErrorDialog("Password must be at least 6 characters long.");
+            return;
+          }
+          Navigator.pop(ctx);
+          try {
+            await Supabase.instance.client.auth.updateUser(UserAttributes(password: passCtrl.text.trim()));
+            await _biometricService.deleteCredentials();
+            await _biometricService.setBiometricEnabled(false);
+            _loadSecurityPreferences();
+            if (mounted) {
+              showSuccessDialog(
+                "Password Updated",
+                "Password updated securely. If you use Biometrics, please re-enable them.",
+              );
+            }
+          } catch (e) {
+            if (mounted) showAuthErrorDialog(e.toString());
+          }
+        },
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color dynamicPrimaryColor = Theme.of(context).primaryColor;
-
-    return Scaffold(
-      backgroundColor: PUi.bg(isDark),
-      body: PBackdrop(
-        accent: dynamicPrimaryColor,
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: Column(
+    final bool isDark = TD.dark(context);
+    return TPage(
+      title: "Security",
+      children: [
+        TMaxWidth(
+          maxWidth: 680,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const TLabel("Sign-in"),
+              TGroup(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 20, 0),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => Navigator.maybePop(context),
-                          style: IconButton.styleFrom(
-                            backgroundColor: PUi.surface(isDark),
-                            side: BorderSide(color: PUi.border(isDark)),
-                            minimumSize: const Size(44, 44),
-                          ),
-                          icon: Icon(
-                            Icons.arrow_back_rounded,
-                            color: PUi.ink(isDark),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          "Security Settings",
-                          style: PUi.title(isDark, size: 24),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        return _buildSecurityContent(
-                          isDark,
-                          dynamicPrimaryColor,
-                          constraints.maxWidth,
-                        );
-                      },
-                    ),
+                  TRow(
+                    icon: Icons.lock_reset_rounded,
+                    title: "Change password",
+                    subtitle: "Update your account password",
+                    chevron: true,
+                    onTap: () => _showPasswordModal(TD.ink(isDark)),
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSecurityContent(
-    bool isDark,
-    Color dynamicPrimaryColor,
-    double screenWidth,
-  ) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: Text("AUTHENTICATION", style: PUi.sectionLabel(isDark)),
-          ),
-          const SizedBox(height: 12),
-          _buildSettingsItem(
-            title: "Change Password",
-            subtitle: "Update your account password",
-            icon: Icons.lock_reset,
-            color: dynamicPrimaryColor,
-            isDark: isDark,
-            onTap: () => _showPasswordModal(dynamicPrimaryColor),
-          ),
-          if (_canCheckBiometrics) ...[
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: Text("DEVICE SECURITY", style: PUi.sectionLabel(isDark)),
-            ),
-            const SizedBox(height: 12),
-            PCard(
-              radius: 24,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: SwitchListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                title: Text(
-                  "Biometric Login",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15.5,
-                    color: PUi.ink(isDark),
-                  ),
-                ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(
-                    "Use fingerprint or face to login quickly",
-                    style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
-                  ),
-                ),
-                secondary: const PIconBadge(
-                  icon: Icons.fingerprint,
-                  color: Colors.green,
-                  size: 46,
-                  iconSize: 22,
-                ),
-                activeThumbColor: dynamicPrimaryColor,
-                value: _isBiometricEnabled,
-                onChanged: _toggleBiometrics,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSettingsItem({
-    required String title,
-    String? subtitle,
-    required IconData icon,
-    required Color color,
-    required bool isDark,
-    required VoidCallback onTap,
-    Widget? trailing,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: PCard(
-        radius: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        onTap: onTap,
-        child: Row(
-          children: [
-            PIconBadge(icon: icon, color: color, size: 46, iconSize: 22),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15.5,
-                      letterSpacing: -0.1,
-                      color: PUi.ink(isDark),
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 13, color: PUi.muted(isDark)),
+              if (_canCheckBiometrics) ...[
+                const TLabel("This phone"),
+                TGroup(
+                  children: [
+                    TRow(
+                      icon: Icons.fingerprint_rounded,
+                      title: "Fingerprint sign-in",
+                      subtitle: "Use your fingerprint or face to sign in",
+                      trailing: Switch(value: _isBiometricEnabled, onChanged: _toggleBiometrics),
                     ),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            trailing ??
-                Icon(Icons.chevron_right_rounded, size: 24, color: PUi.muted(isDark)),
-          ],
+                ),
+              ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -28,6 +28,7 @@ import 'package:trideta_v2/screens/auth/password_recovery_screen.dart';
 import 'package:trideta_v2/screens/auth/pending_verification_screen.dart';
 import 'package:trideta_v2/screens/guest/guest_home_screen.dart';
 import 'package:trideta_v2/screens/guest/web_gate.dart';
+import 'package:trideta_v2/screens/alumni/alumni_screens.dart';
 import 'package:trideta_v2/screens/staff_attendance/checkin_screen_kiosk.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -156,6 +157,8 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
         target = TeacherDashboardScreen(userRole: role);
       } else if (role == 'bursar' || role == 'finance') {
         target = FinanceDashboardScreen(userRole: role);
+      } else if (role == 'alumni') {
+        target = const AlumniGateScreen();
       } else {
         target = null;
       }
@@ -504,6 +507,24 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       if (!mounted) return;
       setState(() => _isLoading = false);
 
+      // Graduates have no profile: an alumni account sends them to its own screens
+      // (waiting for approval, not approved, or the alumni feed).
+      if (profile == null) {
+        Map<String, dynamic>? alumni;
+        try {
+          alumni = await AlumniAccount.load();
+        } catch (_) {}
+        if (alumni != null) {
+          await SessionSnapshot.save(user.id, role: 'alumni');
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const AlumniGateScreen()),
+          );
+          return;
+        }
+      }
+
       if (profile == null) {
         // Web: coming back from "Register with Google" -> continue on the
         // registration screen instead of signing the user out.
@@ -527,7 +548,8 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
           showAuthErrorDialog(
             "No Trideta account was found for this Google email${googleEmail.isEmpty ? '' : ' ($googleEmail)'}.\n\n"
             "• Parents and teachers: ask your school to register this exact email address, or sign in with the Login ID / phone number and password your school gave you.\n\n"
-            "• School owners: tap \"Register your school\" to create a new school.",
+            "• School owners: tap \"Register your school\" to create a new school.\n\n"
+            "• Graduates: tap \"Join as alumni\" on the login screen.",
           );
         } else {
           showAuthErrorDialog(
@@ -1011,6 +1033,15 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
           onPressed: _continueAsGuest,
           style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           child: const Text("Continue as guest"),
+        ),
+        // Graduates of a school with an open alumni space.
+        TextButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AlumniJoinScreen()),
+          ),
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+          child: const Text("Graduate? Join as alumni"),
         ),
         // Staff check-in screen (a spare device; no login).
         TextButton.icon(

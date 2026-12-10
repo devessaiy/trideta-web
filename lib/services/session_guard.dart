@@ -54,6 +54,8 @@ class SessionGuard {
 
       final snap = await SessionSnapshot.load(user.id);
       if (snap == null || snap['isOwner'] == true) return;
+      // Alumni have no profile; their screens check their account themselves.
+      if (snap['role'] == 'alumni') return;
 
       final profile = await retryRead(
         () async => await client

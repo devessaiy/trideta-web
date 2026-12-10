@@ -103,12 +103,18 @@ class SchoolFeedScreen extends StatefulWidget {
   final String schoolName;
   final String? schoolLogo;
   final List<Map<String, dynamic>> children;
+  final bool showBack;
+  final Widget? trailing;
+  final Widget? floatingActionButton;
   const SchoolFeedScreen({
     super.key,
     required this.schoolId,
     required this.schoolName,
     this.schoolLogo,
     this.children = const [],
+    this.showBack = true,
+    this.trailing,
+    this.floatingActionButton,
   });
 
   @override
@@ -149,7 +155,7 @@ class _SchoolFeedScreenState extends State<SchoolFeedScreen> {
       final from = _posts.length;
       var q = _db
           .from('posts')
-          .select('id, school_id, title, body, media, media_thumbs, visibility, for_students, like_count, created_at')
+          .select('id, school_id, title, body, media, media_thumbs, visibility, for_students, like_count, author_type, author_name, created_at')
           .eq('school_id', widget.schoolId)
           .eq('status', 'approved')
           .isFilter('deleted_at', null);
@@ -243,13 +249,14 @@ class _SchoolFeedScreenState extends State<SchoolFeedScreen> {
     }
 
     return Scaffold(
+      floatingActionButton: widget.floatingActionButton,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
-              child: THeader(title: widget.schoolName),
+              child: THeader(title: widget.schoolName, showBack: widget.showBack, trailing: widget.trailing),
             ),
             if (widget.children.isNotEmpty)
               Padding(

@@ -175,8 +175,8 @@ Deno.serve(async (req) => {
             base().overlaps("media_thumbs", wanted),
           ]);
           for (const p of [...(a.data ?? []), ...(b.data ?? [])]) {
-            for (const m of (p.media ?? []) as string[]) shown.add(m);
-            for (const m of (p.media_thumbs ?? []) as string[]) shown.add(m);
+            for (const m of (p.media ?? []) as string[]) if (m.includes("/public_media/")) shown.add(m);
+            for (const m of (p.media_thumbs ?? []) as string[]) if (m.includes("/public_media/")) shown.add(m);
           }
         }
       }
@@ -211,6 +211,21 @@ Deno.serve(async (req) => {
     const mySchool = (profile?.school_id ?? null) as string | null;
     const isStaff = STAFF_ROLES.includes(role) && !!mySchool;
 
+    // Approved alumni (no profile row): their school, while its Social Space is on.
+    let alumniSchool: string | null = null;
+    if (!profile && !isOwner) {
+      const { data: acc } = await db
+        .from("alumni_accounts")
+        .select("school_id")
+        .eq("user_id", uid)
+        .eq("status", "approved")
+        .maybeSingle();
+      if (acc?.school_id) {
+        const { data: on } = await db.rpc("social_active", { p_school_id: acc.school_id });
+        if (on === true) alumniSchool = String(acc.school_id).toLowerCase();
+      }
+    }
+
     // ------------------------------------------------------------ upload
     if (action === "upload" && req.method === "POST") {
       // New photos go to R2 only once Trideta switches it on (secret
@@ -232,6 +247,8 @@ Deno.serve(async (req) => {
         if (kind === "student_passports" || kind === "school_logos" || kind === "public_media") allowed = isAdmin;
         else allowed = isStaff && sameSchool; // admins add staff; staff change their own photo
       }
+      // Approved alumni add photos to their own posts.
+      if (!allowed && kind === "public_media" && alumniSchool === schoolId.toLowerCase()) allowed = true;
       if (!allowed) return json({ error: "Not allowed" }, 403);
 
       const declared = Number(req.headers.get("content-length") ?? 0);
@@ -293,7 +310,8 @@ Deno.serve(async (req) => {
         const ok = isOwner ||
           staffHere ||
           (p.kind === "student_passports" ? ownStudentKeys.has(p.key) : parentSchools.has(p.school));
-        if (!ok) continue;
+        const alumniOk = alumniSchool === p.school && (p.kind === "public_media" || p.kind === "school_logos");
+        if (!ok && !alumniOk) continue;
         const signed = await aws.sign(
           `${endpoint}/${p.key.substring(3)}?X-Amz-Expires=${VIEW_SECONDS}`,
           { method: "GET", aws: { signQuery: true } },

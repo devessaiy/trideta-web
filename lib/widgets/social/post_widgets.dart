@@ -362,7 +362,9 @@ class _SocialPostCardState extends State<SocialPostCard> {
     final body = (p['body'] ?? '').toString();
     final long = body.length > 320 || '\n'.allMatches(body).length > 6;
     final logo = postImage(widget.schoolLogo, public: widget.public);
-    final initial = widget.schoolName.isEmpty ? '?' : widget.schoolName[0].toUpperCase();
+    final alumni = p['author_type'] == 'alumni';
+    final who = alumni ? (p['author_name'] ?? 'A graduate').toString() : widget.schoolName;
+    final initial = who.isEmpty ? '?' : who[0].toUpperCase();
 
     return TCard(
       child: Column(
@@ -378,7 +380,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   CircleAvatar(
                     radius: 18,
                     backgroundColor: TD.chip(d),
-                    foregroundImage: logo,
+                    foregroundImage: alumni ? null : logo,
                     child: Text(initial, style: TD.t(d).copyWith(fontSize: 14)),
                   ),
                   const SizedBox(width: 10),
@@ -386,9 +388,15 @@ class _SocialPostCardState extends State<SocialPostCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.schoolName,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.t(d).copyWith(fontSize: 14.5)),
-                        Text(postDate(p['created_at']), style: TD.u(d, size: 12)),
+                        Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: TD.t(d).copyWith(fontSize: 14.5)),
+                        Text(
+                          alumni
+                              ? 'Alumni of ${widget.schoolName} · ${postDate(p['created_at'])}'
+                              : postDate(p['created_at']),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TD.u(d, size: 12),
+                        ),
                       ],
                     ),
                   ),

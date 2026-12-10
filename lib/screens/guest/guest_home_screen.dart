@@ -333,7 +333,7 @@ class _GuestSchoolScreenState extends State<GuestSchoolScreen> {
           ? const []
           : await _db
               .from('posts')
-              .select('id, school_id, title, body, media, media_thumbs, visibility, like_count, created_at')
+              .select('id, school_id, title, body, media, media_thumbs, visibility, like_count, author_type, author_name, created_at')
               .eq('school_id', widget.schoolId)
               .eq('visibility', 'public')
               .order('created_at', ascending: false)
@@ -550,7 +550,7 @@ class _NewsFeedState extends State<_NewsFeed> {
       final from = _posts.length;
       final rows = List<Map<String, dynamic>>.from(await _db
           .from('posts')
-          .select('id, school_id, title, body, media, media_thumbs, visibility, like_count, created_at')
+          .select('id, school_id, title, body, media, media_thumbs, visibility, like_count, author_type, author_name, created_at')
           .eq('visibility', 'public')
           .order('created_at', ascending: false)
           .range(from, from + _page - 1));

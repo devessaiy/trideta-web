@@ -196,12 +196,13 @@ begin
   end if;
 
   -- The caller must be able to see the post.
-  if not (
+  if not coalesce(
        public.is_super_admin()
     or public.is_school_member(p.school_id)
     or (p.visibility = 'public'
         and exists (select 1 from public.school_directory d where d.school_id = p.school_id and d.listed)
-        and public.school_is_public(p.school_id))
+        and public.school_is_public(p.school_id)),
+    false
   ) then
     raise exception 'This post is no longer available.';
   end if;

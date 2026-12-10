@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties (that file is git-ignored) and
+# fill in the passwords you chose when you created the key with keytool.
+# Never commit key.properties or the .jks file: the repo is public.
+storeFile=C:/Users/Hanif/trideta-release.jks
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyAlias=trideta
+keyPassword=YOUR_KEY_PASSWORD

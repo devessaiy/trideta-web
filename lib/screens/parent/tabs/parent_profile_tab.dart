@@ -6,7 +6,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/main.dart';
 // 🚨 IMPORT YOUR LOGIN SCREEN SO WE CAN NAVIGATE THERE!
 import 'package:trideta_v2/screens/auth/login_screen.dart';
+import 'package:trideta_v2/screens/family/family_gate_screen.dart';
 import 'package:trideta_v2/screens/shared/about_trideta_screen.dart';
+import 'package:trideta_v2/services/family_profiles.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 
@@ -106,6 +108,19 @@ class _ParentProfileTabState extends State<ParentProfileTab> {
                     themeNotifier.value = mode == 'Light' ? ThemeMode.light : (mode == 'Dark' ? ThemeMode.dark : ThemeMode.system);
                   },
                 ),
+                if (FamilyProfiles.active) ...[
+                  const TLabel("Profiles"),
+                  TGroup(
+                    children: [
+                      TRow(
+                        icon: Icons.switch_account_rounded,
+                        title: "Switch profile",
+                        subtitle: "Change PINs from the profiles screen",
+                        onTap: () => switchFamilyProfile(context),
+                      ),
+                    ],
+                  ),
+                ],
                 const TLabel("Help"),
                 TGroup(
                   children: [

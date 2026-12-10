@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/parent/quiz/child_quiz_screens.dart';
 import 'package:trideta_v2/screens/social/school_feed_screen.dart';
+import 'package:trideta_v2/screens/family/family_gate_screen.dart';
+import 'package:trideta_v2/services/family_profiles.dart';
 
 class ParentHomeTab extends StatelessWidget {
   final String parentName;
@@ -45,7 +47,7 @@ class ParentHomeTab extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final bool wide = constraints.maxWidth >= 820;
-            final header = _buildHeader(firstName, unreadCount, d);
+            final header = _buildHeader(context, firstName, unreadCount, d);
             final hero = _buildHeroCard(unreadCount, d);
             final hasQuiz = quizChildren(myChildren).isNotEmpty;
             final quizCard = ChildQuizCard(children: myChildren);
@@ -99,7 +101,7 @@ class ParentHomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(String firstName, int unreadCount, bool d) {
+  Widget _buildHeader(BuildContext context, String firstName, int unreadCount, bool d) {
     return Row(
       children: [
         TAvatar(name: firstName, size: 48, background: TD.mint(d)),
@@ -113,6 +115,10 @@ class ParentHomeTab extends StatelessWidget {
             ],
           ),
         ),
+        if (FamilyProfiles.active) ...[
+          TRoundButton(icon: Icons.switch_account_rounded, tooltip: "Switch profile", onTap: () => switchFamilyProfile(context)),
+          const SizedBox(width: 8),
+        ],
         Badge(
           isLabelVisible: unreadCount > 0,
           label: Text(unreadCount > 9 ? '9+' : '$unreadCount'),

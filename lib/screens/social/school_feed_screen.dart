@@ -106,6 +106,9 @@ class SchoolFeedScreen extends StatefulWidget {
   final bool showBack;
   final Widget? trailing;
   final Widget? floatingActionButton;
+
+  /// A child profile: always this student, no switcher (likes saved as them).
+  final Map<String, dynamic>? viewAs;
   const SchoolFeedScreen({
     super.key,
     required this.schoolId,
@@ -115,6 +118,7 @@ class SchoolFeedScreen extends StatefulWidget {
     this.showBack = true,
     this.trailing,
     this.floatingActionButton,
+    this.viewAs,
   });
 
   @override
@@ -132,7 +136,9 @@ class _SchoolFeedScreenState extends State<SchoolFeedScreen> {
   int _viewer = 0; // 0 = me; i = children[i - 1]
   int _generation = 0;
 
-  String? get _studentId => _viewer == 0 ? null : widget.children[_viewer - 1]['id']?.toString();
+  String? get _studentId => widget.viewAs != null
+      ? widget.viewAs!['id']?.toString()
+      : _viewer == 0 ? null : widget.children[_viewer - 1]['id']?.toString();
 
   @override
   void initState() {

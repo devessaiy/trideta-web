@@ -15,7 +15,6 @@ import 'package:trideta_v2/services/app_activity_logger.dart'; // 🚨 INJECTED 
 
 // --- SCREENS ---
 import 'package:trideta_v2/dashboard.dart';
-import 'package:trideta_v2/screens/parent/parent_dashboard_screen.dart';
 import 'package:trideta_v2/screens/teacher/teacher_dashboard_screen.dart';
 import 'package:trideta_v2/screens/admin/finance_dashboard_screen.dart';
 import 'package:trideta_v2/screens/super_admin/trideta_owner_dashboard.dart';
@@ -29,6 +28,7 @@ import 'package:trideta_v2/screens/auth/pending_verification_screen.dart';
 import 'package:trideta_v2/screens/guest/guest_home_screen.dart';
 import 'package:trideta_v2/screens/guest/web_gate.dart';
 import 'package:trideta_v2/screens/alumni/alumni_screens.dart';
+import 'package:trideta_v2/screens/family/family_gate_screen.dart';
 import 'package:trideta_v2/screens/staff_attendance/checkin_screen_kiosk.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -152,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
         }
         target = const DashboardScreen(userRole: "Admin");
       } else if (role == 'parent') {
-        target = const ParentDashboardScreen();
+        target = const FamilyGateScreen();
       } else if (role == 'teacher') {
         target = TeacherDashboardScreen(userRole: role);
       } else if (role == 'bursar' || role == 'finance') {
@@ -686,7 +686,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
       } else if (role == 'parent') {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const ParentDashboardScreen()),
+          MaterialPageRoute(builder: (_) => const FamilyGateScreen()),
         );
       } else if (role == 'teacher') {
         Navigator.pushReplacement(
@@ -751,7 +751,7 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
                   subtitle: "Your children's records and fees",
                   onTap: () {
                     Navigator.pop(ctx);
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const ParentDashboardScreen()));
+                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const FamilyGateScreen()));
                   },
                 ),
               ],

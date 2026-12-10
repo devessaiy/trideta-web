@@ -103,7 +103,12 @@ class _ChildQuizHubScreenState extends State<ChildQuizHubScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Who is taking the quiz?', style: TD.h(d, size: 20)),
+            Text(
+              widget.children.map((c) => _childName(c).toLowerCase()).toSet().length == 1
+                  ? 'Which school?'
+                  : 'Who is taking the quiz?',
+              style: TD.h(d, size: 20),
+            ),
             const SizedBox(height: 14),
             TGroup(
               color: TD.bg(d),
@@ -112,7 +117,7 @@ class _ChildQuizHubScreenState extends State<ChildQuizHubScreen> {
                   TRow(
                     leading: _ChildAvatar(child: c),
                     title: _childName(c),
-                    subtitle: c['class_level']?.toString() ?? '',
+                    subtitle: [c['class_level'], (c['schools'] as Map?)?['name']].where((x) => x != null).join(' · '),
                     trailing: c['id'] == _child['id'] ? Icon(Icons.check_circle_rounded, color: TD.success(d)) : null,
                     chevron: false,
                     onTap: () => Navigator.pop(ctx, c),

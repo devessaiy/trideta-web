@@ -557,11 +557,11 @@ class _ResultComputationScreenState extends State<ResultComputationScreen>
             _isLoading = false;
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
                 "You are offline. Showing the last saved list. Scores you enter will upload when you are back online.",
               ),
-              backgroundColor: Colors.orange,
+              backgroundColor: TD.warning(false),
             ),
           );
         }

@@ -105,8 +105,8 @@ class _StaffCheckinCardState extends State<StaffCheckinCard> {
           SnackBar(
             content: Text(msg),
             backgroundColor: st == 'device_not_approved'
-                ? Colors.orange
-                : Colors.green,
+                ? TD.warning(false)
+                : TD.success(false),
             duration: const Duration(seconds: 5),
           ),
         );

@@ -1,3 +1,4 @@
+import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
 
@@ -17,8 +18,9 @@ class SyncStatusBanner extends StatelessWidget {
           builder: (context, failed, _) {
             if (pending == 0 && failed == 0) return const SizedBox.shrink();
             final hasFailed = failed > 0;
-            final bg = hasFailed ? Colors.red.shade50 : Colors.orange.shade50;
-            final fg = hasFailed ? Colors.red.shade800 : Colors.orange.shade900;
+            final d = TD.dark(context);
+            final bg = hasFailed ? TD.red(d) : TD.yellow(d);
+            final fg = hasFailed ? TD.danger(d) : TD.ink(d);
             final text = hasFailed
                 ? "$failed change${failed == 1 ? '' : 's'} could not be saved. Tap to review."
                 : "$pending change${pending == 1 ? '' : 's'} waiting to sync. Tap to try now.";

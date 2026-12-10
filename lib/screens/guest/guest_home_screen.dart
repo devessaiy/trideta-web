@@ -5,7 +5,7 @@ import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/auth/school_registration_screen.dart';
 import 'package:trideta_v2/screens/guest/web_gate.dart';
 import 'package:trideta_v2/services/photo_store.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
 
 /// Guest mode: no account, read only. Guests can find schools that chose to
 /// be listed and read those schools' public posts. Anything more (contacting,
@@ -20,7 +20,6 @@ class GuestHomeScreen extends StatefulWidget {
   State<GuestHomeScreen> createState() => _GuestHomeScreenState();
 }
 
-const _accent = Color(0xFF1E3A8A);
 final _db = Supabase.instance.client;
 
 class _GuestHomeScreenState extends State<GuestHomeScreen> {
@@ -28,22 +27,24 @@ class _GuestHomeScreenState extends State<GuestHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: PUi.bg(d),
-      appBar: AppBar(
-        title: Text(_tab == 0 ? 'Find a school' : 'School news'),
-        actions: [
-          TextButton(
-            onPressed: () => openLogin(context),
-            child: const Text('Log in'),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: IndexedStack(
-        index: _tab,
-        children: const [_SchoolFinder(), _NewsFeed()],
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(
+                title: _tab == 0 ? 'Find a school' : 'School news',
+                showBack: false,
+                trailing: TPill('Log in', leading: const Icon(Icons.login_rounded, size: 15), onTap: () => openLogin(context)),
+              ),
+            ),
+            Expanded(
+              child: IndexedStack(index: _tab, children: const [_SchoolFinder(), _NewsFeed()]),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: TFloatingNav(
         items: const [
@@ -70,53 +71,52 @@ void openLogin(BuildContext context) {
 
 /// "Sign up / Log in to interact" sheet.
 void showGuestJoinSheet(BuildContext context, {String? reason}) {
-  final d = Theme.of(context).brightness == Brightness.dark;
-  showModalBottomSheet(
-    context: context,
-    useSafeArea: true,
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-      child: Column(
+  showTSheet(
+    context,
+    builder: (ctx) {
+      final d = TD.dark(ctx);
+      return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const PIconBadge(icon: Icons.lock_open_rounded, color: _accent, size: 56, iconSize: 28),
-          const SizedBox(height: 16),
-          Text('Sign up or log in to continue',
-              textAlign: TextAlign.center, style: PUi.title(d, size: 20)),
+          Center(child: TChip(icon: Icons.lock_open_rounded, size: 60, background: TD.blue(d))),
+          const SizedBox(height: 14),
+          Text('Sign up or log in to continue', textAlign: TextAlign.center, style: TD.h(d, size: 20)),
           const SizedBox(height: 8),
           Text(
             reason ??
                 'Guests can browse schools and read news. Parents and staff get their account from '
                     'their school; school owners can register their school for free.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: PUi.muted(d)),
+            style: TextStyle(color: TD.ink(d), height: 1.45),
           ),
-          const SizedBox(height: 20),
-          FilledButton(
-            style: PUi.filledPill(_accent),
+          const SizedBox(height: 18),
+          TButton(
+            'Log in',
+            icon: Icons.login_rounded,
             onPressed: () {
               Navigator.pop(ctx);
               openLogin(context);
             },
-            child: const Text('Log in'),
           ),
           const SizedBox(height: 10),
-          OutlinedButton(
-            style: PUi.outlinedPill(_accent),
+          TButton(
+            'Register a school',
+            icon: Icons.domain_add_rounded,
+            secondary: true,
             onPressed: () {
               Navigator.pop(ctx);
-              Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => WebGate.guestOnly
-                      ? const UseTheAppScreen(forRegistration: true)
-                      : const SchoolRegistrationScreen(),
-                ),);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => WebGate.guestOnly ? const UseTheAppScreen(forRegistration: true) : const SchoolRegistrationScreen(),
+                ),
+              );
             },
-            child: const Text('Register a school'),
           ),
         ],
-      ),
-    ),
+      );
+    },
   );
 }
 
@@ -181,47 +181,42 @@ class _SchoolFinderState extends State<_SchoolFinder> {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
+    final d = TD.dark(context);
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
           child: TextField(
             controller: _search,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),
             decoration: InputDecoration(
               hintText: 'School name, town or state',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _load),
-              filled: true,
-              fillColor: PUi.surface(d),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _load),
             ),
           ),
         ),
         Expanded(
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? Center(child: CircularProgressIndicator(color: TD.ink(d)))
               : _failed
-                  ? _Retry(onRetry: _load)
-                  : _rows.isEmpty
-                      ? ListView(children: const [
-                          PEmptyState(
-                            title: 'No schools found',
-                            message: 'Try another name or town.',
-                            accent: _accent,
-                          ),
-                        ])
-                      : RefreshIndicator(
-                          onRefresh: _load,
-                          child: ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                            itemCount: _rows.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: 10),
-                            itemBuilder: (_, i) => _SchoolTile(row: _rows[i]),
-                          ),
-                        ),
+              ? _Retry(onRetry: _load)
+              : _rows.isEmpty
+              ? ListView(
+                  children: const [
+                    TEmpty(icon: Icons.travel_explore_rounded, title: 'No schools found', message: 'Try another name or town.'),
+                  ],
+                )
+              : RefreshIndicator(
+                  color: TD.ink(d),
+                  onRefresh: _load,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+                    itemCount: _rows.length,
+                    itemBuilder: (_, i) => _SchoolTile(row: _rows[i]),
+                  ),
+                ),
         ),
       ],
     );
@@ -234,41 +229,15 @@ class _SchoolTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
     final place = [row['town'], row['state']].where((x) => (x ?? '').toString().isNotEmpty).join(', ');
-    return PCard(
-      padding: const EdgeInsets.all(14),
-      radius: 18,
+    final tagline = (row['tagline'] ?? '').toString();
+    return TCard(
+      leading: _Logo(value: row['logo_url']?.toString(), name: row['display_name']?.toString() ?? '', size: 48),
+      title: row['display_name']?.toString() ?? '',
+      subtitle: [if (tagline.isNotEmpty) tagline, if (place.isNotEmpty) place].join('\n'),
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => GuestSchoolScreen(schoolId: row['school_id'].toString())),
-      ),
-      child: Row(
-        children: [
-          _Logo(value: row['logo_url']?.toString(), name: row['display_name']?.toString() ?? '', size: 52),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(row['display_name'] ?? '',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: PUi.ink(d))),
-                if ((row['tagline'] ?? '').toString().isNotEmpty)
-                  Text(row['tagline'], maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: PUi.muted(d), fontSize: 13)),
-                if (place.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Row(children: [
-                    Icon(Icons.place_outlined, size: 14, color: PUi.muted(d)),
-                    const SizedBox(width: 4),
-                    Expanded(child: Text(place, style: TextStyle(fontSize: 12.5, color: PUi.muted(d)))),
-                  ]),
-                ],
-              ],
-            ),
-          ),
-          Icon(Icons.chevron_right, color: PUi.muted(d)),
-        ],
       ),
     );
   }
@@ -282,18 +251,8 @@ class _Logo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
-    final img = PhotoStore.publicImage(value);
-    return CircleAvatar(
-      radius: size / 2,
-      backgroundColor: PUi.tint(_accent, d, 0.12),
-      backgroundImage: img,
-      onBackgroundImageError: img == null ? null : (_, _) {},
-      child: img == null
-          ? Text(name.isEmpty ? '?' : name[0].toUpperCase(),
-              style: TextStyle(color: _accent, fontWeight: FontWeight.w800, fontSize: size * 0.4))
-          : null,
-    );
+    final d = TD.dark(context);
+    return TAvatar(image: PhotoStore.publicImage(value), name: name.isEmpty ? '?' : name, size: size, background: TD.blue(d));
   }
 }
 
@@ -303,12 +262,11 @@ class _Retry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Could not load. Check your connection.'),
-        const SizedBox(height: 8),
-        OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
-      ]),
+    return TEmpty(
+      icon: Icons.cloud_off_rounded,
+      title: 'Could not load',
+      message: 'Check your connection and try again.',
+      action: TButton('Try again', secondary: true, expand: false, onPressed: onRetry),
     );
   }
 }
@@ -369,18 +327,29 @@ class _GuestSchoolScreenState extends State<GuestSchoolScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
+    final d = TD.dark(context);
     final s = _school;
     return Scaffold(
-      backgroundColor: PUi.bg(d),
-      appBar: AppBar(title: Text(s?['display_name'] ?? 'School')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _failed
-              ? _Retry(onRetry: _load)
-              : s == null
-                  ? const Center(child: Text('This school is not listed any more.'))
-                  : RefreshIndicator(onRefresh: _load, child: _body(d, s)),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(title: s?['display_name'] ?? 'School'),
+            ),
+            Expanded(
+              child: _loading
+                  ? Center(child: CircularProgressIndicator(color: TD.ink(d)))
+                  : _failed
+                  ? _Retry(onRetry: _load)
+                  : s == null
+                  ? const TEmpty(icon: Icons.domain_disabled_rounded, title: 'This school is not listed any more')
+                  : RefreshIndicator(color: TD.ink(d), onRefresh: _load, child: _body(d, s)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -388,100 +357,100 @@ class _GuestSchoolScreenState extends State<GuestSchoolScreen> {
     final photos = List<String>.from(s['photos'] ?? const []);
     final levels = List<String>.from(s['levels'] ?? const []);
     final subjects = List<String>.from(s['subjects'] ?? const []);
-    final place = [s['address'], s['town'], s['state']]
-        .where((x) => (x ?? '').toString().isNotEmpty)
-        .join(', ');
-    Widget info(IconData icon, String? text) => (text ?? '').isEmpty
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(icon, size: 18, color: PUi.muted(d)),
-              const SizedBox(width: 10),
-              Expanded(child: SelectableText(text!, style: TextStyle(color: PUi.ink(d)))),
-            ]),
-          );
+    final place = [s['address'], s['town'], s['state']].where((x) => (x ?? '').toString().isNotEmpty).join(', ');
+    final contacts = <(IconData, String)>[
+      if (place.isNotEmpty) (Icons.place_outlined, place),
+      if ((s['contact_phone'] ?? '').toString().isNotEmpty) (Icons.phone_outlined, s['contact_phone'].toString()),
+      if ((s['contact_email'] ?? '').toString().isNotEmpty) (Icons.mail_outline_rounded, s['contact_email'].toString()),
+      if ((s['website'] ?? '').toString().isNotEmpty) (Icons.language_rounded, s['website'].toString()),
+    ];
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
       children: [
-        Row(children: [
-          _Logo(value: s['logo_url']?.toString(), name: s['display_name'] ?? '', size: 72),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s['display_name'] ?? '', style: PUi.title(d, size: 22)),
-              if ((s['tagline'] ?? '').toString().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(s['tagline'], style: TextStyle(color: PUi.muted(d))),
+        TMaxWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: TD.blue(d), borderRadius: BorderRadius.circular(28)),
+                child: Row(
+                  children: [
+                    TAvatar(image: PhotoStore.publicImage(s['logo_url']?.toString()), name: s['display_name'] ?? '?', size: 68, background: TD.card(d)),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(s['display_name'] ?? '', style: TD.h(d, size: 21)),
+                          if ((s['tagline'] ?? '').toString().isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(s['tagline'], style: TextStyle(color: TD.ink(d), fontSize: 13.5)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-            ]),
+              ),
+              if (photos.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 160,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: photos.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    itemBuilder: (_, i) => _PublicPhoto(value: photos[i], width: 220, height: 160),
+                  ),
+                ),
+              ],
+              if ((s['description'] ?? '').toString().isNotEmpty) ...[
+                const TLabel('About'),
+                TCard(child: Text(s['description'], style: TextStyle(color: TD.ink(d), height: 1.5))),
+              ],
+              if (contacts.isNotEmpty) ...[
+                const TLabel('Contact'),
+                TGroup(
+                  children: [
+                    for (final c in contacts)
+                      TRow(
+                        icon: c.$1,
+                        title: c.$2,
+                        chevron: false,
+                        subtitleLines: 3,
+                      ),
+                  ],
+                ),
+              ],
+              if (levels.isNotEmpty) ...[
+                const TLabel('Classes'),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final l in levels) TPill(l, small: true, background: TD.mint(d))]),
+              ],
+              if (subjects.isNotEmpty) ...[
+                const TLabel('Subjects'),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final l in subjects) TPill(l, small: true, background: TD.purple(d))]),
+              ],
+              const SizedBox(height: 20),
+              TButton(
+                'Join this school',
+                icon: Icons.how_to_reg_rounded,
+                onPressed: () => showGuestJoinSheet(
+                  context,
+                  reason: 'To enrol a child or follow this school in Trideta, ask the school to add you as a parent, '
+                      'then log in with the email you gave them.',
+                ),
+              ),
+              const TLabel('News'),
+              if (_posts.isEmpty)
+                const TEmpty(icon: Icons.newspaper_rounded, title: 'No news yet')
+              else
+                for (final p in _posts) _PostCard(post: p, school: s, showSchool: false),
+            ],
           ),
-        ]),
-        if (photos.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 160,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: photos.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => _PublicPhoto(value: photos[i], width: 220, height: 160),
-            ),
-          ),
-        ],
-        if ((s['description'] ?? '').toString().isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('ABOUT', style: PUi.sectionLabel(d)),
-          const SizedBox(height: 6),
-          Text(s['description'], style: TextStyle(color: PUi.ink(d), height: 1.45)),
-        ],
-        const SizedBox(height: 16),
-        PCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('CONTACT', style: PUi.sectionLabel(d)),
-            info(Icons.place_outlined, place),
-            info(Icons.phone_outlined, s['contact_phone']),
-            info(Icons.mail_outline, s['contact_email']),
-            info(Icons.language, s['website']),
-          ]),
         ),
-        if (levels.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('CLASSES', style: PUi.sectionLabel(d)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 6, children: [for (final l in levels) PPill(text: l, color: _accent)]),
-        ],
-        if (subjects.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('SUBJECTS', style: PUi.sectionLabel(d)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 6, children: [for (final l in subjects) PPill(text: l, color: Colors.teal)]),
-        ],
-        const SizedBox(height: 20),
-        FilledButton.icon(
-          style: PUi.filledPill(_accent),
-          onPressed: () => showGuestJoinSheet(
-            context,
-            reason: 'To enrol a child or follow this school in Trideta, ask the school to add you as a parent, '
-                'then log in with the email you gave them.',
-          ),
-          icon: const Icon(Icons.how_to_reg_outlined),
-          label: const Text('Join this school'),
-        ),
-        const SizedBox(height: 24),
-        Text('NEWS', style: PUi.sectionLabel(d)),
-        const SizedBox(height: 8),
-        if (_posts.isEmpty)
-          Text('No news yet.', style: TextStyle(color: PUi.muted(d)))
-        else
-          for (final p in _posts) ...[
-            _PostCard(post: p, school: s, showSchool: false),
-            const SizedBox(height: 12),
-          ],
-        const SizedBox(height: 24),
       ],
     );
   }
@@ -495,12 +464,12 @@ class _PublicPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
+    final d = TD.dark(context);
     final img = PhotoStore.publicImage(value);
-    final empty = Container(width: width, height: height, color: PUi.surfaceAlt(d));
+    final empty = Container(width: width, height: height, color: TD.chip(d));
     if (img == null) return empty;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(22),
       child: Image(
         image: img,
         width: width,
@@ -581,24 +550,25 @@ class _NewsFeedState extends State<_NewsFeed> {
 
   @override
   Widget build(BuildContext context) {
+    final d = TD.dark(context);
     if (_posts.isEmpty) {
-      if (_loading) return const Center(child: CircularProgressIndicator());
+      if (_loading) return Center(child: CircularProgressIndicator(color: TD.ink(d)));
       if (_failed) return _Retry(onRetry: () => _fetch(reset: true));
       return RefreshIndicator(
+        color: TD.ink(d),
         onRefresh: () => _fetch(reset: true),
-        child: ListView(children: const [
-          PEmptyState(
-            title: 'No news yet',
-            message: 'News from listed schools will show here.',
-            accent: _accent,
-          ),
-        ]),
+        child: ListView(
+          children: const [
+            TEmpty(icon: Icons.newspaper_rounded, title: 'No news yet', message: 'News from listed schools will show here.'),
+          ],
+        ),
       );
     }
     return RefreshIndicator(
+      color: TD.ink(d),
       onRefresh: () => _fetch(reset: true),
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         itemCount: _posts.length + 1,
         itemBuilder: (_, i) {
           if (i == _posts.length) {
@@ -607,16 +577,13 @@ class _NewsFeedState extends State<_NewsFeed> {
               padding: const EdgeInsets.all(12),
               child: Center(
                 child: _loading
-                    ? const CircularProgressIndicator()
-                    : OutlinedButton(onPressed: _fetch, child: Text(_failed ? 'Try again' : 'Load more')),
+                    ? CircularProgressIndicator(color: TD.ink(d))
+                    : TPill(_failed ? 'Try again' : 'Load more', onTap: _fetch),
               ),
             );
           }
           final p = _posts[i];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _PostCard(post: p, school: _schools[p['school_id'].toString()], showSchool: true),
-          );
+          return TMaxWidth(child: _PostCard(post: p, school: _schools[p['school_id'].toString()], showSchool: true));
         },
       ),
     );
@@ -631,46 +598,43 @@ class _PostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
+    final d = TD.dark(context);
     final media = List<String>.from(post['media'] ?? const []);
     final name = school?['display_name']?.toString() ?? 'School';
-    return PCard(
-      padding: const EdgeInsets.all(16),
-      radius: 18,
+    return TCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (showSchool)
             InkWell(
+              borderRadius: BorderRadius.circular(16),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => GuestSchoolScreen(schoolId: post['school_id'].toString())),
               ),
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Row(children: [
-                  _Logo(value: school?['logo_url']?.toString(), name: name, size: 36),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(name,
-                        style: TextStyle(fontWeight: FontWeight.w800, color: PUi.ink(d))),
-                  ),
-                  Text(_date(post['created_at']), style: TextStyle(fontSize: 12, color: PUi.muted(d))),
-                ]),
+                child: Row(
+                  children: [
+                    _Logo(value: school?['logo_url']?.toString(), name: name, size: 36),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(name, style: TD.t(d).copyWith(fontSize: 14.5))),
+                    Text(_date(post['created_at']), style: TD.u(d, size: 12)),
+                  ],
+                ),
               ),
             )
           else
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Text(_date(post['created_at']), style: TextStyle(fontSize: 12, color: PUi.muted(d))),
+              child: Text(_date(post['created_at']), style: TD.u(d, size: 12)),
             ),
           if ((post['title'] ?? '').toString().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text(post['title'],
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: PUi.ink(d))),
+              child: Text(post['title'], style: TD.h(d, size: 17)),
             ),
-          Text(post['body'] ?? '', style: TextStyle(color: PUi.ink(d), height: 1.4)),
+          Text(post['body'] ?? '', style: TextStyle(color: TD.ink(d), height: 1.45)),
           if (media.isNotEmpty) ...[
             const SizedBox(height: 10),
             SizedBox(
@@ -681,25 +645,20 @@ class _PostCard extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (_, i) => _PublicPhoto(
                   value: media[i],
-                  width: media.length == 1 ? MediaQuery.of(context).size.width - 66 : 240,
+                  width: media.length == 1 ? (MediaQuery.of(context).size.width - 76).clamp(200.0, 700.0) : 240,
                   height: 180,
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 6),
-          Row(children: [
-            TextButton.icon(
-              onPressed: () => showGuestJoinSheet(context),
-              icon: const Icon(Icons.favorite_border, size: 18),
-              label: const Text('Like'),
-            ),
-            TextButton.icon(
-              onPressed: () => showGuestJoinSheet(context),
-              icon: const Icon(Icons.chat_bubble_outline, size: 18),
-              label: const Text('Comment'),
-            ),
-          ]),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              TPill('Like', small: true, leading: const Icon(Icons.favorite_border_rounded, size: 15), onTap: () => showGuestJoinSheet(context)),
+              const SizedBox(width: 8),
+              TPill('Comment', small: true, leading: const Icon(Icons.chat_bubble_outline_rounded, size: 15), onTap: () => showGuestJoinSheet(context)),
+            ],
+          ),
         ],
       ),
     );

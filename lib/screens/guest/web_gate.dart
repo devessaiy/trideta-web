@@ -4,7 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/screens/guest/guest_home_screen.dart';
 import 'package:trideta_v2/services/app_update_gate.dart';
 import 'package:trideta_v2/services/auth_service.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 
 /// Phase 5: the website is for guests (find a school, read news) and for
 /// Trideta's owner dashboard. Everyone else signs in with the app.
@@ -32,7 +33,6 @@ class UseTheAppScreen extends StatefulWidget {
 }
 
 class _UseTheAppScreenState extends State<UseTheAppScreen> {
-  static const _navy = Color(0xFF1E3A8A);
   String? _storeUrl;
   bool _busy = false;
 
@@ -65,61 +65,65 @@ class _UseTheAppScreenState extends State<UseTheAppScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final d = Theme.of(context).brightness == Brightness.dark;
-    final accent = d ? const Color(0xFF8FB4FF) : _navy;
+    final d = TD.dark(context);
     return Scaffold(
-      backgroundColor: PUi.bg(d),
-      body: PBackdrop(
-        accent: accent,
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.all(24),
-                children: [
-                  PIconBadge(icon: Icons.phone_android_rounded, color: accent, size: 72, iconSize: 36),
-                  const SizedBox(height: 20),
-                  Text(widget.forRegistration ? 'Register in the Trideta app' : 'Please use the Trideta app',
-                      textAlign: TextAlign.center, style: PUi.title(d, size: 24)),
-                  const SizedBox(height: 10),
-                  Text(
-                    widget.forRegistration
-                        ? 'New schools register in the Trideta app on a phone, where Trideta '
-                            'checks the school with a live photo.\n\n'
-                            'This website is for finding schools and reading school news.'
-                        : 'Your school account now works in the Trideta app on your phone. '
-                            'Sign in there with the same details. Nothing in your account has changed.\n\n'
-                            'This website is for finding schools and reading school news.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: PUi.muted(d), height: 1.45),
-                  ),
-                  const SizedBox(height: 24),
-                  if (_storeUrl != null) ...[
-                    FilledButton.icon(
-                      style: PUi.filledPill(_navy),
-                      onPressed: () => AppUpdateGate.openStore(_storeUrl),
-                      icon: const Icon(Icons.download_rounded),
-                      label: const Text('Get the app'),
+      body: SafeArea(
+        child: Center(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(20),
+            children: [
+              TMaxWidth(
+                maxWidth: 440,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(color: TD.blue(d), borderRadius: BorderRadius.circular(32)),
+                      child: Column(
+                        children: [
+                          TChip(icon: Icons.phone_android_rounded, size: 68, background: TD.card(d)),
+                          const SizedBox(height: 16),
+                          Text(
+                            widget.forRegistration ? 'Register in the Trideta app' : 'Please use the Trideta app',
+                            textAlign: TextAlign.center,
+                            style: TD.h(d, size: 22),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            widget.forRegistration
+                                ? 'New schools register in the Trideta app on a phone, where Trideta '
+                                      'checks the school with a live photo.\n\n'
+                                      'This website is for finding schools and reading school news.'
+                                : 'Your school account now works in the Trideta app on your phone. '
+                                      'Sign in there with the same details. Nothing in your account has changed.\n\n'
+                                      'This website is for finding schools and reading school news.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: TD.ink(d), height: 1.5),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                  ],
-                  OutlinedButton(
-                    style: PUi.outlinedPill(accent),
-                    onPressed: _busy ? null : () => _signOutThen(const GuestHomeScreen()),
-                    child: const Text('Browse schools'),
-                  ),
-                  if (!widget.forRegistration) ...[
-                    const SizedBox(height: 10),
-                    TextButton(
+                    const SizedBox(height: 20),
+                    if (_storeUrl != null) ...[
+                      TButton('Get the app', icon: Icons.download_rounded, onPressed: () => AppUpdateGate.openStore(_storeUrl)),
+                      const SizedBox(height: 10),
+                    ],
+                    TButton(
+                      'Browse schools',
+                      icon: Icons.travel_explore_rounded,
+                      secondary: true,
                       onPressed: _busy ? null : () => _signOutThen(const GuestHomeScreen()),
-                      child: const Text('Sign out'),
                     ),
+                    if (!widget.forRegistration) ...[
+                      const SizedBox(height: 10),
+                      TButton('Sign out', secondary: true, onPressed: _busy ? null : () => _signOutThen(const GuestHomeScreen())),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

@@ -1,5 +1,5 @@
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:trideta_v2/theme/t.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 
@@ -78,48 +78,13 @@ class SubscriptionGuard {
 
   // 🚨 Custom Error Dialog replacing the AuthErrorHandler mixin
   void _showBlockedDialog(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.block_rounded, color: Colors.orange, size: 28),
-            SizedBox(width: 10),
-            Text(
-              "Action Blocked",
-              style: TextStyle(
-                color: Colors.orange,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          "Your school's Trideta subscription is currently paused due to an outstanding balance. Please contact your administrator to restore write access.",
-          style: TextStyle(
-            fontSize: 14,
-            color: TD.ink(isDark),
-            height: 1.5,
-          ),
-        ),
-        actions: [
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.orange,),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              "Understood",
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],),
+    showTNotice(
+      context,
+      icon: Icons.block_rounded,
+      title: "Action blocked",
+      message:
+          "Your school's Trideta subscription is paused because of an outstanding balance. Please contact your administrator to restore write access.",
+      buttonLabel: "Understood",
     );
   }
 }

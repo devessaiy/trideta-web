@@ -12,7 +12,6 @@ import 'package:trideta_v2/utils/resilient_request.dart';
 
 // MODULAR UI IMPORTS
 import 'package:trideta_v2/widgets/admin_bottom_nav_bar.dart';
-import 'package:trideta_v2/widgets/trideta_ui_kit.dart';
 import 'package:trideta_v2/screens/admin/admin_dashboard_carousel.dart';
 
 // SCREEN IMPORTS
@@ -192,8 +191,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = PUi.bg(isDark);
-    Color navBarColor = PUi.surface(isDark);
+    Color bgColor = TD.bg(isDark);
+    Color navBarColor = TD.card(isDark);
     Color primaryColor = Theme.of(context).primaryColor;
 
     final List<Widget> pages = [
@@ -268,7 +267,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       height: 48,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: PUi.tint(primaryColor, isDark, 0.12),
+        color: TD.mint(isDark),
         image: _schoolLogoUrl != null
             ? DecorationImage(
                 image: PhotoStore.image(_schoolLogoUrl!),
@@ -289,7 +288,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       width: expanded ? 264 : 92,
       decoration: BoxDecoration(
         color: navBarColor,
-        border: Border(right: BorderSide(color: PUi.border(isDark))),
+        border: Border(right: BorderSide(color: TD.line(isDark))),
       ),
       child: SafeArea(
         child: Padding(
@@ -322,7 +321,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               fontWeight: FontWeight.w900,
                               fontSize: 18,
                               letterSpacing: 2,
-                              color: PUi.ink(isDark),
+                              color: TD.ink(isDark),
                             ),
                           ),
                           Text(
@@ -331,7 +330,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               fontWeight: FontWeight.w800,
                               fontSize: 11,
                               letterSpacing: 2,
-                              color: PUi.muted(isDark),
+                              color: TD.muted(isDark),
                             ),
                           ),
                         ],
@@ -385,7 +384,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: PUi.surfaceAlt(isDark),
+                    color: TD.chip(isDark),
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: Row(
@@ -413,7 +412,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
-                                color: PUi.ink(isDark),
+                                color: TD.ink(isDark),
                               ),
                             ),
                             Text(
@@ -422,7 +421,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: PUi.muted(isDark),
+                                color: TD.muted(isDark),
                               ),
                             ),
                           ],

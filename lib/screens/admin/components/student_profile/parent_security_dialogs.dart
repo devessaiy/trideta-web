@@ -197,12 +197,12 @@ class ParentSecurityDialogs {
                           } else {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
+                                SnackBar(
                                   content: Text(
                                     "Calling is not supported on this device.",
                                     style: TextStyle(color: Colors.white),
                                   ),
-                                  backgroundColor: Colors.orange,
+                                  backgroundColor: TD.warning(false),
                                 ),
                               );
                             }

@@ -316,7 +316,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                     child: Container(
                       width: 40,
                       height: 5,
-                      decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(color: TD.line(isDark), borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -494,7 +494,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
 
     Color statusColor = isActive
         ? Colors.green
-        : (isPaused ? Colors.orange : Colors.red);
+        : (isPaused ? TD.warning(false) : Colors.red);
     String displayStatus = isActive
         ? 'ACTIVE'
         : (isPaused ? 'PAUSED (OWING)' : 'TERMINATED');
@@ -685,16 +685,12 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: TD.ink(isDark),
+        foregroundColor: TD.onInk(isDark),
         onPressed: () => _showPaymentBottomSheet(primaryColor, isDark),
-        icon: const Icon(Icons.add_card_rounded, color: Colors.white),
-        label: const Text(
-          "RECORD PAYMENT",
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-          ),
-        ),),
+        icon: const Icon(Icons.add_card_rounded),
+        label: const Text("Record payment", style: TextStyle(fontWeight: FontWeight.w700)),
+      ),
     );
   }
 
@@ -880,7 +876,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
               if (isActive)
                 _statusButton(
                   "Pause",
-                  Colors.orange,
+                  TD.warning(false),
                   Icons.pause_circle_outline_rounded,
                   () => _confirmAndSetStatus('paused_payment', destructive: false),
                 ),
@@ -908,9 +904,9 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
         children: [
           Row(
             children: [
-              const PIconBadge(
+              PIconBadge(
                 icon: Icons.insights_rounded,
-                color: Colors.orange,
+                color: TD.warning(false),
                 size: 38,
                 iconSize: 18,
               ),
@@ -1017,7 +1013,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
     final provider = (payment['provider'] ?? 'manual').toString();
     final Color c = isFailed
         ? Colors.red
-        : (isPending ? Colors.orange : Colors.green);
+        : (isPending ? TD.warning(false) : Colors.green);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),

@@ -570,38 +570,20 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
   }
 
   Widget _buildStatItem(String label, String value) {
+    final d = TD.dark(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: TD.card(d), borderRadius: BorderRadius.circular(20)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            child: Text(label, maxLines: 1, style: TD.u(d, size: 11.5)),
           ),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-            ),
-          ),
+          Text(value, style: TD.h(d, size: 22)),
         ],
       ),
     );
@@ -636,7 +618,7 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
           "Paused (Owing)",
           _pausedCount.toString(),
           Icons.pause_circle_filled_rounded,
-          Colors.orange,
+          TD.warning(false),
           isDark,
         ),
         _buildStatCard(
@@ -731,7 +713,7 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _sectionTitle("EXPIRING SOON", isDark, color: Colors.orange.shade700),
+        _sectionTitle("EXPIRING SOON", isDark, color: TD.warning(false)),
         for (final s in _expiringSoon)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -825,7 +807,7 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
     return PCard(
       radius: 24,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      borderColor: Colors.orange.withValues(alpha: 0.3),
+      borderColor: TD.warning(false).withValues(alpha: 0.3),
       onTap: () {
         Navigator.push(
           context,
@@ -836,9 +818,9 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
       },
       child: Row(
         children: [
-          const PIconBadge(
+          PIconBadge(
             icon: Icons.timer_rounded,
-            color: Colors.orange,
+            color: TD.warning(false),
             size: 46,
             iconSize: 22,
           ),
@@ -870,7 +852,7 @@ class _OwnerMetricsViewState extends State<OwnerMetricsView> {
             ),
           ),
           const SizedBox(width: 10),
-          PPill(text: label, color: Colors.orange),
+          PPill(text: label, color: TD.warning(false)),
         ],
       ),
     );

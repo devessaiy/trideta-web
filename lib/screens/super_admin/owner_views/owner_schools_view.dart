@@ -1,3 +1,4 @@
+import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
@@ -148,13 +149,13 @@ class _OwnerSchoolsManagementViewState extends State<OwnerSchoolsManagementView>
                         Padding(
                           padding: EdgeInsets.fromLTRB(side, 0, side, 14),
                           child: Material(
-                            color: Colors.orange.withValues(alpha: 0.12),
+                            color: TD.warning(false).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(18),
                             child: ListTile(
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(18),
                               ),
-                              leading: const Icon(Icons.verified_user_outlined, color: Colors.orange),
+                              leading: Icon(Icons.verified_user_outlined, color: TD.warning(false)),
                               title: Text(
                                 "$_waitingCount school${_waitingCount == 1 ? '' : 's'} waiting for verification",
                                 style: const TextStyle(fontWeight: FontWeight.w800),
@@ -250,7 +251,7 @@ class _OwnerSchoolsManagementViewState extends State<OwnerSchoolsManagementView>
                                     _buildFilterChip(
                                       "Paused",
                                       "paused_payment",
-                                      Colors.orange,
+                                      TD.warning(false),
                                       isDark,
                                     ),
                                     _buildFilterChip(
@@ -442,7 +443,7 @@ class _OwnerSchoolsManagementViewState extends State<OwnerSchoolsManagementView>
 
     Color statusColor = isActive
         ? Colors.green
-        : (isPaused ? Colors.orange : Colors.red);
+        : (isPaused ? TD.warning(false) : Colors.red);
     String displayStatus = isActive
         ? "ACTIVE"
         : (isPaused ? "PAUSED" : "TERMINATED");
@@ -525,7 +526,7 @@ class _OwnerSchoolsManagementViewState extends State<OwnerSchoolsManagementView>
                     if (isFreeGranted)
                       const PPill(text: "FREE", color: Colors.teal),
                     if (expiryLabel != null)
-                      PPill(text: expiryLabel, color: Colors.orange),
+                      PPill(text: expiryLabel, color: TD.warning(false)),
                   ],
                 ),
               ],

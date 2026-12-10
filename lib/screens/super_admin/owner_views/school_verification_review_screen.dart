@@ -1,3 +1,4 @@
+import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -116,7 +117,7 @@ class _SchoolVerificationReviewScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: approve ? Colors.green : Colors.orange,
+          backgroundColor: approve ? Colors.green : TD.warning(false),
           content: Text(
             approve
                 ? '${school['name']} is approved. Its admin has been notified.'

@@ -1,3 +1,4 @@
+import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -279,7 +280,7 @@ class _OwnerNotificationsViewState extends State<OwnerNotificationsView> {
         break;
       case 'subscription_expiring_soon':
         icon = Icons.timer_rounded;
-        color = Colors.orange;
+        color = TD.warning(false);
         break;
       case 'subscription_expired':
         icon = Icons.error_rounded;

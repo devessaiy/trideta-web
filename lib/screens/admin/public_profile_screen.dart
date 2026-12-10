@@ -108,7 +108,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   Future<void> _loadPosts() async {
     final rows = await _db
         .from('posts')
-        .select('id, title, body, media, visibility, created_at')
+        .select('id, title, body, media, media_thumbs, visibility, for_students, like_count, created_at')
         .eq('school_id', _schoolId!)
         .eq('author_type', 'school')
         .isFilter('deleted_at', null)
@@ -446,6 +446,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     p['visibility'] == 'members'
                         ? const TTag('Members only', tone: TTone.warning, icon: Icons.lock_outline_rounded)
                         : const TTag('Public', tone: TTone.success, icon: Icons.public_rounded),
+                    if (p['for_students'] == true) ...[
+                      const SizedBox(width: 6),
+                      const TTag('Students', icon: Icons.school_outlined),
+                    ],
                     const Spacer(),
                     Text(_date(p['created_at']), style: TD.u(d, size: 12)),
                     PopupMenuButton<String>(
@@ -467,6 +471,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 if (List<String>.from(p['media'] ?? const []).isNotEmpty) ...[
                   const SizedBox(height: 8),
                   TTag('${(p['media'] as List).length} photo${(p['media'] as List).length == 1 ? '' : 's'}', icon: Icons.photo_outlined),
+                ],
+                if (((p['like_count'] as num?) ?? 0) > 0) ...[
+                  const SizedBox(height: 6),
+                  TTag('${p['like_count']} like${p['like_count'] == 1 ? '' : 's'}', icon: Icons.favorite_rounded),
                 ],
               ],
             ),
@@ -497,6 +505,14 @@ class _PostEditorState extends State<_PostEditor> {
   late final _body = TextEditingController(text: widget.post?['body'] ?? '');
   late String _visibility = widget.post?['visibility'] ?? 'public';
   late List<String> _media = List<String>.from(widget.post?['media'] ?? const []);
+  // Small previews for the feed collage, one per photo ('' for older posts).
+  late List<String> _thumbs = _alignedThumbs();
+  late bool _forStudents = widget.post?['for_students'] == true;
+
+  List<String> _alignedThumbs() {
+    final t = List<String>.from(widget.post?['media_thumbs'] ?? const []);
+    return [for (var i = 0; i < _media.length; i++) i < t.length ? t[i] : ''];
+  }
   bool _busy = false;
 
   @override
@@ -512,10 +528,21 @@ class _PostEditorState extends State<_PostEditor> {
     isInteractingWithSystem = true;
     setState(() => _busy = true);
     try {
-      final f = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-      if (f != null) {
-        final key = await PhotoStore.uploadPublic(bytes: await f.readAsBytes(), schoolId: widget.schoolId);
-        _media = [..._media, key];
+      final room = 6 - _media.length;
+      final picked = await ImagePicker().pickMultiImage(imageQuality: 85, limit: room < 2 ? null : room);
+      for (final f in picked.take(room)) {
+        final bytes = await f.readAsBytes();
+        // The full photo (opens when tapped) and a small preview for the feed.
+        final key = await PhotoStore.uploadPublic(bytes: bytes, schoolId: widget.schoolId);
+        String thumb = '';
+        try {
+          thumb = await PhotoStore.uploadPublic(bytes: bytes, schoolId: widget.schoolId, maxSide: 480);
+        } catch (_) {}
+        if (!mounted) return;
+        setState(() {
+          _media = [..._media, key];
+          _thumbs = [..._thumbs, thumb];
+        });
       }
     } on PhotoStoreException catch (e) {
       _snack(e.message);
@@ -538,6 +565,8 @@ class _PostEditorState extends State<_PostEditor> {
       'body': _body.text.trim(),
       'visibility': _visibility,
       'media': _media,
+      'media_thumbs': _thumbs,
+      'for_students': _forStudents,
     };
     try {
       if (widget.post == null) {
@@ -592,18 +621,26 @@ class _PostEditorState extends State<_PostEditor> {
             index: _visibility == 'members' ? 1 : 0,
             onChanged: (i) => setState(() => _visibility = i == 0 ? 'public' : 'members'),
           ),
+          const SizedBox(height: 6),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: _forStudents,
+            onChanged: (v) => setState(() => _forStudents = v),
+            title: Text('Show to students', style: TD.t(d).copyWith(fontSize: 15)),
+            subtitle: Text('Students see it in their own feed on their parent\x27s app.', style: TD.u(d, size: 12.5)),
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final m in _media)
+              for (final (i, m) in _media.indexed)
                 Stack(
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(14),
                       child: Image(
-                        image: PhotoStore.image(m),
+                        image: PhotoStore.image(_thumbs[i].isNotEmpty ? _thumbs[i] : m),
                         width: 72,
                         height: 72,
                         fit: BoxFit.cover,
@@ -618,7 +655,10 @@ class _PostEditorState extends State<_PostEditor> {
                         size: 24,
                         background: Colors.black54,
                         color: Colors.white,
-                        onTap: () => setState(() => _media = _media.where((x) => x != m).toList()),
+                        onTap: () => setState(() {
+                          _media = [..._media]..removeAt(i);
+                          _thumbs = [..._thumbs]..removeAt(i);
+                        }),
                       ),
                     ),
                   ],

@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:trideta_v2/screens/social/school_feed_screen.dart';
 
 // 🚨 NEW: Local Authentication for Security Gates
 import 'package:trideta_v2/utils/lock_gate.dart';
@@ -650,6 +651,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       children: [
         // Shows only when staff attendance is active for the school.
         StaffCheckinCard(isDark: isDark),
+        // Shows only when Social Space is on for the school.
+        const StaffSchoolFeedCard(),
         const TLabel("Classroom"),
         TCard(
           color: TD.yellow(isDark),

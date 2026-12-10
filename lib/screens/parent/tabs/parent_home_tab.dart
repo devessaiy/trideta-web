@@ -3,6 +3,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/parent/quiz/child_quiz_screens.dart';
+import 'package:trideta_v2/screens/social/school_feed_screen.dart';
 
 class ParentHomeTab extends StatelessWidget {
   final String parentName;
@@ -48,6 +49,7 @@ class ParentHomeTab extends StatelessWidget {
             final hero = _buildHeroCard(unreadCount, d);
             final hasQuiz = quizChildren(myChildren).isNotEmpty;
             final quizCard = ChildQuizCard(children: myChildren);
+            final feedCards = SchoolFeedCard.forParent(myChildren);
             final latest = latestAlert == null ? null : _buildLatestAlert(latestAlert, d);
             final announcements = _buildAnnouncementsSection(recentAlerts, d);
 
@@ -64,7 +66,7 @@ class ParentHomeTab extends StatelessWidget {
                             flex: 5,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [hero, if (hasQuiz) ...[const SizedBox(height: 12), quizCard], ?latest],
+                              children: [hero, if (hasQuiz) ...[const SizedBox(height: 12), quizCard], ...feedCards, ?latest],
                             ),
                           ),
                           const SizedBox(width: 24),
@@ -80,6 +82,7 @@ class ParentHomeTab extends StatelessWidget {
                       const SizedBox(height: 18),
                       hero,
                       if (hasQuiz) ...[const SizedBox(height: 12), quizCard],
+                      ...feedCards,
                       if (latest != null) ...[const SizedBox(height: 4), latest],
                       announcements,
                     ],

@@ -160,15 +160,24 @@ Deno.serve(async (req) => {
           for (const p of (d.photos ?? []) as string[]) shown.add(p);
         }
         if (publicSchools.size > 0) {
-          const { data: posts } = await db
-            .from("posts")
-            .select("media")
-            .in("school_id", [...publicSchools])
-            .eq("visibility", "public")
-            .eq("author_type", "school")
-            .is("deleted_at", null)
-            .overlaps("media", parsed.map((p) => p.key));
-          for (const p of posts ?? []) for (const m of (p.media ?? []) as string[]) shown.add(m);
+          // Approved public posts only (pending alumni posts stay hidden). A
+          // key can be a full photo (media) or its collage preview (media_thumbs).
+          const wanted = parsed.map((p) => p.key);
+          const base = () =>
+            db.from("posts")
+              .select("media, media_thumbs")
+              .in("school_id", [...publicSchools])
+              .eq("visibility", "public")
+              .eq("status", "approved")
+              .is("deleted_at", null);
+          const [a, b] = await Promise.all([
+            base().overlaps("media", wanted),
+            base().overlaps("media_thumbs", wanted),
+          ]);
+          for (const p of [...(a.data ?? []), ...(b.data ?? [])]) {
+            for (const m of (p.media ?? []) as string[]) shown.add(m);
+            for (const m of (p.media_thumbs ?? []) as string[]) shown.add(m);
+          }
         }
       }
       const urls: Record<string, string> = {};

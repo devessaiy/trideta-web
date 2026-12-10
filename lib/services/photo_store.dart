@@ -241,8 +241,8 @@ class PhotoStore {
 
   /// A picture for the school's public page or a post (R2 only: there is no
   /// old bucket for these). Admins only; returns the R2 key.
-  static Future<String> uploadPublic({required Uint8List bytes, required String schoolId}) async {
-    final data = compress(bytes, maxSide: 1200);
+  static Future<String> uploadPublic({required Uint8List bytes, required String schoolId, int maxSide = 1200}) async {
+    final data = compress(bytes, maxSide: maxSide);
     final http.Response res;
     try {
       res = await http

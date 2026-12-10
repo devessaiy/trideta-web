@@ -8,6 +8,7 @@ import 'package:trideta_v2/screens/guest/web_gate.dart';
 import 'package:trideta_v2/services/app_update_gate.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/social/post_widgets.dart';
 
 /// Guest mode: no account, read only. Guests can find schools that chose to
 /// be listed and read those schools' public posts. Anything more (contacting,
@@ -311,6 +312,7 @@ class GuestSchoolScreen extends StatefulWidget {
 class _GuestSchoolScreenState extends State<GuestSchoolScreen> {
   Map<String, dynamic>? _school;
   List<Map<String, dynamic>> _posts = [];
+  Set<String> _liked = {};
   bool _loading = true;
   bool _failed = false;
 
@@ -331,15 +333,17 @@ class _GuestSchoolScreenState extends State<GuestSchoolScreen> {
           ? const []
           : await _db
               .from('posts')
-              .select('id, school_id, title, body, media, created_at')
+              .select('id, school_id, title, body, media, media_thumbs, visibility, like_count, created_at')
               .eq('school_id', widget.schoolId)
               .eq('visibility', 'public')
               .order('created_at', ascending: false)
               .limit(20);
+      final liked = await likedPostIds([for (final r in p) r['id'].toString()]);
       if (!mounted) return;
       setState(() {
         _school = s;
         _posts = List<Map<String, dynamic>>.from(p);
+        _liked = liked;
         _loading = false;
       });
     } catch (_) {
@@ -474,7 +478,7 @@ class _GuestSchoolScreenState extends State<GuestSchoolScreen> {
               if (_posts.isEmpty)
                 const TEmpty(icon: Icons.newspaper_rounded, title: 'No news yet')
               else
-                for (final p in _posts) _PostCard(post: p, school: s, showSchool: false),
+                for (final p in _posts) _PostCard(post: p, school: s, showSchool: false, liked: _liked.contains(p['id'].toString())),
             ],
           ),
         ),
@@ -521,6 +525,7 @@ class _NewsFeed extends StatefulWidget {
 class _NewsFeedState extends State<_NewsFeed> {
   static const _page = 20;
   final List<Map<String, dynamic>> _posts = [];
+  final Set<String> _liked = {};
   final Map<String, Map<String, dynamic>> _schools = {};
   bool _loading = true;
   bool _more = true;
@@ -545,7 +550,7 @@ class _NewsFeedState extends State<_NewsFeed> {
       final from = _posts.length;
       final rows = List<Map<String, dynamic>>.from(await _db
           .from('posts')
-          .select('id, school_id, title, body, media, created_at')
+          .select('id, school_id, title, body, media, media_thumbs, visibility, like_count, created_at')
           .eq('visibility', 'public')
           .order('created_at', ascending: false)
           .range(from, from + _page - 1));
@@ -559,9 +564,11 @@ class _NewsFeedState extends State<_NewsFeed> {
           _schools[s['school_id'].toString()] = Map<String, dynamic>.from(s);
         }
       }
+      final liked = await likedPostIds([for (final r in rows) r['id'].toString()]);
       if (!mounted) return;
       setState(() {
         _posts.addAll(rows);
+        _liked.addAll(liked);
         _more = rows.length == _page;
         _loading = false;
       });
@@ -610,7 +617,7 @@ class _NewsFeedState extends State<_NewsFeed> {
             );
           }
           final p = _posts[i];
-          return TMaxWidth(child: _PostCard(post: p, school: _schools[p['school_id'].toString()], showSchool: true));
+          return TMaxWidth(child: _PostCard(post: p, school: _schools[p['school_id'].toString()], showSchool: true, liked: _liked.contains(p['id'].toString())));
         },
       ),
     );
@@ -621,80 +628,25 @@ class _PostCard extends StatelessWidget {
   final Map<String, dynamic> post;
   final Map<String, dynamic>? school;
   final bool showSchool;
-  const _PostCard({required this.post, required this.school, required this.showSchool});
+  final bool liked;
+  const _PostCard({required this.post, required this.school, required this.showSchool, this.liked = false});
 
   @override
   Widget build(BuildContext context) {
-    final d = TD.dark(context);
-    final media = List<String>.from(post['media'] ?? const []);
-    final name = school?['display_name']?.toString() ?? 'School';
-    return TCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (showSchool)
-            InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => Navigator.push(
+    return SocialPostCard(
+      post: post,
+      schoolName: school?['display_name']?.toString() ?? 'School',
+      schoolLogo: school?['logo_url']?.toString(),
+      public: true,
+      liked: liked,
+      onSchoolTap: showSchool
+          ? () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => GuestSchoolScreen(schoolId: post['school_id'].toString())),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  children: [
-                    _Logo(value: school?['logo_url']?.toString(), name: name, size: 36),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(name, style: TD.t(d).copyWith(fontSize: 14.5))),
-                    Text(_date(post['created_at']), style: TD.u(d, size: 12)),
-                  ],
-                ),
-              ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(_date(post['created_at']), style: TD.u(d, size: 12)),
-            ),
-          if ((post['title'] ?? '').toString().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(post['title'], style: TD.h(d, size: 17)),
-            ),
-          Text(post['body'] ?? '', style: TextStyle(color: TD.ink(d), height: 1.45)),
-          if (media.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 180,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: media.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => _PublicPhoto(
-                  value: media[i],
-                  width: media.length == 1 ? (MediaQuery.of(context).size.width - 76).clamp(200.0, 700.0) : 240,
-                  height: 180,
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              TPill('Like', small: true, leading: const Icon(Icons.favorite_border_rounded, size: 15), onTap: () => showGuestJoinSheet(context)),
-              const SizedBox(width: 8),
-              TPill('Comment', small: true, leading: const Icon(Icons.chat_bubble_outline_rounded, size: 15), onTap: () => showGuestJoinSheet(context)),
-            ],
-          ),
-        ],
-      ),
+              )
+          : null,
+      onSignInNeeded: () => showGuestJoinSheet(context, reason: 'Log in to like posts.'),
     );
   }
 }
 
-String _date(dynamic v) {
-  final t = DateTime.tryParse(v?.toString() ?? '')?.toLocal();
-  if (t == null) return '';
-  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return '${t.day} ${m[t.month - 1]} ${t.year}';
-}

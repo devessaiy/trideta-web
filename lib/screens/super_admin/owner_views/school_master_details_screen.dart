@@ -279,6 +279,43 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
     }
   }
 
+  Future<void> _confirmAndSetSocial(bool activate) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(activate ? "Switch on Social Space?" : "Switch off Social Space?"),
+        content: Text(
+          activate
+              ? "Parents, students and staff of ${_school['name']} get the school feed with photos and likes. It works only while the school's subscription is paid and active."
+              : "The school feed disappears for ${_school['name']}. Posts and likes are kept.",
+          style: const TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(activate ? "Switch on" : "Switch off")),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _isActionInProgress = true);
+    try {
+      await _supabase.from('schools').update({'social_enabled': activate}).eq('id', _school['id'].toString());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(activate ? "Social Space switched on" : "Social Space switched off")),
+        );
+      }
+      await _fetchAll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Failed: $e"), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isActionInProgress = false);
+    }
+  }
+
   // ── PAYMENT SHEET ───────────────────────────────────────────────
 
   void _showPaymentBottomSheet(Color primaryColor, bool isDark) {
@@ -856,6 +893,33 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                 onChanged: _isActionInProgress
                     ? null
                     : (v) => _confirmAndSetStaffAttendance(v),
+              ),
+            ],
+          ),
+
+          // Social Space: built switched off; Trideta switches it on per school.
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Social Space",
+                      style: TextStyle(fontWeight: FontWeight.w700, color: PUi.ink(isDark), fontSize: 14),
+                    ),
+                    Text(
+                      "School feed with photos and likes · paid schools only",
+                      style: TextStyle(color: PUi.muted(isDark), fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _school['social_enabled'] == true,
+                activeThumbColor: Colors.indigo,
+                onChanged: _isActionInProgress ? null : (v) => _confirmAndSetSocial(v),
               ),
             ],
           ),

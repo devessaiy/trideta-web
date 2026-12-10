@@ -5,6 +5,7 @@ import 'package:trideta_v2/screens/guest/guest_home_screen.dart';
 import 'package:trideta_v2/screens/guest/web_gate.dart';
 import 'dart:math' as math;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/supabase_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -103,9 +104,8 @@ class _BootSplashScreenState extends State<BootSplashScreen>
         );
       }),
       Supabase.initialize(
-        url: 'https://tkuupmyrodazfrrembsc.supabase.co',
-        anonKey:
-            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRrdXVwbXlyb2RhemZycmVtYnNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA2MzE2MTAsImV4cCI6MjA4NjIwNzYxMH0.D46NbF3tu7Eaq2HreH4auh0flNNggubZZdKs9xgZQ4k',
+        url: supabaseUrl,
+        anonKey: supabaseAnonKey,
       ).then((_) {
         // 2b. UPDATE CHECK (read in _navigateNext).
         _updateCheck = AppUpdateGate.check();

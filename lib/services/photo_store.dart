@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart' show networkImage;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/supabase_config.dart';
 
 /// Photos (student passports, staff photos, school logos).
 ///
@@ -289,7 +290,7 @@ class PhotoStore {
 
   /// Guests have no session: the public key is enough for public_view.
   static Map<String, String> _guestHeaders() {
-    final key = _client.rest.headers['apikey']!;
+    final key = supabaseAnonKey;
     return {
       'Authorization': 'Bearer $key',
       'apikey': key,
@@ -302,7 +303,7 @@ class PhotoStore {
     if (token == null) throw PhotoStoreException('Please sign in again.');
     return {
       'Authorization': 'Bearer $token',
-      'apikey': _client.rest.headers['apikey']!,
+      'apikey': supabaseAnonKey,
       'Content-Type': ?contentType,
     };
   }

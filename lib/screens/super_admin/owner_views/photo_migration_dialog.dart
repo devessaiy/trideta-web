@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/supabase_config.dart';
 
 /// Trideta only: copies the photos schools use from the old Supabase buckets
 /// to Cloudflare R2, in batches, through the 'photo-storage' function. Each
@@ -43,7 +44,7 @@ class _PhotoMigrationDialogState extends State<PhotoMigrationDialog> {
               Uri.parse(endpoint),
               headers: {
                 'Authorization': 'Bearer $token',
-                'apikey': client.rest.headers['apikey']!,
+                'apikey': supabaseAnonKey,
               },
             )
             .timeout(const Duration(seconds: 150));

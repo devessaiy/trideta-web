@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/supabase_config.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class DocsStorageException implements Exception {
@@ -42,7 +43,7 @@ class DocsStorage {
     if (token == null) throw DocsStorageException('Please sign in again.');
     return {
       'Authorization': 'Bearer $token',
-      'apikey': _client.rest.headers['apikey']!,
+      'apikey': supabaseAnonKey,
       'Content-Type': ?contentType,
     };
   }

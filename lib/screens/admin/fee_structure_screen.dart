@@ -5,7 +5,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -162,93 +162,43 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
   // 🚨 SMART DELETION & WALLET REFUND ENGINE (UNTOUCHED)
   // ===========================================================================
   Future<void> _deleteFee(String id, String feeName) async {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-
     int? action = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.orange),
-            SizedBox(width: 10),
-            Text(
-              "Resolve & Delete Fee",
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "You are about to delete '$feeName'. How would you like to handle students who have already paid this fee?",
-              style: TextStyle(
-                color: TD.ink(isDark),
-                height: 1.4,
+      builder: (ctx) {
+        final d = TD.dark(ctx);
+        return TDialog(
+          icon: Icons.delete_outline_rounded,
+          danger: true,
+          title: "Delete fee",
+          message:
+              "You are about to delete '$feeName'. What should happen to students who already paid it?",
+          content: TGroup(
+            color: TD.card(d),
+            children: [
+              TRow(
+                leading: TChip(icon: Icons.account_balance_wallet_rounded, size: 40, color: TD.success(d)),
+                title: "Refund to wallets",
+                subtitle: "Credit what was paid to each student's wallet. It clears debt or pays future fees.",
+                subtitleLines: 4,
+                onTap: () => Navigator.pop(ctx, 2),
               ),
-            ),
-            const SizedBox(height: 20),
-
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  color: Colors.green,
-                ),
+              TRow(
+                leading: TChip(icon: Icons.delete_forever_rounded, size: 40, color: TD.danger(d)),
+                title: "Delete without refund",
+                titleColor: TD.danger(d),
+                subtitle: "Payments stay in the records but no longer count. No money is refunded.",
+                subtitleLines: 4,
+                onTap: () => Navigator.pop(ctx, 1),
               ),
-              title: const Text(
-                "Refund to Wallets",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text(
-                "Credit the paid amount to the students' perpetual wallets (clears debt or saves for future fees).",
-                style: TextStyle(fontSize: 12),
-              ),
-              onTap: () => Navigator.pop(ctx, 2),
-            ),
-            const Divider(),
-
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.delete_forever_rounded,
-                  color: Colors.redAccent,
-                ),
-              ),
-              title: const Text(
-                "Force Delete (No Refund)",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text(
-                "Remove the fee. Its payments are kept in the school records but no longer counted. No money is refunded.",
-                style: TextStyle(fontSize: 12),
-              ),
-              onTap: () => Navigator.pop(ctx, 1),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 0),
-            child: const Text(
-              "CANCEL",
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-            ),
+            ],
           ),
-        ],),
+          actions: [
+            Expanded(
+              child: TButton("Cancel", secondary: true, height: 52, onPressed: () => Navigator.pop(ctx, 0)),
+            ),
+          ],
+        );
+      },
     );
 
     if (action == null || action == 0) return;
@@ -297,110 +247,66 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color textColor = TD.ink(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final d = TD.dark(context);
+    final bool isAdmin = _userRole == 'admin';
+    final title = isAdmin ? "Fee structure" : "Fee structure";
 
-    bool isAdmin = _userRole == 'admin';
+    if (_isLoading && _fees.isEmpty) return TLoading(title: title);
 
-    Widget mainContent = RefreshIndicator(
+    final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
+    final double total = _fees.fold(0.0, (s, r) => s + ((r['amount'] ?? 0) as num).toDouble());
+
+    return TPage(
+      title: title,
       onRefresh: _handleRefresh,
-      color: primaryColor,
-      child: _isLoading && _fees.isEmpty
-          ? Center(child: TridetaLoader(color: primaryColor))
-          : _hasError && _fees.isEmpty
-          ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.5,
-                  child: const Center(child: Text("Connection error.")),
-                ),
-              ],
+      trailing: isAdmin
+          ? TRoundButton(
+              icon: Icons.add_rounded,
+              background: TD.ink(d),
+              color: TD.onInk(d),
+              tooltip: "Add fee",
+              onTap: () => _showAddFeeModal(TD.ink(d), null),
             )
-          : _fees.isEmpty
-          ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.4,
-                  child: _buildEmptyState(isDark),
-                ),
-              ],
-            )
-          : ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(
-                vertical: 8,
-                horizontal: 0,
-              ), // Removed horizontal padding for edge-to-edge
-              itemCount: _fees.length,
-              itemBuilder: (context, index) => _CollapsibleFeeRuleTile(
-                rule: _fees[index],
-                textColor: textColor,
-                isDark: isDark,
-                primaryColor: primaryColor,
-                isAdmin: isAdmin,
-                onEdit: (rule) => _showAddFeeModal(primaryColor, rule),
-                onDelete: (id, name) => _deleteFee(id, name),
-              ),
-            ),
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: Text(
-          isAdmin ? "Fee Structure" : "View Fee Structure",
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border(
-                      left: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                      right: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
-                ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
-      floatingActionButton: isAdmin
-          ? FloatingActionButton(
-              onPressed: () => _showAddFeeModal(primaryColor, null),
-              child: const Icon(
-                Icons.add_rounded,
-                size: 28,
-              ),)
           : null,
+      children: [
+        TMaxWidth(
+          child: _hasError && _fees.isEmpty
+              ? TEmpty(
+                  icon: Icons.wifi_off_rounded,
+                  title: "Could not load fees",
+                  message: "Check your connection and pull down to try again.",
+                )
+              : _fees.isEmpty
+              ? _buildEmptyState(d)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    THero(
+                      color: TD.yellow(d),
+                      label: "${_fees.length} fee items",
+                      value: f.format(total),
+                      caption: "Sum of all listed fees",
+                      trailing: TChip(icon: Icons.account_balance_rounded, size: 44),
+                    ),
+                    const TLabel("Fees"),
+                    for (var i = 0; i < _fees.length; i++)
+                      _CollapsibleFeeRuleTile(
+                        rule: _fees[i],
+                        index: i,
+                        isAdmin: isAdmin,
+                        onEdit: (rule) => _showAddFeeModal(TD.ink(d), rule),
+                        onDelete: (id, name) => _deleteFee(id, name),
+                      ),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 
   void _showAddFeeModal(Color primaryColor, Map<String, dynamic>? initialData) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: 600),
+    showTSheet(
+      context,
       builder: (context) => AddFeeForm(
         schoolId: _schoolId!,
         schoolClassesData: _schoolClassesData,
@@ -413,106 +319,59 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
                 ? "'$name' rule has been updated successfully."
                 : "'$name' rule has been added to the structure.",
           );
-          _fetchFees(); // Refresh list after saving
+          _fetchFees();
         },
       ),
     );
   }
 
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.grey.shade100,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.account_balance_rounded,
-              size: 60,
-              color: isDark ? Colors.white24 : Colors.grey[400],
-            ),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            "No fee rules found.",
-            style: TextStyle(
-              color: Colors.grey,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
+  Widget _buildEmptyState(bool d) {
+    return TEmpty(
+      icon: Icons.account_balance_rounded,
+      title: "No fees yet",
+      message: _userRole == 'admin'
+          ? "Tap + to add the first fee, e.g. Tuition."
+          : "The school has not added any fees.",
     );
   }
 }
 
-// 🚨 UI FIX: Rebuilt rule tile as a Stateful Collapsible Component
+/// One fee: pastel card with amount; tap to see who it applies to.
 class _CollapsibleFeeRuleTile extends StatefulWidget {
   final Map<String, dynamic> rule;
-  final Color textColor;
-  final bool isDark;
-  final Color primaryColor;
+  final int index;
   final bool isAdmin;
   final Function(Map<String, dynamic>) onEdit;
   final Function(String, String) onDelete;
 
   const _CollapsibleFeeRuleTile({
     required this.rule,
-    required this.textColor,
-    required this.isDark,
-    required this.primaryColor,
+    required this.index,
     required this.isAdmin,
     required this.onEdit,
     required this.onDelete,
   });
 
   @override
-  State<_CollapsibleFeeRuleTile> createState() =>
-      _CollapsibleFeeRuleTileState();
+  State<_CollapsibleFeeRuleTile> createState() => _CollapsibleFeeRuleTileState();
 }
 
 class _CollapsibleFeeRuleTileState extends State<_CollapsibleFeeRuleTile> {
   bool _isExpanded = false;
 
-  Widget _buildMiniChip(String label, Color color, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    String displaySession =
-        widget.rule['academic_session'] ?? 'Unknown Session';
-    String displayTerm = widget.rule['academic_term'] ?? 'All Terms';
+    final d = TD.dark(context);
+    final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
+    final String displaySession = widget.rule['academic_session'] ?? 'Unknown session';
+    final String displayTerm = widget.rule['academic_term'] ?? 'All Terms';
 
     List<dynamic> parsedClasses = [];
     List<dynamic> parsedCategories = [];
-
     try {
       parsedClasses = widget.rule['applicable_classes'] is String
           ? jsonDecode(widget.rule['applicable_classes'])
           : (widget.rule['applicable_classes'] ?? []);
-
       parsedCategories = widget.rule['applicable_categories'] is String
           ? jsonDecode(widget.rule['applicable_categories'])
           : (widget.rule['applicable_categories'] ?? []);
@@ -520,179 +379,102 @@ class _CollapsibleFeeRuleTileState extends State<_CollapsibleFeeRuleTile> {
       // Fallback
     }
 
-    return Column(
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              setState(() => _isExpanded = !_isExpanded);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: Row(
+    return TCard(
+      color: TD.pastel(widget.index, d),
+      onTap: () => setState(() => _isExpanded = !_isExpanded),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              TChip(icon: Icons.payments_rounded, size: 44),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.rule['fee_name'] ?? 'Fee item',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TD.t(d),
+                    ),
+                    const SizedBox(height: 2),
+                    Text("$displaySession · $displayTerm", style: TD.u(d, size: 13)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                f.format((widget.rule['amount'] ?? 0) as num),
+                style: TD.h(d, size: 17),
+              ),
+              if (widget.isAdmin)
+                PopupMenuButton<String>(
+                  icon: Icon(Icons.more_vert_rounded, color: TD.ink(d)),
+                  onSelected: (val) {
+                    if (val == 'edit') {
+                      widget.onEdit(widget.rule);
+                    } else if (val == 'delete') {
+                      widget.onDelete(widget.rule['id'].toString(), widget.rule['fee_name'] ?? 'Fee');
+                    }
+                  },
+                  itemBuilder: (ctx) => [
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [Icon(Icons.edit_rounded, size: 18), SizedBox(width: 10), Text("Edit")],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline_rounded, size: 18, color: TD.danger(d)),
+                          const SizedBox(width: 10),
+                          Text("Delete", style: TextStyle(color: TD.danger(d))),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 250),
+            crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+            firstChild: const SizedBox(width: double.infinity, height: 0),
+            secondChild: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: widget.primaryColor.withValues(
-                      alpha: 0.12,
-                    ),
-                    child: Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: widget.primaryColor,
-                      size: 22,
-                    ),
+                  Text("Classes", style: TD.u(d, size: 12.5)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (parsedClasses.isEmpty) const TPill("All classes", small: true),
+                      for (final c in parsedClasses) TPill(c.toString(), small: true),
+                    ],
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                widget.rule['fee_name'] ?? 'Fee Item',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 16,
-                                  color: widget.textColor,
-                                  letterSpacing: -0.5,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              "₦${widget.rule['amount']}",
-                              style: TextStyle(
-                                color: Colors.green.shade600,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Text(
-                              "$displaySession • $displayTerm",
-                              style: TextStyle(
-                                color: TD.muted(widget.isDark),
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const Spacer(),
-                            Icon(
-                              _isExpanded
-                                  ? Icons.keyboard_arrow_up_rounded
-                                  : Icons.keyboard_arrow_down_rounded,
-                              color: Colors.grey.shade400,
-                            ),
-                          ],
-                        ),
-                        AnimatedCrossFade(
-                          duration: const Duration(milliseconds: 300),
-                          crossFadeState: _isExpanded
-                              ? CrossFadeState.showSecond
-                              : CrossFadeState.showFirst,
-                          firstChild: const SizedBox(
-                            width: double.infinity,
-                            height: 0,
-                          ),
-                          secondChild: Padding(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                ...parsedClasses.map(
-                                  (c) => _buildMiniChip(
-                                    c.toString(),
-                                    widget.primaryColor,
-                                    widget.isDark,
-                                  ),
-                                ),
-                                ...parsedCategories.map(
-                                  (c) => _buildMiniChip(
-                                    c.toString(),
-                                    Colors.orange,
-                                    widget.isDark,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (widget.isAdmin) ...[
-                    const SizedBox(width: 8),
-                    PopupMenuButton<String>(
-                      icon: Icon(
-                        Icons.more_vert_rounded,
-                        color: Colors.grey.shade400,
-                      ),
-                      onSelected: (val) {
-                        if (val == 'edit') {
-                          widget.onEdit(widget.rule);
-                        } else if (val == 'delete') {
-                          widget.onDelete(
-                            widget.rule['id'].toString(),
-                            widget.rule['fee_name'] ?? 'Fee',
-                          );
-                        }
-                      },
-                      itemBuilder: (ctx) => [
-                        const PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              Icon(Icons.edit_rounded, size: 18),
-                              SizedBox(width: 10),
-                              Text("Edit"),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.delete_outline_rounded,
-                                size: 18,
-                                color: Colors.red,
-                              ),
-                              SizedBox(width: 10),
-                              Text(
-                                "Delete",
-                                style: TextStyle(color: Colors.red),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                  if (parsedCategories.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text("Only for", style: TD.u(d, size: 12.5)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [for (final c in parsedCategories) TPill(c.toString(), small: true)],
                     ),
                   ],
                 ],
               ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 88, right: 24),
-          child: Divider(
-            height: 1,
-            color: TD.line(widget.isDark),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -856,245 +638,90 @@ class _AddFeeFormState extends State<AddFeeForm> with AuthErrorHandler {
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color modalColor = TD.card(isDark);
-    Color pColor = widget.primaryColor;
+    final d = TD.dark(context);
+    final bool isEdit = widget.initialData != null;
+    final classNames = widget.schoolClassesData.map((c) => c['name'].toString()).toList();
 
-    bool isEdit = widget.initialData != null;
-
-    return Container(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        left: 24,
-        right: 24,
-        top: 20,
-      ),
-      decoration: BoxDecoration(
-        color: modalColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              isEdit ? "Edit Fee Rule" : "Create Fee Rule",
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 30),
-
-            _buildFieldLabel("Basic Information", pColor),
-
-            TFieldPair(
-              minFieldWidth: 150,
-              gap: 12,
-              first: DropdownButtonFormField<String>(
-                    initialValue: _selectedSession,
-                    dropdownColor: modalColor,
-                    decoration: _inputStyle(
-                      "Session",
-                      Icons.history_edu_rounded,
-                      isDark,
-                      pColor,
-                    ),
-                    items: _generateDynamicSessions()
-                        .map(
-                          (e) => DropdownMenuItem(
-                            value: e,
-                            child: Text(
-                              e,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) => setState(() => _selectedSession = val!),
-                  ),
-              second: DropdownButtonFormField<String>(
-                    initialValue: _selectedTerm,
-                    dropdownColor: modalColor,
-                    decoration: _inputStyle(
-                      "Term",
-                      Icons.calendar_month_rounded,
-                      isDark,
-                      pColor,
-                    ),
-                    items: ["1st Term", "2nd Term", "3rd Term", "All Terms"]
-                        .map(
-                          (e) => DropdownMenuItem(
-                            value: e,
-                            child: Text(
-                              e,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) => setState(() => _selectedTerm = val!),
-                  ),
-            ),
-            const SizedBox(height: 16),
-
-            TextField(
-              controller: _titleController,
-              textCapitalization: TextCapitalization.words,
-              decoration: _inputStyle(
-                "Fee Title (e.g. Tuition)",
-                Icons.title_rounded,
-                isDark,
-                pColor,
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _amountController,
-              keyboardType: InputKind.money,
-              inputFormatters: InputKind.amount,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              decoration: _inputStyle(
-                "Amount",
-                Icons.payments_rounded,
-                isDark,
-                pColor,
-              ).copyWith(prefixText: "₦ "),
-            ),
-
-            const SizedBox(height: 30),
-            _buildFieldLabel("Target Students", pColor),
-
-            _buildSelectionWrap(
-              widget.schoolClassesData
-                  .map((c) => c['name'].toString())
-                  .toList(),
-              _selectedClasses,
-              pColor,
-              isDark,
-            ),
-
-            const SizedBox(height: 24),
-            _buildFieldLabel("Category Filtering", pColor),
-            _buildSelectionWrap(
-              _allCategories,
-              _selectedCategories,
-              Colors.orange,
-              isDark,
-            ),
-
-            const SizedBox(height: 40),
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: pColor,),
-                onPressed: _isSaving ? null : _saveFeeRule,
-                child: _isSaving
-                    ? const TridetaLoader(color: Colors.white)
-                    : Text(
-                        isEdit ? "UPDATE RULE" : "AUTHORIZE RULE",
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFieldLabel(String text, Color pColor) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10, left: 4),
-      child: Text(
-        text.toUpperCase(),
-        style: TextStyle(
-          fontWeight: FontWeight.w800,
-          color: pColor,
-          fontSize: 11,
-          letterSpacing: 1.1,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSelectionWrap(
-    List<String> items,
-    List<String> selectedList,
-    Color activeColor,
-    bool isDark,
-  ) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: items.map((item) {
-        bool isSelected = selectedList.contains(item);
-        return FilterChip(
-          label: Text(
-            item,
-            style: TextStyle(
-              color: isSelected ? activeColor : Colors.grey.shade500,
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(isEdit ? "Edit fee" : "New fee", style: TD.h(d, size: 24)),
+          const SizedBox(height: 4),
+          Text("Who pays it, how much and when.", style: TD.u(d)),
+          const TLabel("Details"),
+          TextField(
+            controller: _titleController,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: "Fee name (e.g. Tuition)",
+              prefixIcon: Icon(Icons.title_rounded, size: 20),
             ),
           ),
-          selected: isSelected,
-          showCheckmark: false,
-          selectedColor: activeColor.withValues(alpha: 0.1),
-          backgroundColor: isDark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.grey.shade100,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide.none,
+          const SizedBox(height: 12),
+          TextField(
+            controller: _amountController,
+            keyboardType: InputKind.money,
+            inputFormatters: InputKind.amount,
+            style: TD.h(d, size: 18),
+            decoration: const InputDecoration(labelText: "Amount", prefixText: "₦ "),
           ),
-          onSelected: (val) => setState(
-            () => val ? selectedList.add(item) : selectedList.remove(item),
+          const SizedBox(height: 12),
+          TFieldPair(
+            minFieldWidth: 150,
+            first: TDropdown<String>(
+              label: "Session",
+              items: _generateDynamicSessions(),
+              value: _selectedSession,
+              onChanged: (val) => setState(() => _selectedSession = val!),
+            ),
+            second: TDropdown<String>(
+              label: "Term",
+              items: const ["1st Term", "2nd Term", "3rd Term", "All Terms"],
+              value: _selectedTerm,
+              onChanged: (val) => setState(() => _selectedTerm = val!),
+            ),
           ),
-        );
-      }).toList(),
-    );
-  }
-
-  InputDecoration _inputStyle(
-    String label,
-    IconData icon,
-    bool isDark,
-    Color pColor,
-  ) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-      prefixIcon: Icon(icon, color: pColor, size: 20),
-      filled: true,
-      fillColor: isDark
-          ? Colors.white.withValues(alpha: 0.05)
-          : Colors.grey.shade100,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: pColor.withValues(alpha: 0.5), width: 2),
+          TLabel(
+            "Classes",
+            trailing: GestureDetector(
+              onTap: () => setState(() {
+                if (_selectedClasses.length == classNames.length) {
+                  _selectedClasses = [];
+                } else {
+                  _selectedClasses = [...classNames];
+                }
+              }),
+              child: Text(
+                _selectedClasses.length == classNames.length ? "Clear" : "Select all",
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: TD.ink(d)),
+              ),
+            ),
+          ),
+          TMultiChips(
+            options: classNames,
+            selected: _selectedClasses.toSet(),
+            onToggle: (o) => setState(
+              () => _selectedClasses.contains(o) ? _selectedClasses.remove(o) : _selectedClasses.add(o),
+            ),
+          ),
+          const TLabel("Only for these students (optional)"),
+          TMultiChips(
+            options: _allCategories,
+            selected: _selectedCategories.toSet(),
+            onToggle: (o) => setState(
+              () => _selectedCategories.contains(o) ? _selectedCategories.remove(o) : _selectedCategories.add(o),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text("Leave empty to charge every student in the classes.", style: TD.u(d, size: 12.5)),
+          const SizedBox(height: 24),
+          TButton(
+            isEdit ? "Save changes" : "Add fee",
+            loading: _isSaving,
+            onPressed: _isSaving ? null : _saveFeeRule,
+          ),
+        ],
       ),
     );
   }

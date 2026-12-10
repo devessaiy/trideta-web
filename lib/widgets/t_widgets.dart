@@ -1387,3 +1387,59 @@ class TNotice extends StatelessWidget {
     );
   }
 }
+
+/// Wrap of pill chips for picking several values (classes, categories).
+/// Selected chips are ink-filled; tapping toggles.
+class TMultiChips extends StatelessWidget {
+  final List<String> options;
+  final Set<String> selected;
+  final ValueChanged<String> onToggle;
+  final Color? background;
+  const TMultiChips({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onToggle,
+    this.background,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final o in options)
+          Material(
+            color: selected.contains(o) ? TD.ink(d) : (background ?? TD.card(d)),
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => onToggle(o),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selected.contains(o)) ...[
+                      Icon(Icons.check_rounded, size: 16, color: TD.onInk(d)),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      o,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: selected.contains(o) ? TD.onInk(d) : TD.ink(d),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

@@ -4,7 +4,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:intl/intl.dart';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -44,6 +44,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
   List<Map<String, dynamic>> _students = [];
   List<String> _activeClasses = ['All Classes'];
   String _selectedClassFilter = 'All Classes';
+  int _statusTab = 0;
 
   double _totalOutstanding = 0.0;
   double _totalCollected = 0.0;
@@ -238,87 +239,66 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
-          return AlertDialog(
-            title: const Text("Change Password"),
+          return TDialog(
+            icon: Icons.lock_reset_rounded,
+            title: "Change password",
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: newPasswordCtrl,
                   obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: "New Password",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+                  decoration: const InputDecoration(labelText: "New password (6+ characters)"),
                 ),
-                const SizedBox(height: 15),
+                const SizedBox(height: 12),
                 TextField(
                   controller: confirmPasswordCtrl,
                   obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: "Confirm Password",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+                  decoration: const InputDecoration(labelText: "Confirm password"),
                 ),
               ],
             ),
             actions: [
-              TextButton(
-                onPressed: isSaving ? null : () => Navigator.pop(context),
-                child: const Text(
+              Expanded(
+                child: TButton(
                   "Cancel",
-                  style: TextStyle(color: Colors.grey),
+                  secondary: true,
+                  height: 52,
+                  onPressed: isSaving ? null : () => Navigator.pop(context),
                 ),
               ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(),
-                onPressed: isSaving
-                    ? null
-                    : () async {
-                        if (newPasswordCtrl.text.isEmpty ||
-                            newPasswordCtrl.text.length < 6) {
-                          return;
-                        }
-                        if (newPasswordCtrl.text != confirmPasswordCtrl.text) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text("Passwords do not match"),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
-                          return;
-                        }
-                        setDialogState(() => isSaving = true);
-                        try {
-                          await _supabase.auth.updateUser(
-                            UserAttributes(password: newPasswordCtrl.text),
-                          );
-                          if (mounted) {
-                            Navigator.pop(context);
-                            showSuccessDialog(
-                              "Password Updated",
-                              "Your account is secured.",
-                            );
+              const SizedBox(width: 10),
+              Expanded(
+                child: TButton(
+                  "Update",
+                  height: 52,
+                  loading: isSaving,
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          if (newPasswordCtrl.text.length < 6) {
+                            showTSnack(context, "Use at least 6 characters", error: true);
+                            return;
                           }
-                        } catch (e) {
-                          setDialogState(() => isSaving = false);
-                          showAuthErrorDialog("Error: $e");
-                        }
-                      },
-                child: isSaving
-                    ? const SizedBox(
-                        height: 15,
-                        width: 15,
-                        child: TridetaLoader(),
-                      )
-                    : const Text(
-                        "Update",
-                        style: TextStyle(),
-                      ),
+                          if (newPasswordCtrl.text != confirmPasswordCtrl.text) {
+                            showTSnack(context, "Passwords do not match", error: true);
+                            return;
+                          }
+                          setDialogState(() => isSaving = true);
+                          try {
+                            await _supabase.auth.updateUser(
+                              UserAttributes(password: newPasswordCtrl.text),
+                            );
+                            if (mounted) {
+                              Navigator.pop(context);
+                              showSuccessDialog("Password Updated", "Your account is secured.");
+                            }
+                          } catch (e) {
+                            setDialogState(() => isSaving = false);
+                            showAuthErrorDialog("Error: $e");
+                          }
+                        },
+                ),
               ),
             ],
           );
@@ -364,250 +344,141 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color navBarColor = TD.card(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final bool isDark = TD.dark(context);
+    final Color primaryColor = TD.ink(isDark);
 
     final List<Widget> pages = [
       _buildDashboardTab(isDark, primaryColor),
       _buildStudentsTab(isDark, primaryColor),
-      const ReceiptHistoryScreen(),
+      const ReceiptHistoryScreen(embedded: true),
       _buildProfileTab(isDark, primaryColor),
     ];
 
-    // 🚨 SHAPE-SHIFTER: LayoutBuilder
+    final Widget body = _isLoading
+        ? Center(child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(isDark)))
+        : IndexedStack(index: _currentIndex, children: pages);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth > 800) {
-          // 💻 DESKTOP LAYOUT (Side Navigation Rail)
           return Scaffold(
-            backgroundColor: bgColor,
             body: Row(
               children: [
                 NavigationRail(
-                  backgroundColor: navBarColor,
                   selectedIndex: _currentIndex,
                   onDestinationSelected: _onTabTapped,
-                  selectedIconTheme: IconThemeData(color: primaryColor),
-                  selectedLabelTextStyle: TextStyle(
-                    color: primaryColor,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  unselectedIconTheme: const IconThemeData(color: Colors.grey),
-                  unselectedLabelTextStyle: const TextStyle(color: Colors.grey),
-                  indicatorColor: primaryColor.withValues(alpha: 0.1),
                   labelType: NavigationRailLabelType.all,
                   leading: Padding(
                     padding: const EdgeInsets.only(bottom: 20, top: 15),
-                    child: CircleAvatar(
-                      radius: 24,
-                      backgroundColor: primaryColor.withValues(alpha: 0.1),
-                      backgroundImage: _bursarAvatar != null
-                          ? PhotoStore.image(_bursarAvatar!)
-                          : null,
-                      child: _bursarAvatar == null
-                          ? Icon(Icons.person, color: primaryColor)
-                          : null,
-                    ),
+                    child: TAvatar(imageUrl: _bursarAvatar, name: _bursarName ?? "B", size: 48, background: TD.mint(isDark)),
                   ),
                   destinations: const [
-                    NavigationRailDestination(
-                      icon: Icon(Icons.dashboard_outlined),
-                      selectedIcon: Icon(Icons.dashboard),
-                      label: Text('Dashboard'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.people_outline),
-                      selectedIcon: Icon(Icons.people),
-                      label: Text('Students'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.receipt_long_outlined),
-                      selectedIcon: Icon(Icons.receipt_long),
-                      label: Text('History'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.person_outline),
-                      selectedIcon: Icon(Icons.person),
-                      label: Text('Profile'),
-                    ),
+                    NavigationRailDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: Text('Dashboard')),
+                    NavigationRailDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: Text('Students')),
+                    NavigationRailDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: Text('Receipts')),
+                    NavigationRailDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: Text('Profile')),
                   ],
                 ),
-                const VerticalDivider(thickness: 1, width: 1),
-                Expanded(
-                  child: _isLoading
-                      ? Center(child: TridetaLoader(color: primaryColor))
-                      : Center(
-                          child: Container(
-                            constraints: const BoxConstraints(maxWidth: 1100),
-                            child: IndexedStack(
-                              index: _currentIndex,
-                              children: pages,
-                            ),
-                          ),
-                        ),
-                ),
+                Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: body))),
               ],
-            ),
-          );
-        } else {
-          // 📱 MOBILE LAYOUT (Bottom Navigation Bar)
-          return Scaffold(
-            backgroundColor: bgColor,
-            body: _isLoading
-                ? Center(child: TridetaLoader(color: primaryColor))
-                : IndexedStack(index: _currentIndex, children: pages),
-            bottomNavigationBar: TFloatingNav(
-              items: const [
-                TFloatingNavItem(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard, label: 'Dashboard'),
-                TFloatingNavItem(icon: Icons.people_outline, activeIcon: Icons.people, label: 'Students'),
-                TFloatingNavItem(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'History'),
-                TFloatingNavItem(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile'),
-              ],
-              index: _currentIndex,
-              onTap: _onTabTapped,
             ),
           );
         }
+        return Scaffold(
+          extendBody: true,
+          body: body,
+          bottomNavigationBar: TFloatingNav(
+            items: const [
+              TFloatingNavItem(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard, label: 'Dashboard'),
+              TFloatingNavItem(icon: Icons.people_outline, activeIcon: Icons.people, label: 'Students'),
+              TFloatingNavItem(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Receipts'),
+              TFloatingNavItem(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile'),
+            ],
+            index: _currentIndex,
+            onTap: _onTabTapped,
+          ),
+        );
       },
     );
   }
 
-  // --- SLEEK TABS ---
-
   Widget _buildDashboardTab(bool isDark, Color primaryColor) {
-    Color textColor = TD.ink(isDark);
-    Color subTextColor = TD.muted(isDark);
-
+    final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
     return SafeArea(
+      bottom: false,
       child: RefreshIndicator(
-        color: primaryColor,
         onRefresh: _fetchAllData,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 25),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
           children: [
             Row(
               children: [
-                Container(
-                  height: 65,
-                  width: 65,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: primaryColor.withValues(alpha: 0.2),
-                      width: 2,
-                    ),
-                    image: _schoolLogoUrl != null
-                        ? DecorationImage(
-                            image: PhotoStore.image(_schoolLogoUrl!),
-                            fit: BoxFit.cover,
-                          )
-                        : null,),
-                  child: _schoolLogoUrl == null
-                      ? Icon(
-                          Icons.account_balance_rounded,
-                          color: primaryColor,
-                          size: 32,
-                        )
+                TChip(
+                  size: 48,
+                  round: true,
+                  background: TD.mint(isDark),
+                  letter: _schoolName,
+                  child: _schoolLogoUrl != null
+                      ? Image(image: PhotoStore.image(_schoolLogoUrl!), fit: BoxFit.cover, width: 48, height: 48)
                       : null,
                 ),
-                const SizedBox(width: 15),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _schoolName,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: subTextColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      Text(_schoolName, style: TD.u(isDark), maxLines: 1, overflow: TextOverflow.ellipsis),
                       Text(
                         _bursarName ?? "Bursar",
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: textColor,
-                        ),
+                        style: TD.h(isDark, size: 20),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 30),
-            // Shows only when staff attendance is active for the school.
+            const SizedBox(height: 22),
             StaffCheckinCard(isDark: isDark),
-            Row(
+            THero(
+              label: "Collected",
+              value: f.format(_totalCollected),
+              trailing: const TPill("Bursary", leading: TDot(TD.accent)),
               children: [
-                Expanded(
-                  child: _buildMetricCard(
-                    "Collected (NGN)",
-                    _totalCollected,
-                    Colors.green,
-                    Icons.trending_up_rounded,
-                    isDark,
-                  ),
-                ),
-                const SizedBox(width: 15),
-                Expanded(
-                  child: _buildMetricCard(
-                    "Outstanding (NGN)",
-                    _totalOutstanding,
-                    Colors.red,
-                    Icons.warning_amber_rounded,
-                    isDark,
-                  ),
+                Row(
+                  children: [
+                    Expanded(child: TMiniStat(label: "Outstanding", value: f.format(_totalOutstanding))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TMiniStat(label: "Students", value: "${_students.length}")),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 30),
-            Text(
-              "FINANCIAL ACTIONS",
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: primaryColor.withValues(alpha: 0.8),
-                fontSize: 13,
-                letterSpacing: 1.1,
-              ),
+            const TLabel("Finance"),
+            TCard(
+              color: TD.yellow(isDark),
+              icon: Icons.add_card_rounded,
+              title: "Record a payment",
+              subtitle: "Post fees and print a receipt",
+              trailing: const TPill("Open"),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RecordPaymentScreen()),
+              ).then((_) => _fetchAllData()),
             ),
-            const SizedBox(height: 15),
-
-            _buildActionTile(
-              "Record a Payment",
-              "Process fees & print thermal receipts",
-              Icons.add_card_rounded,
-              primaryColor,
-              isDark,
-              () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const RecordPaymentScreen(),
-                  ),
-                ).then((_) => _fetchAllData());
-              },
-            ),
-
-            // Re-adding the Fee Structures tile with proper RBAC.
-            // Bursars are locked out of editing/deleting inside FeeStructureScreen due to widget.userRole.
-            _buildActionTile(
-              "Fee Structures",
-              "View active school fee configurations",
-              Icons.list_alt_rounded,
-              Colors.orange,
-              isDark,
-              () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const FeeStructureScreen()),
-                ).then((_) => _fetchAllData());
-              },
+            // Bursars only view fees; editing stays with the admin (FeeStructureScreen checks the role).
+            TCard(
+              color: TD.blue(isDark),
+              icon: Icons.list_alt_rounded,
+              title: "Fee structure",
+              subtitle: "See the school's fees",
+              trailing: const TPill("Open"),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const FeeStructureScreen()),
+              ).then((_) => _fetchAllData()),
             ),
           ],
         ),
@@ -616,467 +487,168 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
   }
 
   Widget _buildStudentsTab(bool isDark, Color primaryColor) {
-    Color cardColor = TD.card(isDark);
+    const statuses = ['Unpaid', 'Partly Paid', 'Fully Paid'];
+    final status = statuses[_statusTab];
+    final filtered = _students.where((s) {
+      final matchesClass = _selectedClassFilter == 'All Classes' || s['student_class'] == _selectedClassFilter;
+      return matchesClass && s['payment_status'] == status;
+    }).toList();
+    final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
 
     return SafeArea(
-      child: DefaultTabController(
-        length: 3,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: _fetchAllData,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-              child: Text(
-                "Debtors Roster",
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: TD.ink(isDark),
-                ),
-              ),
+            const TPageTitle("Students", subtitle: "Who has paid this term"),
+            TChoiceRow(
+              options: _activeClasses,
+              selected: _selectedClassFilter,
+              onSelected: (v) => setState(() => _selectedClassFilter = v),
             ),
-            // Class Filter Dropdown
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 20),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: TD.line(isDark),
-                ),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _selectedClassFilter,
-                  icon: Icon(Icons.filter_list_rounded, color: primaryColor),
-                  items: _activeClasses
-                      .map(
-                        (c) => DropdownMenuItem(
-                          value: c,
-                          child: Text(
-                            c,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (val) =>
-                      setState(() => _selectedClassFilter = val!),
-                  dropdownColor: cardColor,
-                ),
-              ),
+            const SizedBox(height: 12),
+            TSegmented(
+              labels: const ["Unpaid", "Part paid", "Cleared"],
+              index: _statusTab,
+              onChanged: (i) => setState(() => _statusTab = i),
             ),
-            const SizedBox(height: 10),
-            // Payment Status Tabs
-            TabBar(
-              tabs: const [
-                Tab(text: "Unpaid"),
-                Tab(text: "Partly Paid"),
-                Tab(text: "Cleared"),
-              ],),
-            Expanded(
-              child: TabBarView(
+            const SizedBox(height: 12),
+            if (filtered.isEmpty)
+              const TEmpty(icon: Icons.groups_rounded, title: "Nobody here", message: "No students match this filter.")
+            else
+              TGroup(
                 children: [
-                  _buildStudentListByStatus(
-                    'Unpaid',
-                    isDark,
-                    primaryColor,
-                    cardColor,
-                  ),
-                  _buildStudentListByStatus(
-                    'Partly Paid',
-                    isDark,
-                    primaryColor,
-                    cardColor,
-                  ),
-                  _buildStudentListByStatus(
-                    'Fully Paid',
-                    isDark,
-                    primaryColor,
-                    cardColor,
-                  ),
+                  for (final s in filtered)
+                    TRow(
+                      leading: TAvatar(
+                        imageUrl: s['passport_url']?.toString(),
+                        name: s['full_name']?.toString() ?? '',
+                        size: 44,
+                      ),
+                      title: s['full_name']?.toString() ?? '',
+                      subtitle: "${s['student_class']} · ${s['admission_no']}",
+                      trailing: Text(
+                        s['payment_status'] == 'Fully Paid' ? "Cleared" : f.format(s['balance'] ?? 0),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: s['payment_status'] == 'Fully Paid' ? TD.success(isDark) : TD.danger(isDark),
+                        ),
+                      ),
+                    ),
                 ],
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  // Helper widget to build the lists based on the selected tab
-  Widget _buildStudentListByStatus(
-    String status,
-    bool isDark,
-    Color primaryColor,
-    Color cardColor,
-  ) {
-    final filtered = _students.where((s) {
-      final matchesClass =
-          _selectedClassFilter == 'All Classes' ||
-          s['student_class'] == _selectedClassFilter;
-      final matchesStatus = s['payment_status'] == status;
-      return matchesClass && matchesStatus;
-    }).toList();
-
-    if (filtered.isEmpty) {
-      return Center(
-        child: Text(
-          "No students found in this category.",
-          style: TextStyle(color: Colors.grey[500]),
-        ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(20),
-      itemCount: filtered.length,
-      itemBuilder: (ctx, i) {
-        final s = filtered[i];
-        final bool isClear = s['payment_status'] == 'Fully Paid';
-        String fName = s['full_name']?.toString() ?? "";
-        String initial = fName.isNotEmpty ? fName[0].toUpperCase() : "?";
-
-        return Card(
-          color: cardColor,
-          margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
-            side: BorderSide(
-              color: TD.line(isDark),
-            ),
-          ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 8,
-            ),
-            leading: CircleAvatar(
-              backgroundColor: primaryColor.withValues(alpha: 0.1),
-              backgroundImage: s['passport_url'] != null
-                  ? PhotoStore.image(s['passport_url'])
-                  : null,
-              child: s['passport_url'] == null
-                  ? Text(
-                      initial,
-                      style: TextStyle(
-                        color: primaryColor,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    )
-                  : null,
-            ),
-            title: Text(
-              fName.toUpperCase(),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            ),
-            subtitle: Text(
-              "${s['student_class']} • ${s['admission_no']}",
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-            ),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  isClear ? "CLEARED" : "OWES",
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: isClear ? Colors.green : Colors.red,
-                  ),
-                ),
-                Text(
-                  isClear ? "₦0" : "₦${s['balance'].toStringAsFixed(0)}",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: isClear ? Colors.green : Colors.red,
-                  ),
-                ),
-              ],
-            ),
-          ),);
-      },
-    );
-  }
-
   Widget _buildProfileTab(bool isDark, Color primaryColor) {
+    final ImageProvider? img = _newAvatarBytes != null
+        ? MemoryImage(_newAvatarBytes!)
+        : (PhotoStore.isUsable(_bursarAvatar) ? PhotoStore.image(_bursarAvatar!) : null);
+
     return SafeArea(
+      bottom: false,
       child: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         children: [
-          const Text(
-            "My Profile",
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 30),
-          Center(
-            child: Stack(
+          const TPageTitle("Profile"),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: TD.mint(isDark), borderRadius: BorderRadius.circular(32)),
+            child: Row(
               children: [
-                CircleAvatar(
-                  radius: 50,
-                  backgroundColor: TD.line(isDark),
-                  backgroundImage: _newAvatarBytes != null
-                      ? MemoryImage(_newAvatarBytes!) as ImageProvider
-                      : (_bursarAvatar != null
-                            ? PhotoStore.image(_bursarAvatar!)
-                            : null),
-                  child: (_bursarAvatar == null && _newAvatarBytes == null)
-                      ? const Icon(Icons.person, size: 50, color: Colors.grey)
-                      : null,
+                GestureDetector(
+                  onTap: () async {
+                    final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 50);
+                    if (image != null) {
+                      final bytes = await image.readAsBytes();
+                      setState(() {
+                        _newAvatarBytes = bytes;
+                        _newAvatarExtension = image.name.split('.').last;
+                      });
+                    }
+                  },
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      TAvatar(name: _bursarName ?? "B", image: img, size: 76),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: TD.ink(isDark),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: TD.mint(isDark), width: 3),
+                          ),
+                          child: Icon(Icons.camera_alt_rounded, size: 14, color: TD.onInk(isDark)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: InkWell(
-                    onTap: () async {
-                      final image = await ImagePicker().pickImage(
-                        source: ImageSource.gallery,
-                        imageQuality: 50,
-                      );
-                      if (image != null) {
-                        final bytes = await image.readAsBytes();
-                        setState(() {
-                          _newAvatarBytes = bytes;
-                          _newAvatarExtension = image.name.split('.').last;
-                        });
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: primaryColor,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.camera_alt,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                    ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_bursarName ?? "Bursar", style: TD.h(isDark, size: 22), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 8),
+                      const TPill("BURSAR", small: true),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
           if (_newAvatarBytes != null) ...[
-            const SizedBox(height: 15),
-            Center(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(),
-                onPressed: _isUploadingAvatar ? null : _uploadAvatar,
-                icon: _isUploadingAvatar
-                    ? const SizedBox(
-                        width: 15,
-                        height: 15,
-                        child: TridetaLoader(
-                          size: 15,
-                        ),
-                      )
-                    : const Icon(Icons.check),
-                label: Text(
-                  _isUploadingAvatar ? "Saving..." : "Save Profile Picture",
-                  style: const TextStyle(),
-                ),
-              ),
+            const SizedBox(height: 12),
+            TButton(
+              _isUploadingAvatar ? "Saving…" : "Save new photo",
+              icon: Icons.check_rounded,
+              loading: _isUploadingAvatar,
+              onPressed: _isUploadingAvatar ? null : _uploadAvatar,
             ),
           ],
-          const SizedBox(height: 20),
-          Center(
-            child: Text(
-              _bursarName ?? "Bursar",
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-          ),
-          const Center(
-            child: Text(
-              "Finance Operations",
-              style: TextStyle(
-                color: Colors.green,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 40),
-          ListTile(
-            leading: const Icon(Icons.lock_outline),
-            title: const Text("Change Password"),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: _showChangePasswordDialog,
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text(
-              "Secure Logout",
-              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-            ),
-            onTap: () async {
-              bool? confirm = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text("Logout"),
-                  content: const Text("Are you sure you want to log out?"),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text("Cancel"),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text(
-                        "Logout",
-                        style: TextStyle(color: Colors.red),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-              if (confirm == true) {
-                await _supabase.auth.signOut();
-                if (mounted) {
-                  Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                    MaterialPageRoute(
-                      builder: (context) => const LoginScreen(),
-                    ),
-                    (route) => false,
+          const TLabel("Account"),
+          TGroup(
+            children: [
+              TRow(icon: Icons.lock_outline_rounded, title: "Change password", chevron: true, onTap: _showChangePasswordDialog),
+              TRow(
+                leading: TChip(icon: Icons.logout_rounded, size: 44, color: TD.danger(isDark)),
+                title: "Log out",
+                titleColor: TD.danger(isDark),
+                onTap: () async {
+                  final confirm = await showTConfirm(
+                    context,
+                    icon: Icons.logout_rounded,
+                    title: "Log out?",
+                    message: "You will need your email and password to sign in again.",
+                    confirmLabel: "Log out",
+                    danger: true,
                   );
-                }
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- HELPERS ---
-
-  Widget _buildMetricCard(
-    String title,
-    double amount,
-    Color color,
-    IconData icon,
-    bool isDark,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: TD.card(isDark),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isDark ? Colors.white10 : Colors.transparent),),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 24),
-          ),
-          const SizedBox(height: 15),
-          Text(
-            title,
-            style: TextStyle(
-              color: Colors.grey[500],
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 5),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              amount.toStringAsFixed(0),
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 26,
-                color: color,
+                  if (confirm) {
+                    await _supabase.auth.signOut();
+                    if (mounted) {
+                      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (context) => const LoginScreen()),
+                        (route) => false,
+                      );
+                    }
+                  }
+                },
               ),
-            ),
+            ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildActionTile(
-    String title,
-    String subtitle,
-    IconData icon,
-    Color color,
-    bool isDark,
-    VoidCallback onTap,
-  ) {
-    Color cardColor = TD.card(isDark);
-    Color textColor = TD.ink(isDark);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 15),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.transparent,
-        ),),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: Icon(icon, color: color, size: 28),
-                ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 17,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: TD.muted(isDark),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 24,
-                  color: TD.line(isDark),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

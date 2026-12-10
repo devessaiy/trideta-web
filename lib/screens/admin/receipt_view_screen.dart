@@ -2,7 +2,7 @@ import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:flutter/foundation.dart'; // 🚨 ADDED FOR kIsWeb
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
@@ -406,26 +406,14 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color primaryColor = Theme.of(context).primaryColor;
+    final bool isDark = TD.dark(context);
+    final Color primaryColor = TD.ink(isDark);
 
-    if (_isLoadingData) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: Center(child: TridetaLoader(color: primaryColor)),
-      );
-    }
+    if (_isLoadingData) return const TLoading(title: "Receipt");
 
-    final amountFormatted = NumberFormat.currency(
-      symbol: '₦',
-    ).format(widget.transactionData['amount'] ?? 0);
-    final currBalFormatted = NumberFormat.currency(
-      symbol: '₦',
-    ).format(_currentBalance);
-    final prevBalFormatted = NumberFormat.currency(
-      symbol: '₦',
-    ).format(_previousBalance);
+    final amountFormatted = NumberFormat.currency(symbol: '₦').format(widget.transactionData['amount'] ?? 0);
+    final currBalFormatted = NumberFormat.currency(symbol: '₦').format(_currentBalance);
+    final prevBalFormatted = NumberFormat.currency(symbol: '₦').format(_previousBalance);
 
     String dateFormatted = "Unknown Date";
     if (widget.transactionData['created_at'] != null) {
@@ -437,215 +425,117 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen>
       }
     }
 
-    // 🚨 EXTRACTED MAIN CONTENT
-    Widget mainContent = SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          // 1. Premium Printer Selector (HIDDEN ON WEB)
-          if (!kIsWeb) ...[
-            _buildPrinterCard(isDark, primaryColor),
-            const SizedBox(height: 30),
-          ],
-
-          // 2. The "Paper Ticket" UI (Wrapped for Sharing!)
-          Screenshot(
-            controller: _screenCtrl,
-            child: _buildPaperReceipt(
-              dateFormatted,
-              amountFormatted,
-              prevBalFormatted,
-              currBalFormatted,
-              primaryColor,
-              bgColor,
-            ),
-          ),
-
-          const SizedBox(height: 40),
-
-          // 3. ACTION BUTTONS (WEB VS MOBILE LOGIC)
-          if (kIsWeb) ...[
-            // 💻 WEB: Standard Print / Save PDF Button
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(),
-                onPressed: _busy ? null : _downloadWebPdf,
-                icon: _busy
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: TridetaLoader(),
-                      )
-                    : const Icon(Icons.print_rounded),
-                label: Text(
-                  _busy ? "PREPARING..." : "PRINT / DOWNLOAD RECEIPT",
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ),
-          ] else ...[
-            // 📱 MOBILE: Bluetooth Print Button
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _connected
-                      ? Colors.green.shade600
-                      : Colors.grey.shade400,),
-                onPressed: _connected
-                    ? () => _printReceipt(amountFormatted, dateFormatted)
-                    : null,
-                icon: Icon(
-                  _connected
-                      ? Icons.print_rounded
-                      : Icons.print_disabled_rounded,
-                  color: Colors.white,
-                ),
-                label: Text(
-                  _connected ? "PRINT PHYSICAL RECEIPT" : "PRINTER OFFLINE",
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ),
-
-            // 🚨 MOBILE: Share Button (Only Bursars get this, Admin shares via Alerts)
-            if (_userRole == 'bursar') ...[
-              const SizedBox(height: 15),
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(),
-                  onPressed: _busy
-                      ? null
-                      : () => _share(true), // Sharing as PDF
-                  icon: _busy
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: TridetaLoader(),
-                        )
-                      : const Icon(Icons.share_rounded),
-                  label: Text(
-                    _busy ? "GENERATING..." : "SHARE DIGITAL RECEIPT",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 15),
-            const Text(
-              "Ensure your thermal printer is turned on and paired via Bluetooth.",
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 11),
-            ),
-          ],
-        ],
-      ),
-    );
-
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Digital Receipt",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),),
-      // 🚨 SHAPE-SHIFTER: LayoutBuilder
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            // 💻 DESKTOP LAYOUT (Constrained Center Column)
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border(
-                      left: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                      right: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+              child: THeader(
+                title: "Receipt",
+                trailing: TTag("Paid", tone: TTone.success, icon: Icons.check_circle_rounded),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+                children: [
+                  TMaxWidth(
+                    maxWidth: 520,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: TD.card(isDark),
+                            borderRadius: BorderRadius.circular(32),
+                          ),
+                          child: Center(
+                            child: Screenshot(
+                              controller: _screenCtrl,
+                              child: _buildPaperReceipt(
+                                dateFormatted,
+                                amountFormatted,
+                                prevBalFormatted,
+                                currBalFormatted,
+                                primaryColor,
+                                TD.card(isDark),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!kIsWeb) ...[
+                          const TLabel("Printer"),
+                          _buildPrinterCard(isDark, primaryColor),
+                        ],
+                        const SizedBox(height: 20),
+                        if (kIsWeb)
+                          TButton(
+                            _busy ? "Preparing…" : "Print or download",
+                            icon: Icons.print_rounded,
+                            loading: _busy,
+                            onPressed: _busy ? null : _downloadWebPdf,
+                          )
+                        else ...[
+                          TButton(
+                            _connected ? "Print receipt" : "Connect a printer to print",
+                            icon: _connected ? Icons.print_rounded : Icons.print_disabled_rounded,
+                            onPressed: _connected ? () => _printReceipt(amountFormatted, dateFormatted) : null,
+                          ),
+                          if (_userRole == 'bursar') ...[
+                            const SizedBox(height: 10),
+                            TButton(
+                              _busy ? "Preparing…" : "Share receipt",
+                              icon: Icons.share_rounded,
+                              secondary: true,
+                              loading: _busy,
+                              onPressed: _busy ? null : () => _share(true),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          Text(
+                            "Turn the thermal printer on and pair it by Bluetooth first.",
+                            textAlign: TextAlign.center,
+                            style: TD.u(isDark, size: 12.5),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  child: mainContent,
-                ),
+                ],
               ),
-            );
-          } else {
-            // 📱 MOBILE LAYOUT
-            return mainContent;
-          }
-        },
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // --- UI COMPONENTS ---
-
   Widget _buildPrinterCard(bool isDark, Color primaryColor) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: TD.card(isDark),
-        borderRadius: BorderRadius.circular(20),),
+    return TCard(
+      color: _connected ? TD.mint(isDark) : TD.card(isDark),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: (_connected ? Colors.green : Colors.red).withValues(
-                alpha: 0.1,
-              ),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.bluetooth_connected_rounded,
-              color: _connected ? Colors.green : Colors.red,
-              size: 20,
-            ),
+          TChip(
+            icon: _connected ? Icons.bluetooth_connected_rounded : Icons.bluetooth_rounded,
+            size: 44,
+            color: _connected ? TD.success(isDark) : TD.ink(isDark),
           ),
-          const SizedBox(width: 15),
+          const SizedBox(width: 14),
           Expanded(
             child: DropdownButtonHideUnderline(
               child: DropdownButton<BluetoothDevice>(
-                hint: const Text(
-                  "Select Thermal Printer",
-                  style: TextStyle(fontSize: 14),
-                ),
+                hint: Text("Choose thermal printer", style: TD.t(isDark).copyWith(fontSize: 15)),
                 value: _selectedDevice,
                 isExpanded: true,
+                borderRadius: BorderRadius.circular(20),
                 items: _devices
                     .map(
                       (d) => DropdownMenuItem(
                         value: d,
-                        child: Text(
-                          d.name ?? "Unknown Device",
-                          style: const TextStyle(fontSize: 14),
-                        ),
+                        child: Text(d.name ?? "Unknown device", style: const TextStyle(fontSize: 15)),
                       ),
                     )
                     .toList(),

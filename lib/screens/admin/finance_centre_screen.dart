@@ -2,7 +2,7 @@ import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/utils/term_balances.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -161,407 +161,104 @@ class _FinanceCentreScreenState extends State<FinanceCentreScreen>
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    final currencyFormat = NumberFormat.currency(symbol: '₦', decimalDigits: 2);
+    final d = TD.dark(context);
+    final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
+    if (_isLoading) return const TLoading(title: "Finance Centre");
 
-    Color primaryColor = Theme.of(context).primaryColor;
+    final actions = <({IconData icon, String title, String sub, bool locked, VoidCallback onTap})>[
+      (
+        icon: Icons.account_balance_wallet_rounded,
+        title: "Record fee",
+        sub: _isFeesActivated ? "Post a payment and print a receipt" : "Add a fee structure first",
+        locked: !_isFeesActivated,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const RecordPaymentScreen()),
+        ).then((_) => _fetchFinanceData()),
+      ),
+      (
+        icon: Icons.person_search_rounded,
+        title: "Debtors",
+        sub: "Who still owes, by class",
+        locked: false,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const DebtorsListScreen()),
+        ),
+      ),
+      (
+        icon: Icons.receipt_long_rounded,
+        title: "Receipts",
+        sub: "Every payment recorded",
+        locked: false,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ReceiptHistoryScreen()),
+        ),
+      ),
+      (
+        icon: Icons.tune_rounded,
+        title: "Fee structure",
+        sub: "Fees per class and term",
+        locked: false,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const FeeStructureScreen()),
+        ).then((_) => _fetchFinanceData()),
+      ),
+      (
+        icon: Icons.archive_rounded,
+        title: "Financial archive",
+        sub: "Past sessions and downloads",
+        locked: false,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SessionArchiveScreen()),
+        ).then((_) => _fetchFinanceData()),
+      ),
+    ];
 
-    Widget mainContent = RefreshIndicator(
+    return TPage(
+      title: "Finance Centre",
       onRefresh: _fetchFinanceData,
-      color: primaryColor,
-      child: _isLoading
-          ? Center(child: TridetaLoader(color: primaryColor))
-          : SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TMaxWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              THero(
+                label: "Collected · $_activeSessionLabel",
+                value: f.format(_rawCollected),
+                trailing: TChip(icon: Icons.account_balance_rounded, size: 44),
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: _buildFinanceSnapshot(
-                      isDark,
-                      currencyFormat,
-                      primaryColor,
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-
-                  if (!_isFeesActivated) _buildSetupWarning(isDark),
-
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      "FINANCIAL OPERATIONS",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: Colors.grey.shade500,
-                        fontSize: 12,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-
-                  Column(
+                  Row(
                     children: [
-                      _buildActionTile(
-                        context,
-                        title: "Record Fee",
-                        subtitle: _isFeesActivated
-                            ? "Post payments"
-                            : "Setup needed",
-                        icon: Icons.account_balance_wallet_rounded,
-                        color: Colors.green.shade600,
-                        isLocked: !_isFeesActivated,
-                        isDark: isDark,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const RecordPaymentScreen(),
-                          ),
-                        ).then((_) => _fetchFinanceData()),
-                      ),
-                      _buildActionTile(
-                        context,
-                        title: "Fee Structure",
-                        subtitle: "Manage pricing",
-                        icon: Icons.settings_applications_rounded,
-                        color: Colors.orange.shade600,
-                        isDark: isDark,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const FeeStructureScreen(),
-                          ),
-                        ).then((_) => _fetchFinanceData()),
-                      ),
-                      _buildActionTile(
-                        context,
-                        title: "History",
-                        subtitle: "Receipt logs",
-                        icon: Icons.receipt_long_rounded,
-                        color: Colors.blue.shade600,
-                        isDark: isDark,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const ReceiptHistoryScreen(),
-                          ),
-                        ),
-                      ),
-                      _buildActionTile(
-                        context,
-                        title: "Debtors List",
-                        subtitle: "Track balances",
-                        icon: Icons.person_search_rounded,
-                        color: Colors.redAccent,
-                        isDark: isDark,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const DebtorsListScreen(),
-                          ),
-                        ),
-                      ),
-                      _buildActionTile(
-                        context,
-                        title: "Financial Archive",
-                        subtitle: "Download financial records",
-                        icon: Icons.archive_rounded,
-                        color: Colors.deepPurple,
-                        isDark: isDark,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const SessionArchiveScreen(),
-                          ),
-                        ).then((_) => _fetchFinanceData()),
-                      ),
+                      Expanded(child: TMiniStat(label: "Outstanding", value: f.format(_rawDebt))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TMiniStat(label: "Payments", value: "$_invoiceCount")),
                     ],
                   ),
                 ],
               ),
-            ),
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Finance Centre",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border(
-                      left: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                      right: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
+              if (!_isFeesActivated)
+                const TNotice(
+                  "Add items to the fee structure to start recording payments.",
+                  title: "Set up fees first",
+                  tone: TTone.warning,
                 ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
-    );
-  }
-
-  Widget _buildFinanceSnapshot(
-    bool isDark,
-    NumberFormat f,
-    Color primaryColor,
-  ) {
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: TD.mint(TD.dark(context)),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -30,
-            top: -30,
-            child: CircleAvatar(
-              radius: 70,
-              backgroundColor: TD.chip(TD.dark(context)),
-            ),
-          ),
-          Positioned(
-            left: -20,
-            bottom: -40,
-            child: CircleAvatar(
-              radius: 60,
-              backgroundColor: TD.chip(TD.dark(context)),
-            ),
-          ),
-
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "TOTAL COLLECTED ($_activeSessionLabel)",
-                      style: TextStyle(
-                        color: TD.muted(TD.dark(context)),
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    Icon(
-                      Icons.account_balance_rounded,
-                      color: TD.muted(TD.dark(context)),
-                      size: 18,
-                    ),
-                  ],
+              const TLabel("Manage"),
+              for (var i = 0; i < actions.length; i++)
+                TCard(
+                  color: actions[i].locked ? TD.card(d) : TD.pastel(i, d),
+                  icon: actions[i].locked ? Icons.lock_outline_rounded : actions[i].icon,
+                  title: actions[i].title,
+                  subtitle: actions[i].sub,
+                  trailing: TPill(actions[i].locked ? "Locked" : "Open"),
+                  onTap: actions[i].locked ? null : actions[i].onTap,
                 ),
-                SizedBox(height: 12),
-                FittedBox(
-                  child: Text(
-                    f.format(_rawCollected),
-                    style: TextStyle(
-                      color: TD.ink(TD.dark(context)),
-                      fontSize: 36,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ),
-                SizedBox(height: 25),
-                Row(
-                  children: [
-                    _snapshotMiniItem(
-                      "Outstanding",
-                      f.format(_rawDebt),
-                      Icons.arrow_downward_rounded,
-                    ),
-                    SizedBox(width: 30),
-                    _snapshotMiniItem(
-                      "Transactions",
-                      _invoiceCount.toString(),
-                      Icons.receipt_long_rounded,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _snapshotMiniItem(String label, String val, IconData icon) {
-    return Expanded(
-      child: Row(
-        children: [
-          Icon(icon, color: Colors.white54, size: 16),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Colors.white60,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  val,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionTile(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-    bool isLocked = false,
-    required bool isDark,
-  }) {
-    Color textColor = TD.ink(isDark);
-
-    return InkWell(
-      onTap: isLocked ? null : onTap,
-      child: Column(
-        children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 24,
-              vertical: 8,
-            ),
-            leading: CircleAvatar(
-              radius: 24,
-              backgroundColor: isLocked
-                  ? Colors.grey.withValues(alpha: 0.1)
-                  : color.withValues(alpha: 0.12),
-              child: Icon(
-                isLocked ? Icons.lock_outline_rounded : icon,
-                color: isLocked ? Colors.grey : color,
-                size: 24,
-              ),
-            ),
-            title: Text(
-              title,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-                color: textColor,
-              ),
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                subtitle,
-                style: TextStyle(
-                  color: isDark ? Colors.white70 : Colors.grey.shade500,
-                  fontSize: 13,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            trailing: Icon(
-              Icons.chevron_right_rounded,
-              size: 24,
-              color: Colors.grey.shade400,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 88, right: 24),
-            child: Divider(
-              height: 1,
-              color: TD.line(isDark),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSetupWarning(bool isDark) {
-    return Column(
-      children: [
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 8,
-          ),
-          leading: CircleAvatar(
-            radius: 24,
-            backgroundColor: Colors.orange.withValues(alpha: 0.1),
-            child: const Icon(
-              Icons.info_outline_rounded,
-              color: Colors.orange,
-              size: 24,
-            ),
-          ),
-          title: const Text(
-            "Setup Required",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-          ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              "Bursary inactive. Add items to the Fee Structure to begin receiving payments.",
-              style: TextStyle(
-                fontSize: 13,
-                color: TD.muted(isDark),
-              ),
-            ),
+            ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.only(left: 88, right: 24),
-          child: Divider(
-            height: 1,
-            color: TD.line(isDark),
-          ),
-        ),
-        const SizedBox(height: 15),
       ],
     );
   }

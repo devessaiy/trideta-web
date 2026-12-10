@@ -1,7 +1,9 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:trideta_v2/screens/admin/record_payment_screen.dart';
 import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -24,6 +26,7 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
 
   bool _isFeesActivated = false;
   String _activeSessionLabel = "CURRENT TERM";
+  String _classFilter = "All";
 
   @override
   void initState() {
@@ -99,7 +102,7 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
       final studentsData = await fetchAllRows(
         () => _supabase
           .from('students')
-          .select('id, first_name, last_name, class_level, parent_phone')
+          .select('id, first_name, last_name, admission_no, class_level, parent_phone')
           .eq('school_id', schoolId)
           .eq('is_active', true),
       );
@@ -115,6 +118,9 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
           'name': '${student['first_name'] ?? ''} ${student['last_name'] ?? ''}'
               .trim(),
           'class': (student['class_level'] ?? '').toString(),
+          'first_name': (student['first_name'] ?? '').toString(),
+          'last_name': (student['last_name'] ?? '').toString(),
+          'admission_no': student['admission_no'],
           'phone': student['parent_phone'] ?? 'No Phone Provided',
           'debt': b.totalOwed,
           'arrears': b.pastArrears,
@@ -167,534 +173,184 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
   // 🚨 PREMIUM UI (REFINED & STICKY)
   // ===========================================================================
 
-  void _showContactPopup(
-    Map<String, dynamic> debtor,
-    NumberFormat f,
-    Color primaryColor,
-  ) {
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          contentPadding: const EdgeInsets.all(30),
-          title: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.person_rounded,
-                  color: Colors.redAccent,
-                  size: 35,
-                ),
-              ),
-              const SizedBox(height: 15),
-              Text(
-                debtor['name'],
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 20,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  "Owes: ${f.format(debtor['debt'])}",
-                  style: const TextStyle(
-                    color: Colors.redAccent,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
+  void _showContactPopup(Map<String, dynamic> debtor, NumberFormat f) {
+    final String phone = (debtor['phone'] ?? '').toString();
+    final bool hasPhone = phone.isNotEmpty && phone != 'No Phone Provided';
+    showTSheet(
+      context,
+      builder: (ctx) {
+        final d = TD.dark(ctx);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                TAvatar(name: debtor['name'].toString(), size: 56, background: TD.red(d)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(debtor['name'], style: TD.h(d, size: 20), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text(debtor['class'].toString(), style: TD.u(d)),
+                    ],
                   ),
                 ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  vertical: 20,
-                  horizontal: 16,
+              ],
+            ),
+            const SizedBox(height: 16),
+            THero(
+              color: TD.red(d),
+              label: "Owes",
+              value: f.format(debtor['debt']),
+              caption: (debtor['arrears'] as double) > 0
+                  ? "Includes ${f.format(debtor['arrears'])} from past terms"
+                  : "For this term",
+            ),
+            TGroup(
+              children: [
+                TRow(
+                  icon: Icons.phone_rounded,
+                  title: hasPhone ? phone : "No phone number",
+                  subtitle: "Parent contact",
+                  trailing: hasPhone
+                      ? TRoundButton(
+                          icon: Icons.copy_rounded,
+                          tooltip: "Copy",
+                          background: TD.chip(d),
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: phone));
+                            showTSnack(ctx, "Number copied");
+                          },
+                        )
+                      : null,
                 ),
-                decoration: BoxDecoration(
-                  color: primaryColor.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: primaryColor.withValues(alpha: 0.2),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TButton(
+                    "Call",
+                    icon: Icons.call_rounded,
+                    secondary: true,
+                    onPressed: hasPhone
+                        ? () {
+                            Navigator.pop(ctx);
+                            _makePhoneCall(phone);
+                          }
+                        : null,
                   ),
                 ),
-                child: Column(
-                  children: [
-                    Text(
-                      "PARENT CONTACT",
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      debtor['phone'],
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: primaryColor,
-                        letterSpacing: 1.0,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TButton(
+                    "Record fee",
+                    icon: Icons.payments_rounded,
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _recordFor(debtor);
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
-          actionsAlignment: MainAxisAlignment.center,
-          actionsPadding: const EdgeInsets.only(
-            bottom: 25,
-            left: 20,
-            right: 20,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text(
-                "Close",
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              ],
             ),
-            const SizedBox(width: 10),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 14,
-                ),),
-              onPressed: () {
-                Navigator.pop(context);
-                _makePhoneCall(debtor['phone']);
-              },
-              icon: const Icon(
-                Icons.call_rounded,
-                size: 20,
-                ),
-              label: const Text(
-                "CALL NOW",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-          ],);
+          ],
+        );
       },
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color primaryColor = Theme.of(context).primaryColor;
-    Color bgColor = TD.bg(isDark);
-    final currencyFormat = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
-
-    double totalDebtAmount = _debtors.fold(
-      0.0,
-      (sum, item) => sum + (item['debt'] as double),
-    );
-    int totalDebtors = _debtors.length;
-
-    // 🚨 UI FIX: Rebuilt entirely as a CustomScrollView for Sticky Header integration
-    Widget mainContent = _isLoading
-        ? Center(child: TridetaLoader(color: primaryColor))
-        : RefreshIndicator(
-            onRefresh: _fetchDebtors,
-            color: primaryColor,
-            child: _debtors.isEmpty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.7,
-                        child: _buildEmptyState(isDark),
-                      ),
-                    ],
-                  )
-                : CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      // ─── 1. SLIM STICKY HEADER ───
-                      SliverPersistentHeader(
-                        pinned: true,
-                        delegate: _StickyDebtHeaderDelegate(
-                          totalDebt: totalDebtAmount,
-                          count: totalDebtors,
-                          sessionLabel: _activeSessionLabel,
-                          f: currencyFormat,
-                          bgColor: bgColor,
-                        ),
-                      ),
-                      // ─── 2. EDGE-TO-EDGE DEBTORS LIST ───
-                      SliverPadding(
-                        padding: const EdgeInsets.only(bottom: 50),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate((
-                            context,
-                            index,
-                          ) {
-                            final debtor = _debtors[index];
-                            return _buildDebtorCard(
-                              debtor,
-                              isDark,
-                              currencyFormat,
-                              primaryColor,
-                            );
-                          }, childCount: _debtors.length),
-                        ),
-                      ),
-                    ],
-                  ),
-          );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Debtors List",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border(
-                      left: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                      right: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
-                ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
+  Future<void> _recordFor(Map<String, dynamic> debtor) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecordPaymentScreen(
+          initialStudent: {
+            'id': debtor['id'],
+            'first_name': debtor['first_name'],
+            'last_name': debtor['last_name'],
+            'admission_no': debtor['admission_no'],
+            'class_level': debtor['class'],
+          },
+        ),
       ),
     );
+    if (mounted) _fetchDebtors();
   }
 
-  Widget _buildDebtorCard(
-    Map<String, dynamic> debtor,
-    bool isDark,
-    NumberFormat f,
-    Color primaryColor,
-  ) {
-    Color textColor = TD.ink(isDark);
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
+    if (_isLoading) return const TLoading(title: "Debtors");
 
-    return Column(
+    final classes = <String>{for (final x in _debtors) x['class'].toString()}.toList()..sort();
+    final shown = _classFilter == 'All'
+        ? _debtors
+        : _debtors.where((x) => x['class'] == _classFilter).toList();
+    final double total = shown.fold(0.0, (s, x) => s + (x['debt'] as double));
+
+    return TPage(
+      title: "Debtors",
+      onRefresh: _fetchDebtors,
       children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _showContactPopup(debtor, f, primaryColor),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 8,
-              ),
-              leading: CircleAvatar(
-                radius: 24,
-                backgroundColor: Colors.redAccent.withValues(alpha: 0.1),
-                child: const Icon(
-                  Icons.person_off_rounded,
-                  color: Colors.redAccent,
-                  size: 24,
-                ),
-              ),
-              title: Text(
-                debtor['name'],
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: textColor,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  (debtor['arrears'] as double) > 0
-                      ? "${debtor['class']} • incl. ${f.format(debtor['arrears'])} past arrears"
-                      : debtor['class'],
-                  style: TextStyle(
-                    color: Colors.grey.shade500,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              trailing: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    f.format(debtor['debt']),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: Colors.redAccent,
-                      fontSize: 15,
+        TMaxWidth(
+          child: _debtors.isEmpty
+              ? _buildEmptyState(d)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    THero(
+                      color: TD.red(d),
+                      label: "Outstanding",
+                      value: f.format(total),
+                      caption: _activeSessionLabel,
+                      trailing: TPill("${shown.length} students", small: true),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: primaryColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      "Contact",
-                      style: TextStyle(
-                        color: primaryColor,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
+                    if (classes.length > 1) ...[
+                      const SizedBox(height: 8),
+                      TChoiceRow(
+                        options: ['All', ...classes],
+                        selected: _classFilter,
+                        onSelected: (v) => setState(() => _classFilter = v),
                       ),
+                    ],
+                    const TLabel("Owing most first"),
+                    TGroup(
+                      children: [for (final x in shown) _buildDebtorRow(x, d, f)],
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 88, right: 24),
-          child: Divider(
-            height: 1,
-            color: TD.line(isDark),
-          ),
+                  ],
+                ),
         ),
       ],
     );
   }
 
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: _isFeesActivated
-                  ? Colors.green.withValues(alpha: 0.1)
-                  : Colors.orange.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              _isFeesActivated
-                  ? Icons.check_circle_rounded
-                  : Icons.info_outline_rounded,
-              size: 60,
-              color: _isFeesActivated ? Colors.green : Colors.orange,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            _isFeesActivated ? "No Debtors Found!" : "Setup Required",
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              _isFeesActivated
-                  ? "No student owes fees for the current term\nor any past arrears."
-                  : "Fee structure hasn't been added for the current term, please add a fee structure to see debtors.",
-              style: TextStyle(color: Colors.grey.shade500, height: 1.4),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
+  Widget _buildDebtorRow(Map<String, dynamic> debtor, bool d, NumberFormat f) {
+    return TRow(
+      leading: TAvatar(name: debtor['name'].toString(), size: 44),
+      title: debtor['name'],
+      subtitle: (debtor['arrears'] as double) > 0
+          ? "${debtor['class']} · incl. ${f.format(debtor['arrears'])} past"
+          : debtor['class'].toString(),
+      trailing: Text(
+        f.format(debtor['debt']),
+        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: TD.danger(d)),
       ),
-    );
-  }
-}
-
-// ===========================================================================
-// 🚨 SLIM STICKY HEADER DELEGATE
-// ===========================================================================
-class _StickyDebtHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final double totalDebt;
-  final int count;
-  final String sessionLabel;
-  final NumberFormat f;
-  final Color bgColor;
-
-  _StickyDebtHeaderDelegate({
-    required this.totalDebt,
-    required this.count,
-    required this.sessionLabel,
-    required this.f,
-    required this.bgColor,
-  });
-
-  @override
-  double get minExtent => 100.0;
-
-  @override
-  double get maxExtent => 100.0;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return Container(
-      color: bgColor,
-      padding: EdgeInsets.fromLTRB(24, 0, 24, 16),
-      child: Container(
-        width: double.infinity,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: TD.red(TD.dark(context)),
-          borderRadius: BorderRadius.circular(16),),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -20,
-              top: -20,
-              child: CircleAvatar(
-                radius: 50,
-                backgroundColor: TD.chip(TD.dark(context)),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.warning_rounded,
-                              color: TD.muted(TD.dark(context)),
-                              size: 14,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              "OUTSTANDING DEBT",
-                              style: TextStyle(
-                                color: TD.muted(TD.dark(context)),
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.0,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 4),
-                        FittedBox(
-                          child: Text(
-                            f.format(totalDebt),
-                            style: TextStyle(
-                              color: TD.ink(TD.dark(context)),
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: TD.chip(TD.dark(context)),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          sessionLabel,
-                          style: TextStyle(
-                            color: TD.ink(TD.dark(context)),
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 8),
-                      Text(
-                        "$count Students",
-                        style: TextStyle(
-                          color: TD.ink(TD.dark(context)),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+      onTap: () => _showContactPopup(debtor, f),
     );
   }
 
-  @override
-  bool shouldRebuild(covariant _StickyDebtHeaderDelegate oldDelegate) {
-    return totalDebt != oldDelegate.totalDebt ||
-        count != oldDelegate.count ||
-        sessionLabel != oldDelegate.sessionLabel ||
-        bgColor != oldDelegate.bgColor;
+  Widget _buildEmptyState(bool d) {
+    return TEmpty(
+      icon: _isFeesActivated ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+      title: _isFeesActivated ? "No debtors" : "Set up fees first",
+      message: _isFeesActivated
+          ? "No student owes fees for this term or any past term."
+          : "Add a fee structure for this term to see who owes.",
+    );
   }
 }

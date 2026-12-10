@@ -1,13 +1,15 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
-import 'package:trideta_v2/widgets/trideta_loader.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'receipt_view_screen.dart';
 
 class ReceiptHistoryScreen extends StatefulWidget {
-  const ReceiptHistoryScreen({super.key});
+  /// True when shown as a tab (no back button).
+  final bool embedded;
+  const ReceiptHistoryScreen({super.key, this.embedded = false});
 
   @override
   State<ReceiptHistoryScreen> createState() => _ReceiptHistoryScreenState();
@@ -97,289 +99,115 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
     }
   }
 
+  String _query = "";
+
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = TD.bg(isDark);
-    Color cardColor = TD.card(isDark);
+    final d = TD.dark(context);
+    if (_isLoading && _transactions.isEmpty) return const TLoading(title: "Receipts");
+    final f = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
 
-    Color primaryColor = Theme.of(context).primaryColor;
+    final q = _query.trim().toLowerCase();
+    final shown = q.isEmpty
+        ? _transactions
+        : _transactions.where((tx) {
+            final name = (tx['student_name'] ?? '').toString().toLowerCase();
+            final no = (tx['receipt_no'] ?? '').toString().toLowerCase();
+            final cat = (tx['category'] ?? '').toString().toLowerCase();
+            return name.contains(q) || no.contains(q) || cat.contains(q);
+          }).toList();
+    final double total = shown.fold(0.0, (s, tx) => s + ((tx['amount'] ?? 0) as num).toDouble());
 
-    // 🚨 UI FIX: Wrapped everything in a RefreshIndicator for pull-to-reload
-    Widget mainContent = RefreshIndicator(
-      onRefresh: _fetchTransactions,
-      color: primaryColor,
-      child: _isLoading && _transactions.isEmpty
-          ? Center(child: TridetaLoader(color: primaryColor))
-          : _hasError && _transactions.isEmpty
-          ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.7,
-                  child: _buildErrorState(isDark, primaryColor),
-                ),
-              ],
-            )
-          : _transactions.isEmpty
-          ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.7,
-                  child: _buildEmptyState(isDark),
-                ),
-              ],
-            )
-          : ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(top: 8, bottom: 50),
-              itemCount: _transactions.length,
-              itemBuilder: (context, index) {
-                final tx = _transactions[index];
-                return _buildTransactionCard(
-                  tx,
-                  cardColor,
-                  isDark,
-                  primaryColor,
-                );
-              },
-            ),
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "Transaction History",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    border: Border(
-                      left: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                      right: BorderSide(
-                        color: TD.line(isDark),
-                        width: 1,
-                      ),
-                    ),
-                  ),
-                  child: mainContent,
-                ),
-              ),
-            );
-          } else {
-            return mainContent;
-          }
-        },
-      ),
-    );
-  }
-
-  // ===========================================================================
-  // 🚨 FLAT UI BUILDERS (STRICTLY UNTOUCHED)
-  // ===========================================================================
-  Widget _buildTransactionCard(
-    Map<String, dynamic> tx,
-    Color cardColor,
-    bool isDark,
-    Color primaryColor,
-  ) {
-    final amountFormatted = NumberFormat.currency(
-      symbol: '₦',
-      decimalDigits: 0,
-    ).format(tx['amount'] ?? 0);
-
-    String dateFormatted = "Unknown Date";
-    if (tx['created_at'] != null) {
+    // Group by month, newest first (list is already newest first).
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final tx in shown) {
+      String key = "Earlier";
       try {
-        final date = DateTime.parse(tx['created_at']).toLocal();
-        dateFormatted = DateFormat('dd MMM yyyy, hh:mm a').format(date);
-      } catch (e) {
-        dateFormatted = "Invalid Date";
-      }
+        key = DateFormat('MMMM yyyy').format(DateTime.parse(tx['created_at']).toLocal());
+      } catch (_) {}
+      groups.putIfAbsent(key, () => []).add(Map<String, dynamic>.from(tx));
     }
 
-    IconData catIcon = Icons.payments_rounded;
-    Color catColor = primaryColor;
-
-    String category = (tx['category'] ?? '').toString().toLowerCase();
-    if (category.contains('fee')) {
-      catIcon = Icons.school_rounded;
-      catColor = Colors.green;
-    } else if (category.contains('uniform')) {
-      catIcon = Icons.checkroom_rounded;
-      catColor = Colors.orange;
-    } else if (category.contains('pta')) {
-      catIcon = Icons.groups_rounded;
-      catColor = Colors.purple;
-    }
-
-    return Column(
+    return TPage(
+      title: "Receipts",
+      showBack: !widget.embedded,
+      onRefresh: _fetchTransactions,
       children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ReceiptViewScreen(transactionData: tx),
-                ),
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: catColor.withValues(alpha: 0.1),
-                    child: Icon(catIcon, color: catColor, size: 24),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tx['student_name'] ?? 'Unknown Student',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          "${tx['category'] ?? 'Fee'} • ${tx['payment_method'] ?? 'N/A'}",
-                          style: TextStyle(
-                            color: Colors.grey.shade500,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          dateFormatted,
-                          style: TextStyle(
-                            color: Colors.grey.shade400,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
+        TMaxWidth(
+          child: _hasError && _transactions.isEmpty
+              ? const TEmpty(
+                  icon: Icons.cloud_off_rounded,
+                  title: "Could not load receipts",
+                  message: "Check your connection and pull down to try again.",
+                )
+              : _transactions.isEmpty
+              ? const TEmpty(
+                  icon: Icons.receipt_long_rounded,
+                  title: "No payments yet",
+                  message: "Receipts appear here once payments are recorded.",
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    THero(
+                      color: TD.blue(d),
+                      label: q.isEmpty ? (_transactions.length >= 100 ? "Latest 100 payments" : "Recorded") : "Matching",
+                      value: f.format(total),
+                      caption: "${shown.length} payment${shown.length == 1 ? '' : 's'}",
+                      trailing: TChip(icon: Icons.receipt_long_rounded, size: 44),
                     ),
-                  ),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        amountFormatted,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 16,
-                          color: TD.ink(isDark),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        "SUCCESSFUL",
-                        style: TextStyle(
-                          color: Colors.green,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
+                    const SizedBox(height: 4),
+                    TSearchField(
+                      hint: "Student, receipt no. or fee",
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                    if (shown.isEmpty)
+                      const TEmpty(icon: Icons.search_off_rounded, title: "No match"),
+                    for (final g in groups.entries) ...[
+                      TLabel(g.key),
+                      TGroup(children: [for (final tx in g.value) _buildTransactionCard(tx, d, f)]),
                     ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 80, right: 24),
-          child: Divider(
-            height: 1,
-            color: TD.line(isDark),
-          ),
+                  ],
+                ),
         ),
       ],
     );
   }
 
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.history_rounded,
-            size: 80,
-            color: TD.line(isDark),
-          ),
-          const SizedBox(height: 15),
-          Text(
-            "No transactions recorded yet",
-            style: TextStyle(
-              color: TD.faint(isDark),
-              fontSize: 16,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildTransactionCard(Map<String, dynamic> tx, bool d, NumberFormat f) {
+    String dateFormatted = "";
+    if (tx['created_at'] != null) {
+      try {
+        dateFormatted = DateFormat('d MMM, h:mm a').format(DateTime.parse(tx['created_at']).toLocal());
+      } catch (_) {}
+    }
 
-  Widget _buildErrorState(bool isDark, Color primaryColor) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.cloud_off_rounded,
-              size: 80,
-              color: TD.line(isDark),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              "Connection Lost",
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: TD.ink(isDark),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              "We couldn't load the transaction history. Please check your connection or pull down to refresh.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: TD.muted(isDark),
-                fontSize: 14,
-                height: 1.4,
-              ),
-            ),
-          ],
-        ),
+    IconData catIcon = Icons.payments_rounded;
+    final String category = (tx['category'] ?? '').toString().toLowerCase();
+    if (category.contains('fee') || category.contains('tuition')) {
+      catIcon = Icons.school_rounded;
+    } else if (category.contains('uniform')) {
+      catIcon = Icons.checkroom_rounded;
+    } else if (category.contains('pta')) {
+      catIcon = Icons.groups_rounded;
+    } else if (category.contains('arrears')) {
+      catIcon = Icons.history_rounded;
+    }
+
+    return TRow(
+      leading: TChip(icon: catIcon, size: 44, background: TD.chip(d)),
+      title: tx['student_name'] ?? 'Unknown student',
+      subtitle: [
+        "${tx['category'] ?? 'Fee'} · ${tx['payment_method'] ?? ''}",
+        if (dateFormatted.isNotEmpty) dateFormatted,
+      ].join('\n'),
+      trailing: Text(
+        f.format(tx['amount'] ?? 0),
+        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: TD.success(d)),
+      ),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ReceiptViewScreen(transactionData: tx)),
       ),
     );
   }

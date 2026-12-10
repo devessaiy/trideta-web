@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
+import 'package:trideta_v2/services/background_removal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart' show PdfColors, PdfPageFormat;
@@ -409,24 +409,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
         );
 
         try {
-          final request = http.MultipartRequest(
-            'POST',
-            Uri.parse('https://api.remove.bg/v1.0/removebg'),
-          );
+          // Through the remove-background Edge Function (the key is a server secret).
+          final transparentBytes = await removePhotoBackground(bytes);
 
-          request.headers['X-Api-Key'] = 'xDZscf4d861ip44UcfKRuaYN';
-          request.files.add(
-            http.MultipartFile.fromBytes(
-              'image_file',
-              bytes,
-              filename: 'upload.jpg',
-            ),
-          );
-
-          final response = await request.send();
-
-          if (response.statusCode == 200) {
-            final transparentBytes = await response.stream.toBytes();
+          if (transparentBytes != null) {
 
             final codec = await ui.instantiateImageCodec(transparentBytes);
             final frame = await codec.getNextFrame();
@@ -457,7 +443,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
 
             imageToEdit = byteData!.buffer.asUint8List();
           } else {
-            debugPrint("Cloud API Failed. Status: ${response.statusCode}");
+            debugPrint("Background removal unavailable; keeping the original photo.");
           }
         } catch (error) {
           debugPrint("Background Removal Skipped (Network Error): $error");

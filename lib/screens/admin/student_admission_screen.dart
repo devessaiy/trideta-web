@@ -1,4 +1,4 @@
-import 'package:http/http.dart' as http;
+import 'package:trideta_v2/services/background_removal.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
@@ -340,25 +340,10 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
           // ==========================================
           // ☁️ UNIFIED CLOUD API (Works seamlessly on Mobile & Web)
           // ==========================================
-          final request = http.MultipartRequest(
-            'POST',
-            Uri.parse('https://api.remove.bg/v1.0/removebg'),
-          );
+          // Through the remove-background Edge Function (the key is a server secret).
+          final transparentBytes = await removePhotoBackground(bytes);
 
-          // 🚨 Get a free API key from remove.bg and paste it here
-          request.headers['X-Api-Key'] = 'xDZscf4d861ip44UcfKRuaYN';
-          request.files.add(
-            http.MultipartFile.fromBytes(
-              'image_file',
-              bytes,
-              filename: 'upload.jpg, upload.png, upload.jpeg',
-            ),
-          );
-
-          final response = await request.send();
-
-          if (response.statusCode == 200) {
-            final transparentBytes = await response.stream.toBytes();
+          if (transparentBytes != null) {
 
             // ==========================================
             // 🎨 BAKE IN THE TRIDETA BLUE BACKGROUND
@@ -394,7 +379,7 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
             imageToEdit = byteData!.buffer
                 .asUint8List(); // Overwrite with the blue background version
           } else {
-            debugPrint("Cloud API Failed. Status: ${response.statusCode}");
+            debugPrint("Background removal unavailable; keeping the original photo.");
           }
         } catch (error) {
           debugPrint("Background Removal Skipped (Network Error): $error");

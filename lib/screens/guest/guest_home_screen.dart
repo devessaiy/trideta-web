@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/auth/school_registration_screen.dart';
 import 'package:trideta_v2/screens/guest/web_gate.dart';
+import 'package:trideta_v2/services/app_update_gate.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/theme/t.dart';
 
@@ -24,6 +26,21 @@ final _db = Supabase.instance.client;
 
 class _GuestHomeScreenState extends State<GuestHomeScreen> {
   int _tab = 0;
+  String? _apkUrl; // website only: where the Android app downloads from
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) _loadApkLink();
+  }
+
+  Future<void> _loadApkLink() async {
+    try {
+      final row = await _db.from('app_release').select('update_url').eq('platform', 'android').maybeSingle();
+      final url = row?['update_url']?.toString();
+      if (mounted && url != null && url.startsWith('http')) setState(() => _apkUrl = url);
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +57,16 @@ class _GuestHomeScreenState extends State<GuestHomeScreen> {
                 trailing: TPill('Log in', leading: const Icon(Icons.login_rounded, size: 15), onTap: () => openLogin(context)),
               ),
             ),
+            if (_apkUrl != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: TNotice(
+                  'Parents, teachers and schools use Trideta on the Android app.',
+                  title: 'Get the Trideta app',
+                  icon: Icons.android_rounded,
+                  action: TPill('Download', leading: const Icon(Icons.download_rounded, size: 15), onTap: () => AppUpdateGate.openStore(_apkUrl)),
+                ),
+              ),
             Expanded(
               child: IndexedStack(index: _tab, children: const [_SchoolFinder(), _NewsFeed()]),
             ),

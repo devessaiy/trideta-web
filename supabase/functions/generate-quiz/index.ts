@@ -161,15 +161,27 @@ Deno.serve(async (req) => {
           .eq("id", job.lesson_note_id)
           .maybeSingle();
         const { data: school } = await supabase
-          .from("schools").select("ai_quiz_enabled, subscription_tier").eq("id", job.school_id).maybeSingle();
-        // Questions per note follow the school's tier (Free 10, Standard 25, Premium and Enterprise 50).
+          .from("schools").select("ai_quiz_enabled, subscription_tier, quiz_question_count").eq("id", job.school_id).maybeSingle();
+        // Questions per note: what the school chose, never more than its tier
+        // allows (Free 10, Standard 25, Premium and Enterprise 50).
         const { data: tierRow } = await supabase
           .from("subscription_tiers").select("max_quiz_questions")
           .eq("tier", school?.subscription_tier ?? "tier_1").maybeSingle();
-        const wanted = Math.min(Math.max(Number(tierRow?.max_quiz_questions) || 10, 5), 50);
+        const tierMax = Math.min(Math.max(Number(tierRow?.max_quiz_questions) || 10, 5), 50);
+        const chosen = Number(school?.quiz_question_count) || tierMax;
+        const wanted = Math.min(Math.max(chosen, 5), tierMax);
 
-        // The note is no longer approved, was removed, or the school switched the feature off.
-        if (!note || note.status !== "approved" || note.deleted_at || !school?.ai_quiz_enabled) {
+        // The admin switched quizzes off for this note's class.
+        let classOff = false;
+        if (note) {
+          const { data: classes } = await supabase
+            .from("classes").select("quiz_enabled")
+            .eq("school_id", note.school_id).eq("name", note.class_name);
+          classOff = (classes ?? []).length > 0 && (classes ?? []).every((c) => c.quiz_enabled === false);
+        }
+
+        // The note is no longer approved, was removed, or the school or class switched the feature off.
+        if (!note || note.status !== "approved" || note.deleted_at || !school?.ai_quiz_enabled || classOff) {
           await supabase.from("quiz_jobs").delete().eq("lesson_note_id", job.lesson_note_id);
           totals.skipped++;
           continue;

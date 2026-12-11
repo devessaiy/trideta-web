@@ -11,10 +11,27 @@ import 'package:trideta_v2/widgets/t_widgets.dart';
 /// without answers, marks the quiz itself and keeps every attempt against
 /// the child (`quiz_attempts`), so the school can see how they did.
 
-/// Children whose school has AI quizzes switched on.
+/// Children who take quizzes: their school has AI quizzes on and the admin
+/// has not switched quizzes off for their class. [markQuizChildren] asks the
+/// server; until it has, the school's switch is used.
 List<Map<String, dynamic>> quizChildren(List<Map<String, dynamic>> children) => children
-    .where((c) => c['deleted_at'] == null && c['schools']?['ai_quiz_enabled'] == true)
+    .where((c) => c['deleted_at'] == null && (c['quiz_on'] ?? c['schools']?['ai_quiz_enabled']) == true)
     .toList();
+
+/// Marks each child with `quiz_on` (true when their class takes quizzes).
+/// A child whose class is off gets no child profile, no quizzes and no
+/// Social Space. If the server can't be reached the children stay unmarked
+/// (the server refuses quizzes for switched-off classes anyway).
+Future<void> markQuizChildren(List<Map<String, dynamic>> children) async {
+  if (children.isEmpty) return;
+  try {
+    final rows = await Supabase.instance.client.rpc('my_quiz_children_ids');
+    final on = {for (final r in (rows as List)) r.toString()};
+    for (final c in children) {
+      c['quiz_on'] = on.contains(c['id']?.toString());
+    }
+  } catch (_) {}
+}
 
 String _childName(Map<String, dynamic> c) =>
     '${c['first_name'] ?? ''} ${c['last_name'] ?? ''}'.trim();

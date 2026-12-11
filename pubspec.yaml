@@ -2,7 +2,7 @@ name: trideta_v2
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 2.2.3+14
+version: 2.2.4+15
 
 environment:
   sdk: ^3.10.8

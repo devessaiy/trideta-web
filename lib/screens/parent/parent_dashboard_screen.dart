@@ -11,6 +11,7 @@ import 'package:trideta_v2/screens/parent/tabs/parent_home_tab.dart';
 import 'package:trideta_v2/screens/parent/tabs/parent_wards_tab.dart';
 import 'package:trideta_v2/screens/parent/tabs/parent_profile_tab.dart';
 import 'package:trideta_v2/screens/parent/parent_alerts_master_detail.dart';
+import 'package:trideta_v2/screens/parent/quiz/child_quiz_screens.dart';
 
 class ParentDashboardScreen extends StatefulWidget {
   const ParentDashboardScreen({super.key});
@@ -113,6 +114,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           )
           .eq('parent_email', _parentEmail);
       _myChildren = List<Map<String, dynamic>>.from(childrenData);
+      // Which children take quizzes (their class may be switched off).
+      await markQuizChildren(_myChildren);
 
       if (_myChildren.isNotEmpty) {
         _primarySession =

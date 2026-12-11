@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/services/docs_storage.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/widgets/docs_widgets.dart';
+import 'package:trideta_v2/screens/admin/quiz_settings_screen.dart';
 import 'package:trideta_v2/screens/shared/quiz_questions_screen.dart';
 import 'package:trideta_v2/screens/shared/quiz_results_screen.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
@@ -436,7 +437,7 @@ class _AiQuizSwitchState extends State<_AiQuizSwitch> {
   Widget build(BuildContext context) {
     if (!_loaded) return const SizedBox.shrink();
     final d = TD.dark(context);
-    return TCard(
+    final card = TCard(
       color: _on ? TD.purple(d) : TD.card(d),
       child: Row(
         children: [
@@ -460,6 +461,36 @@ class _AiQuizSwitchState extends State<_AiQuizSwitch> {
           Switch(value: _on, onChanged: _busy ? null : _toggle),
         ],
       ),
+    );
+    if (!_on || _schoolId == null) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        const SizedBox(height: 10),
+        TGroup(
+          margin: EdgeInsets.zero,
+          children: [
+            TRow(
+              icon: Icons.tune_rounded,
+              title: 'Quiz settings',
+              subtitle: 'Questions per note and which classes take quizzes',
+              chevron: true,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => QuizSettingsScreen(schoolId: _schoolId!)),
+              ),
+            ),
+            TRow(
+              icon: Icons.emoji_events_outlined,
+              title: 'Weekly quiz stars',
+              subtitle: 'Leaderboard, and post the top children with their parents\' permission',
+              chevron: true,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const QuizToppersScreen())),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

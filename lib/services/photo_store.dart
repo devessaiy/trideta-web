@@ -148,15 +148,22 @@ class PhotoStore {
       final part = keys.sublist(i, i + 100 > keys.length ? keys.length : i + 100);
       Map<String, dynamic> urls = {};
       try {
-        final res = await http
+        Future<http.Response> ask() async => http
             .post(
               Uri.parse(_endpoint(public ? 'public_view' : 'view')),
               headers: public
                   ? _guestHeaders()
-                  : _headers(contentType: 'application/json'),
+                  : await _freshHeaders(contentType: 'application/json'),
               body: jsonEncode({'keys': part}),
             )
             .timeout(const Duration(seconds: 20));
+        var res = await ask();
+        // The sign-in expired while the app was in the background: renew it
+        // and ask once more instead of leaving the photos blank.
+        if (!public && res.statusCode == 401) {
+          await _renewSession();
+          res = await ask();
+        }
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body);
           if (data is Map && data['urls'] is Map) urls = Map<String, dynamic>.from(data['urls']);
@@ -296,6 +303,27 @@ class PhotoStore {
       'apikey': key,
       'Content-Type': 'application/json',
     };
+  }
+
+  static Future<void>? _renewing;
+
+  /// Renews the sign-in once, even when many photos ask at the same time.
+  static Future<void> _renewSession() {
+    return _renewing ??= () async {
+      try {
+        await _client.auth.refreshSession().timeout(const Duration(seconds: 15));
+      } catch (_) {
+      } finally {
+        _renewing = null;
+      }
+    }();
+  }
+
+  /// Like [_headers], but renews a sign-in that has run out first.
+  static Future<Map<String, String>> _freshHeaders({String? contentType}) async {
+    final s = _client.auth.currentSession;
+    if (s == null || s.isExpired) await _renewSession();
+    return _headers(contentType: contentType);
   }
 
   static Map<String, String> _headers({String? contentType}) {

@@ -3,6 +3,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/parent/quiz/child_quiz_screens.dart';
+import 'package:trideta_v2/screens/parent/topper_consent.dart';
 import 'package:trideta_v2/screens/social/school_feed_screen.dart';
 import 'package:trideta_v2/screens/family/family_gate_screen.dart';
 import 'package:trideta_v2/services/family_profiles.dart';
@@ -68,7 +69,7 @@ class ParentHomeTab extends StatelessWidget {
                             flex: 5,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [hero, if (hasQuiz) ...[const SizedBox(height: 12), quizCard], ...feedCards, ?latest],
+                              children: [hero, if (hasQuiz) ...[const SizedBox(height: 12), quizCard], const TopperConsentCard(), ...feedCards, ?latest],
                             ),
                           ),
                           const SizedBox(width: 24),
@@ -84,6 +85,7 @@ class ParentHomeTab extends StatelessWidget {
                       const SizedBox(height: 18),
                       hero,
                       if (hasQuiz) ...[const SizedBox(height: 12), quizCard],
+                      const TopperConsentCard(),
                       ...feedCards,
                       if (latest != null) ...[const SizedBox(height: 4), latest],
                       announcements,

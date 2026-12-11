@@ -9,6 +9,7 @@ import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/family/family_gate_screen.dart';
 import 'package:trideta_v2/screens/shared/about_trideta_screen.dart';
 import 'package:trideta_v2/services/family_profiles.dart';
+import 'package:trideta_v2/screens/parent/topper_consent.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 
@@ -121,6 +122,18 @@ class _ParentProfileTabState extends State<ParentProfileTab> {
                     ],
                   ),
                 ],
+                const TLabel("Privacy"),
+                TGroup(
+                  children: [
+                    TRow(
+                      icon: Icons.emoji_events_outlined,
+                      title: "Quiz star posts",
+                      subtitle: "Allow the school to name your child as a weekly quiz star",
+                      chevron: true,
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TopperConsentScreen())),
+                    ),
+                  ],
+                ),
                 const TLabel("Help"),
                 TGroup(
                   children: [

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/screens/parent/quiz/child_quiz_screens.dart';
+import 'package:trideta_v2/services/feed_cache.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/widgets/social/post_widgets.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
@@ -45,12 +47,14 @@ class SchoolFeedCard extends StatelessWidget {
     this.children = const [],
   });
 
-  /// One card per school among a parent's children.
+  /// One card per school among a parent's children. Only children whose
+  /// class takes quizzes can be switched to (a class the admin switched off
+  /// has no Social Space for its students); the parent always sees the feed.
   static List<Widget> forParent(List<Map<String, dynamic>> kids) {
     final bySchool = <String, List<Map<String, dynamic>>>{};
     for (final k in kids) {
       final id = k['school_id']?.toString();
-      if (id != null) bySchool.putIfAbsent(id, () => []).add(k);
+      if (id != null && k['deleted_at'] == null) bySchool.putIfAbsent(id, () => []).add(k);
     }
     return [
       for (final e in bySchool.entries)
@@ -58,7 +62,7 @@ class SchoolFeedCard extends StatelessWidget {
           schoolId: e.key,
           schoolName: (e.value.first['schools'] as Map?)?['name']?.toString() ?? 'School',
           schoolLogo: (e.value.first['schools'] as Map?)?['logo_url']?.toString(),
-          children: e.value,
+          children: quizChildren(e.value),
         ),
     ];
   }
@@ -146,34 +150,96 @@ class _SchoolFeedScreenState extends State<SchoolFeedScreen> {
     _fetch(reset: true);
   }
 
+  static const _cols =
+      'id, school_id, title, body, media, media_thumbs, visibility, for_students, like_count, author_type, author_name, created_at, updated_at';
+  FeedCache? _cache;
+
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> _base(String cols) {
+    var q = _db
+        .from('posts')
+        .select(cols)
+        .eq('school_id', widget.schoolId)
+        .eq('status', 'approved')
+        .isFilter('deleted_at', null);
+    if (_studentId != null) q = q.eq('for_students', true);
+    return q;
+  }
+
+  /// Opens the feed: the copy saved on the phone at once, then only what
+  /// changed since (or the newest page when there is no usable copy).
+  /// Scrolling to the end loads older posts.
   Future<void> _fetch({bool reset = false}) async {
-    final gen = reset ? ++_generation : _generation;
-    if (reset) {
-      _posts.clear();
-      _liked = {};
+    if (!reset) return _older();
+    final gen = ++_generation;
+    final studentId = _studentId;
+    final cache = FeedCache('school:${widget.schoolId}:${studentId ?? 'me'}');
+    _cache = cache;
+    final had = await cache.read();
+    if (!mounted || gen != _generation) return;
+    setState(() {
+      if (had || _posts.isEmpty) {
+        _posts
+          ..clear()
+          ..addAll(cache.posts);
+        _liked = {...cache.liked};
+      }
       _more = true;
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      Future<Set<String>> likedOf(List<String> ids) => likedPostIds(ids, studentId: studentId);
+      final caughtUp = had && await cache.catchUp(_base, columns: _cols, likedOf: likedOf);
+      var more = true;
+      if (!caughtUp) {
+        final rows = List<Map<String, dynamic>>.from(
+          await _base(_cols).order('created_at', ascending: false).limit(_page),
+        );
+        cache.replace(rows, await likedOf([for (final r in rows) r['id'].toString()]));
+        more = rows.length == _page;
+      }
+      await cache.write();
+      if (!mounted || gen != _generation) return;
+      setState(() {
+        _posts
+          ..clear()
+          ..addAll(cache.posts);
+        _liked = {...cache.liked};
+        _more = more;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted && gen == _generation) {
+        setState(() {
+          _loading = false;
+          _failed = _posts.isEmpty;
+          _more = _posts.isNotEmpty;
+        });
+      }
     }
+  }
+
+  Future<void> _older() async {
+    final cache = _cache;
+    if (cache == null || _loading) return;
+    final gen = _generation;
     setState(() {
       _loading = true;
       _failed = false;
     });
     try {
-      final from = _posts.length;
-      var q = _db
-          .from('posts')
-          .select('id, school_id, title, body, media, media_thumbs, visibility, for_students, like_count, author_type, author_name, created_at')
-          .eq('school_id', widget.schoolId)
-          .eq('status', 'approved')
-          .isFilter('deleted_at', null);
-      if (_studentId != null) q = q.eq('for_students', true);
-      final rows = List<Map<String, dynamic>>.from(
-        await q.order('created_at', ascending: false).range(from, from + _page - 1),
-      );
+      var q = _base(_cols);
+      final oldest = cache.oldest;
+      if (oldest != null) q = q.lt('created_at', oldest);
+      final rows = List<Map<String, dynamic>>.from(await q.order('created_at', ascending: false).limit(_page));
       final liked = await likedPostIds([for (final r in rows) r['id'].toString()], studentId: _studentId);
       if (!mounted || gen != _generation) return;
+      cache.appendOlder(rows, liked);
       setState(() {
-        _posts.addAll(rows);
-        _liked = {..._liked, ...liked};
+        _posts
+          ..clear()
+          ..addAll(cache.posts);
+        _liked = {...cache.liked};
         _more = rows.length == _page;
         _loading = false;
       });
@@ -185,6 +251,18 @@ class _SchoolFeedScreenState extends State<SchoolFeedScreen> {
         });
       }
     }
+  }
+
+  void _likeChanged(Map<String, dynamic> p, ({bool liked, int count}) v) {
+    final id = p['id'].toString();
+    v.liked ? _liked.add(id) : _liked.remove(id);
+    final cache = _cache;
+    if (cache == null) return;
+    v.liked ? cache.liked.add(id) : cache.liked.remove(id);
+    for (final c in cache.posts) {
+      if (c['id'].toString() == id) c['like_count'] = v.count;
+    }
+    cache.write();
   }
 
   @override
@@ -248,6 +326,7 @@ class _SchoolFeedScreenState extends State<SchoolFeedScreen> {
               public: false,
               liked: _liked.contains(p['id'].toString()),
               studentId: _studentId,
+              onLikeChanged: (v) => _likeChanged(p, v),
             ),
           );
         },

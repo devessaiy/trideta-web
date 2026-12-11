@@ -278,11 +278,20 @@ class _OwnerUserDetailScreenState extends State<OwnerUserDetailScreen> {
                 const TLabel('Details'),
                 TGroup(
                   children: [
-                    if (email != null && email.isNotEmpty) TInfoRow('Email', email),
-                    if (phone != null) TInfoRow('Phone', phone),
-                    TInfoRow('School', widget.schoolName ?? (_p['school_id'] == null ? 'No school' : 'Unknown school')),
-                    if (_p['designation']?.toString().isNotEmpty ?? false) TInfoRow('Position', _p['designation'].toString()),
-                    if (_p['created_at'] != null) TInfoRow('Joined', ownerDate(_p['created_at'])),
+                    // Value on top, label under it: long emails wrap instead of
+                    // running into the label or the card's edge.
+                    if (email != null && email.isNotEmpty)
+                      TRow(icon: Icons.alternate_email_rounded, title: email, subtitle: 'Email'),
+                    if (phone != null) TRow(icon: Icons.phone_outlined, title: phone, subtitle: 'Phone'),
+                    TRow(
+                      icon: Icons.domain_rounded,
+                      title: widget.schoolName ?? (_p['school_id'] == null ? 'No school' : 'Unknown school'),
+                      subtitle: 'School',
+                    ),
+                    if (_p['designation']?.toString().isNotEmpty ?? false)
+                      TRow(icon: Icons.work_outline_rounded, title: _p['designation'].toString(), subtitle: 'Position'),
+                    if (_p['created_at'] != null)
+                      TRow(icon: Icons.event_outlined, title: ownerDate(_p['created_at']), subtitle: 'Joined'),
                   ],
                 ),
                 const TLabel('Actions'),

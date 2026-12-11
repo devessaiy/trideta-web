@@ -6,6 +6,7 @@ import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/auth/school_registration_screen.dart';
 import 'package:trideta_v2/screens/guest/web_gate.dart';
 import 'package:trideta_v2/services/app_update_gate.dart';
+import 'package:trideta_v2/services/feed_cache.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/widgets/social/post_widgets.dart';
@@ -537,38 +538,114 @@ class _NewsFeedState extends State<_NewsFeed> {
     _fetch(reset: true);
   }
 
-  Future<void> _fetch({bool reset = false}) async {
-    if (reset) {
-      _posts.clear();
-      _more = true;
+  static const _cols =
+      'id, school_id, title, body, media, media_thumbs, visibility, like_count, author_type, author_name, created_at, updated_at';
+  FeedCache? _cache;
+
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> _base(String cols) =>
+      _db.from('posts').select(cols).eq('visibility', 'public');
+
+  /// School names and logos for the posts shown, kept with the saved feed.
+  Future<void> _fillSchools(FeedCache cache) async {
+    final missing = cache.posts.map((r) => r['school_id'].toString()).where((id) => !_schools.containsKey(id)).toSet();
+    if (missing.isEmpty) return;
+    final dirs = await _db
+        .from('school_directory')
+        .select('school_id, display_name, logo_url')
+        .inFilter('school_id', missing.toList());
+    for (final s in dirs) {
+      _schools[s['school_id'].toString()] = Map<String, dynamic>.from(s);
     }
+    cache.extra['schools'] = _schools;
+  }
+
+  void _show(FeedCache cache) {
+    _posts
+      ..clear()
+      ..addAll(cache.posts);
+    _liked
+      ..clear()
+      ..addAll(cache.liked);
+  }
+
+  /// The news saved on the phone shows at once; then only what changed since
+  /// is fetched (or the newest page when nothing usable is saved).
+  Future<void> _fetch({bool reset = false}) async {
+    if (!reset) return _older();
+    final cache = FeedCache('news');
+    _cache = cache;
+    final had = await cache.read();
+    final saved = cache.extra['schools'];
+    if (saved is Map) {
+      for (final e in saved.entries) {
+        _schools.putIfAbsent(e.key.toString(), () => Map<String, dynamic>.from(e.value as Map));
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      if (had) _show(cache);
+      _more = true;
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final caughtUp = had && await cache.catchUp(_base, columns: _cols, likedOf: likedPostIds);
+      var more = true;
+      if (!caughtUp) {
+        final rows = List<Map<String, dynamic>>.from(
+          await _base(_cols).order('created_at', ascending: false).limit(_page),
+        );
+        cache.replace(rows, await likedPostIds([for (final r in rows) r['id'].toString()]));
+        more = rows.length == _page;
+      }
+      await _fillSchools(cache);
+      await cache.write();
+      if (!mounted) return;
+      setState(() {
+        _show(cache);
+        _more = more;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _failed = _posts.isEmpty;
+          _more = _posts.isNotEmpty;
+        });
+      }
+    }
+  }
+
+  void _likeChanged(Map<String, dynamic> p, ({bool liked, int count}) v) {
+    final id = p['id'].toString();
+    v.liked ? _liked.add(id) : _liked.remove(id);
+    final cache = _cache;
+    if (cache == null) return;
+    v.liked ? cache.liked.add(id) : cache.liked.remove(id);
+    for (final c in cache.posts) {
+      if (c['id'].toString() == id) c['like_count'] = v.count;
+    }
+    cache.write();
+  }
+
+  Future<void> _older() async {
+    final cache = _cache;
+    if (cache == null) return;
     setState(() {
       _loading = true;
       _failed = false;
     });
     try {
-      final from = _posts.length;
-      final rows = List<Map<String, dynamic>>.from(await _db
-          .from('posts')
-          .select('id, school_id, title, body, media, media_thumbs, visibility, like_count, author_type, author_name, created_at')
-          .eq('visibility', 'public')
-          .order('created_at', ascending: false)
-          .range(from, from + _page - 1));
-      final missing = rows.map((r) => r['school_id'].toString()).where((id) => !_schools.containsKey(id)).toSet();
-      if (missing.isNotEmpty) {
-        final dirs = await _db
-            .from('school_directory')
-            .select('school_id, display_name, logo_url')
-            .inFilter('school_id', missing.toList());
-        for (final s in dirs) {
-          _schools[s['school_id'].toString()] = Map<String, dynamic>.from(s);
-        }
-      }
-      final liked = await likedPostIds([for (final r in rows) r['id'].toString()]);
+      var q = _base(_cols);
+      final oldest = cache.oldest;
+      if (oldest != null) q = q.lt('created_at', oldest);
+      final rows = List<Map<String, dynamic>>.from(await q.order('created_at', ascending: false).limit(_page));
+      cache.appendOlder(rows, await likedPostIds([for (final r in rows) r['id'].toString()]));
+      await _fillSchools(cache);
       if (!mounted) return;
       setState(() {
-        _posts.addAll(rows);
-        _liked.addAll(liked);
+        _show(cache);
         _more = rows.length == _page;
         _loading = false;
       });
@@ -617,7 +694,15 @@ class _NewsFeedState extends State<_NewsFeed> {
             );
           }
           final p = _posts[i];
-          return TMaxWidth(child: _PostCard(post: p, school: _schools[p['school_id'].toString()], showSchool: true, liked: _liked.contains(p['id'].toString())));
+          return TMaxWidth(
+            child: _PostCard(
+              post: p,
+              school: _schools[p['school_id'].toString()],
+              showSchool: true,
+              liked: _liked.contains(p['id'].toString()),
+              onLikeChanged: (v) => _likeChanged(p, v),
+            ),
+          );
         },
       ),
     );
@@ -629,7 +714,8 @@ class _PostCard extends StatelessWidget {
   final Map<String, dynamic>? school;
   final bool showSchool;
   final bool liked;
-  const _PostCard({required this.post, required this.school, required this.showSchool, this.liked = false});
+  final ValueChanged<({bool liked, int count})>? onLikeChanged;
+  const _PostCard({required this.post, required this.school, required this.showSchool, this.liked = false, this.onLikeChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -639,6 +725,7 @@ class _PostCard extends StatelessWidget {
       schoolLogo: school?['logo_url']?.toString(),
       public: true,
       liked: liked,
+      onLikeChanged: onLikeChanged,
       onSchoolTap: showSchool
           ? () => Navigator.push(
                 context,

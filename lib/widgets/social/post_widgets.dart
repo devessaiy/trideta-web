@@ -18,6 +18,57 @@ ImageProvider? postImage(String? key, {required bool public}) =>
 String _thumbAt(List<String> media, List<String> thumbs, int i) =>
     i < thumbs.length && thumbs[i].isNotEmpty ? thumbs[i] : media[i];
 
+/// A post photo that tries again when it could not load (for example the
+/// phone was offline): once by itself after a few seconds, then on a tap.
+/// Photos that loaded are kept on the phone, so this only costs data once.
+class PostPhoto extends StatefulWidget {
+  final ImageProvider image;
+  final BoxFit fit;
+  const PostPhoto({super.key, required this.image, this.fit = BoxFit.cover});
+
+  @override
+  State<PostPhoto> createState() => _PostPhotoState();
+}
+
+class _PostPhotoState extends State<PostPhoto> {
+  int _attempt = 0;
+  bool _autoRetried = false;
+
+  void _retry() {
+    if (!mounted) return;
+    PaintingBinding.instance.imageCache.evict(widget.image);
+    setState(() => _attempt++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    final empty = Container(color: TD.chip(d));
+    return Image(
+      key: ValueKey(_attempt),
+      image: widget.image,
+      fit: widget.fit,
+      gaplessPlayback: true,
+      loadingBuilder: (_, child, p) => p == null ? child : empty,
+      errorBuilder: (_, _, _) {
+        if (!_autoRetried) {
+          _autoRetried = true;
+          Future.delayed(const Duration(seconds: 3), _retry);
+        }
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _retry,
+          child: Container(
+            color: TD.chip(d),
+            alignment: Alignment.center,
+            child: Icon(Icons.refresh_rounded, color: TD.muted(d), size: 26),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class PostCollage extends StatelessWidget {
   final List<String> media;
   final List<String> thumbs;
@@ -43,16 +94,7 @@ class PostCollage extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (img == null)
-            empty
-          else
-            Image(
-              image: img,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => empty,
-              loadingBuilder: (_, child, p) => p == null ? child : empty,
-            ),
+          if (img == null) empty else PostPhoto(image: img),
           ?overlay,
         ],
       ),
@@ -334,6 +376,9 @@ class SocialPostCard extends StatefulWidget {
   final String? studentId;
   final VoidCallback? onSchoolTap;
   final VoidCallback? onSignInNeeded;
+
+  /// Called after a like is saved (lets a feed keep its saved copy right).
+  final ValueChanged<({bool liked, int count})>? onLikeChanged;
   const SocialPostCard({
     super.key,
     required this.post,
@@ -344,6 +389,7 @@ class SocialPostCard extends StatefulWidget {
     this.studentId,
     this.onSchoolTap,
     this.onSignInNeeded,
+    this.onLikeChanged,
   });
 
   @override
@@ -440,6 +486,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                 onSignInNeeded: widget.onSignInNeeded,
                 onChanged: (v) {
                   p['like_count'] = v.count;
+                  widget.onLikeChanged?.call(v);
                 },
               ),
             ],

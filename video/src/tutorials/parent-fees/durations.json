@@ -1,0 +1,30 @@
+{
+  "intro": {
+    "seconds": 6.05,
+    "frames": 182
+  },
+  "open": {
+    "seconds": 6.7,
+    "frames": 201
+  },
+  "balance": {
+    "seconds": 10.1,
+    "frames": 304
+  },
+  "history": {
+    "seconds": 7.28,
+    "frames": 219
+  },
+  "receipt": {
+    "seconds": 7.94,
+    "frames": 239
+  },
+  "contact": {
+    "seconds": 10.44,
+    "frames": 314
+  },
+  "outro": {
+    "seconds": 8.52,
+    "frames": 256
+  }
+}

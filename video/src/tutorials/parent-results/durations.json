@@ -1,0 +1,34 @@
+{
+  "intro": {
+    "seconds": 7.27,
+    "frames": 219
+  },
+  "home": {
+    "seconds": 9.3,
+    "frames": 280
+  },
+  "wards": {
+    "seconds": 8.56,
+    "frames": 257
+  },
+  "stats": {
+    "seconds": 8,
+    "frames": 240
+  },
+  "grades": {
+    "seconds": 4.91,
+    "frames": 148
+  },
+  "report": {
+    "seconds": 6.42,
+    "frames": 193
+  },
+  "locked": {
+    "seconds": 9.16,
+    "frames": 275
+  },
+  "outro": {
+    "seconds": 7.75,
+    "frames": 233
+  }
+}

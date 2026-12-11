@@ -1,0 +1,34 @@
+{
+  "intro": {
+    "seconds": 7.7,
+    "frames": 231
+  },
+  "who": {
+    "seconds": 7.79,
+    "frames": 234
+  },
+  "create": {
+    "seconds": 7.17,
+    "frames": 216
+  },
+  "question": {
+    "seconds": 9.1,
+    "frames": 273
+  },
+  "child": {
+    "seconds": 10.18,
+    "frames": 306
+  },
+  "switch": {
+    "seconds": 6.22,
+    "frames": 187
+  },
+  "forgot": {
+    "seconds": 11.81,
+    "frames": 355
+  },
+  "outro": {
+    "seconds": 7.76,
+    "frames": 233
+  }
+}

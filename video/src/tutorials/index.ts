@@ -4,5 +4,9 @@ import {teacherScores} from './teacher-scores';
 import {teacherAttendance} from './teacher-attendance';
 import {teacherBehaviour} from './teacher-behaviour';
 import {teacherLessonNotes} from './teacher-lesson-notes';
+import {parentResults} from './parent-results';
+import {parentFees} from './parent-fees';
+import {parentProfiles} from './parent-profiles';
+import {parentQuiz} from './parent-quiz';
 
-export const TUTORIALS = [teacherScores, teacherAttendance, teacherBehaviour, teacherLessonNotes];
+export const TUTORIALS = [teacherScores, teacherAttendance, teacherBehaviour, teacherLessonNotes, parentResults, parentFees, parentProfiles, parentQuiz];

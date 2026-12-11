@@ -1,0 +1,9 @@
+[
+  {"id": "intro", "text": "Here's how to check your child's school fees, and your payment receipts."},
+  {"id": "open", "text": "Tap Wards, then tap your child's card, and open the Finances tab."},
+  {"id": "balance", "text": "The top card shows what is still owed. Red means there is a balance to pay. Green means everything is paid."},
+  {"id": "history", "text": "Below it, Payment history lists every payment the school has recorded for your child."},
+  {"id": "receipt", "text": "Tap a payment to see its receipt. You can share it as a picture, or as a PDF."},
+  {"id": "contact", "text": "Questions about fees? On the Wards tab, tap the support button on your child's card, to call or email the school."},
+  {"id": "outro", "text": "That's it. Open your child, tap Finances, and tap any payment for its receipt."}
+]

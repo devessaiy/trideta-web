@@ -1,0 +1,10 @@
+[
+  {"id": "intro", "text": "Here's how to see your child's results, attendance and report sheets in the Trideta app."},
+  {"id": "home", "text": "Your home screen shows the latest news from the school. To see your children, tap Wards at the bottom."},
+  {"id": "wards", "text": "Each child has a card, with their average score, and any fees still owed. Tap your child's card."},
+  {"id": "stats", "text": "The Academics tab opens first. At the top are their attendance, and their average score."},
+  {"id": "grades", "text": "Below that, each subject shows the score and the grade."},
+  {"id": "report", "text": "Under Report sheets, tap a term to open your child's full report sheet."},
+  {"id": "locked", "text": "If school fees are still owed, the results and report sheets stay hidden, until the school records the payment."},
+  {"id": "outro", "text": "That's it. Tap Wards, choose your child, and look at the Academics tab."}
+]

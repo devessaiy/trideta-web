@@ -44,6 +44,32 @@ import download from '@material-design-icons/svg/round/download.svg';
 import hourglass_top from '@material-design-icons/svg/round/hourglass_top.svg';
 import info from '@material-design-icons/svg/round/info.svg';
 import people_outline from '@material-design-icons/svg/round/people_outline.svg';
+import home from '@material-design-icons/svg/round/home.svg';
+import family_restroom from '@material-design-icons/svg/round/family_restroom.svg';
+import notifications_active from '@material-design-icons/svg/round/notifications_active.svg';
+import person from '@material-design-icons/svg/round/person.svg';
+import campaign from '@material-design-icons/svg/round/campaign.svg';
+import trending_up from '@material-design-icons/svg/round/trending_up.svg';
+import description from '@material-design-icons/svg/round/description.svg';
+import receipt_long from '@material-design-icons/svg/round/receipt_long.svg';
+import account_balance_wallet from '@material-design-icons/svg/round/account_balance_wallet.svg';
+import account_balance from '@material-design-icons/svg/round/account_balance.svg';
+import support_agent from '@material-design-icons/svg/round/support_agent.svg';
+import call from '@material-design-icons/svg/round/call.svg';
+import email from '@material-design-icons/svg/round/email.svg';
+import switch_account from '@material-design-icons/svg/round/switch_account.svg';
+import emoji_events from '@material-design-icons/svg/round/emoji_events.svg';
+import edit from '@material-design-icons/svg/round/edit.svg';
+import lock_open from '@material-design-icons/svg/round/lock_open.svg';
+import backspace from '@material-design-icons/svg/round/backspace.svg';
+import flag from '@material-design-icons/svg/round/flag.svg';
+import arrow_forward from '@material-design-icons/svg/round/arrow_forward.svg';
+import refresh from '@material-design-icons/svg/round/refresh.svg';
+import image from '@material-design-icons/svg/round/image.svg';
+import dynamic_feed from '@material-design-icons/svg/round/dynamic_feed.svg';
+import notifications from '@material-design-icons/svg/round/notifications.svg';
+import warning from '@material-design-icons/svg/round/warning.svg';
+import help_outline from '@material-design-icons/svg/round/help_outline.svg';
 
 export const ICONS = {
   arrow_back,
@@ -91,6 +117,32 @@ export const ICONS = {
   hourglass_top,
   info,
   people_outline,
+  home,
+  family_restroom,
+  notifications_active,
+  person,
+  campaign,
+  trending_up,
+  description,
+  receipt_long,
+  account_balance_wallet,
+  account_balance,
+  support_agent,
+  call,
+  email,
+  switch_account,
+  emoji_events,
+  edit,
+  lock_open,
+  backspace,
+  flag,
+  arrow_forward,
+  refresh,
+  image,
+  dynamic_feed,
+  notifications,
+  warning,
+  help_outline,
 } as const;
 
 export type IconName = keyof typeof ICONS;

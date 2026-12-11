@@ -1,12 +1,30 @@
 import React from 'react';
-import {interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
-import {loadFont as loadPoppins} from '@remotion/google-fonts/Poppins';
-import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';
+import {cancelRender, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {TD, Tone, toneBg, toneFg} from './theme';
 import {ICONS, IconName} from './icons';
 
-export const {fontFamily: POPPINS} = loadPoppins('normal', {weights: ['500', '600', '700'], subsets: ['latin']});
-export const {fontFamily: ROBOTO} = loadRoboto('normal', {weights: ['400', '500', '700'], subsets: ['latin']});
+// Fonts are kept in public/fonts so rendering needs no internet (Chrome's
+// font downloads kept timing out). Latin subsets from Google Fonts (OFL).
+export const POPPINS = 'Poppins';
+export const ROBOTO = 'Roboto';
+const FONT_FACES: [string, string, string][] = [
+  [POPPINS, 'poppins-500.woff2', '500'],
+  [POPPINS, 'poppins-600.woff2', '600'],
+  [POPPINS, 'poppins-700.woff2', '700'],
+  [ROBOTO, 'roboto.woff2', '100 900'],
+];
+if (typeof document !== 'undefined') {
+  const handle = delayRender('Loading local fonts');
+  Promise.all(
+    FONT_FACES.map(([family, file, weight]) => {
+      const face = new FontFace(family, `url(${staticFile('fonts/' + file)}) format('woff2')`, {weight, style: 'normal'});
+      document.fonts.add(face);
+      return face.load();
+    }),
+  )
+    .then(() => continueRender(handle))
+    .catch((e) => cancelRender(e));
+}
 
 // ---------- primitives (sizes are Flutter logical pixels) ----------
 

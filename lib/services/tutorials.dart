@@ -100,6 +100,42 @@ class TutorialCatalog {
       bytes: 4030000,
       file: 'teacher-lesson-notes-v1.mp4',
     ),
+    Tutorial(
+      id: 'parent-results',
+      role: 'parent',
+      title: 'Your child\'s results',
+      summary: 'See attendance, subject grades and report sheets for each child.',
+      seconds: 71,
+      bytes: 2762323,
+      file: 'parent-results-v1.mp4',
+    ),
+    Tutorial(
+      id: 'parent-fees',
+      role: 'parent',
+      title: 'Fees and receipts',
+      summary: 'Check what is owed, see every payment, and share a receipt.',
+      seconds: 66,
+      bytes: 2566547,
+      file: 'parent-fees-v1.mp4',
+    ),
+    Tutorial(
+      id: 'parent-profiles',
+      role: 'parent',
+      title: 'Family profiles and PINs',
+      summary: 'Set a PIN for you and each child, switch profiles, and recover a forgotten PIN.',
+      seconds: 77,
+      bytes: 2846157,
+      file: 'parent-profiles-v1.mp4',
+    ),
+    Tutorial(
+      id: 'parent-quiz',
+      role: 'parent',
+      title: 'Practice quizzes',
+      summary: 'How your child practises with quizzes, and the weekly quiz stars.',
+      seconds: 78,
+      bytes: 2822103,
+      file: 'parent-quiz-v1.mp4',
+    ),
   ];
 
   static Future<File> _savedList() async => File('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}tutorials.json');

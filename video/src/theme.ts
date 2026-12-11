@@ -21,11 +21,11 @@ export const TD = {
   rChip: 16,
 };
 
-export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'purple' | 'neutral';
 export const toneBg = (t: Tone) =>
-  ({success: TD.mint, warning: TD.yellow, danger: TD.red, info: TD.blue, neutral: TD.card})[t];
+  ({success: TD.mint, warning: TD.yellow, danger: TD.red, info: TD.blue, purple: TD.purple, neutral: TD.card})[t];
 export const toneFg = (t: Tone) =>
-  ({success: TD.success, warning: TD.warning, danger: TD.danger, info: TD.info, neutral: TD.ink})[t];
+  ({success: TD.success, warning: TD.warning, danger: TD.danger, info: TD.info, purple: '#7E3BAF', neutral: TD.ink})[t];
 
 // Same grading as exam_scores / the app (A 75+, B 65+, C 50+, D 40+, E 35+, F).
 export const gradeOf = (total: number) =>

@@ -1,0 +1,10 @@
+[
+  {"id": "intro", "text": "Here's how your child can practise with quizzes, made from their teachers' lesson notes."},
+  {"id": "open", "text": "On the profiles screen, tap your child's profile, and type their PIN."},
+  {"id": "home", "text": "Your child sees their school, and Practice quizzes. Tap Practice quizzes."},
+  {"id": "list", "text": "Each quiz shows the subject, the topic and the week. New quizzes are marked New."},
+  {"id": "take", "text": "Tap a quiz. Read the question, tap an answer, and tap Next. On the last question, tap Finish."},
+  {"id": "result", "text": "Your child sees their score, and the right answers. They can tap Try again, to practise some more."},
+  {"id": "stars", "text": "Each week, the school may celebrate its quiz stars. Your child is only named if you allow it, in Profile, under Quiz star posts."},
+  {"id": "outro", "text": "That's it. Open your child's profile, tap Practice quizzes, and pick a quiz."}
+]

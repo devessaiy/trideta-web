@@ -83,6 +83,8 @@ android {
 dependencies {
     // 🚨 DESUGARING LIBRARY: The bridge that makes notifications work on older Androids
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // FileProvider for handing the downloaded update to the installer.
+    implementation("androidx.core:core-ktx:1.13.1")
 }
 
 kotlin {

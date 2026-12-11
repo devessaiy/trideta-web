@@ -10,6 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:trideta_v2/main.dart' show navigatorKey;
 import 'package:trideta_v2/screens/auth/login_screen.dart';
+import 'package:trideta_v2/services/in_app_updater.dart';
+import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/update_panel.dart';
 
 /// What the running build has to do about updates.
 enum UpdateRequirement {
@@ -27,6 +30,7 @@ class AppUpdateInfo {
   final UpdateRequirement requirement;
   final String currentVersion;
   final String? latestVersion;
+  final int? latestBuild;
   final String? updateUrl;
   final String? message;
 
@@ -34,6 +38,7 @@ class AppUpdateInfo {
     required this.requirement,
     required this.currentVersion,
     this.latestVersion,
+    this.latestBuild,
     this.updateUrl,
     this.message,
   });
@@ -109,6 +114,8 @@ class AppUpdateGate {
     final pkg = await PackageInfo.fromPlatform();
     final int currentBuild = int.tryParse(pkg.buildNumber) ?? 0;
     final String currentVersion = '${pkg.version} (${pkg.buildNumber})';
+    // Delete update downloads that are already installed (frees ~35 MB).
+    unawaited(InAppUpdater.cleanUp());
 
     final prefs = await SharedPreferences.getInstance();
     Map<String, dynamic>? rules;
@@ -157,6 +164,7 @@ class AppUpdateGate {
       requirement: requirement,
       currentVersion: currentVersion,
       latestVersion: rules['latest_version'] as String?,
+      latestBuild: latestBuild > 0 ? latestBuild : null,
       updateUrl: rules['update_url'] as String?,
       message: rules['message'] as String?,
     );
@@ -200,7 +208,9 @@ class AppUpdateGate {
             FilledButton(
               onPressed: () {
                 Navigator.of(dialogCtx).pop();
-                openStore(info.updateUrl);
+                navigatorKey.currentState?.push(
+                  MaterialPageRoute(builder: (_) => UpdateScreen(info: info)),
+                );
               },
               child: const Text('Update'),
             ),
@@ -331,14 +341,11 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                     ),
                     const SizedBox(height: 32),
                     if (hasLink)
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: () =>
-                              AppUpdateGate.openStore(_info.updateUrl),
-                          icon: const Icon(Icons.download_rounded),
-                          label: const Text('Update now'),
-                        ),
+                      UpdatePanel(
+                        url: _info.updateUrl,
+                        build: _info.latestBuild,
+                        openInBrowser: () =>
+                            AppUpdateGate.openStore(_info.updateUrl),
                       )
                     else
                       Text(
@@ -354,6 +361,55 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                     ),
                   ],
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Skippable update (build below `latest_build` but not below `min_build`):
+/// the same in-app download and install, with a close button.
+class UpdateScreen extends StatelessWidget {
+  final AppUpdateInfo info;
+  const UpdateScreen({super.key, required this.info});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Update Trideta')),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(Icons.system_update_rounded, size: 64, color: TD.ink(d)),
+                  const SizedBox(height: 18),
+                  Text(
+                    'A new version of Trideta'
+                    '${info.latestVersion != null ? ' (${info.latestVersion})' : ''} is ready.',
+                    textAlign: TextAlign.center,
+                    style: TD.h(d, size: 20),
+                  ),
+                  if (info.message?.trim().isNotEmpty == true) ...[
+                    const SizedBox(height: 8),
+                    Text(info.message!, textAlign: TextAlign.center, style: TD.u(d)),
+                  ],
+                  const SizedBox(height: 26),
+                  UpdatePanel(
+                    url: info.updateUrl,
+                    build: info.latestBuild,
+                    openInBrowser: () => AppUpdateGate.openStore(info.updateUrl),
+                  ),
+                ],
               ),
             ),
           ),

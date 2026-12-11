@@ -51,3 +51,7 @@ android/.gradle/
 build-0ld/
 # Release APKs for GitHub Releases (uploaded, never committed)
 /dist/
+
+# Explainer videos (Remotion)
+video/node_modules/
+video/out/

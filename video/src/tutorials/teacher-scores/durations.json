@@ -1,0 +1,46 @@
+{
+  "intro": {
+    "seconds": 8.41,
+    "frames": 253
+  },
+  "home": {
+    "seconds": 7.17,
+    "frames": 216
+  },
+  "lock": {
+    "seconds": 6.4,
+    "frames": 193
+  },
+  "pick": {
+    "seconds": 8.24,
+    "frames": 248
+  },
+  "list": {
+    "seconds": 4.48,
+    "frames": 135
+  },
+  "type": {
+    "seconds": 11.1,
+    "frames": 333
+  },
+  "total": {
+    "seconds": 6.32,
+    "frames": 190
+  },
+  "save": {
+    "seconds": 7.92,
+    "frames": 238
+  },
+  "offline": {
+    "seconds": 11.31,
+    "frames": 340
+  },
+  "locked": {
+    "seconds": 10.39,
+    "frames": 312
+  },
+  "outro": {
+    "seconds": 7.65,
+    "frames": 230
+  }
+}

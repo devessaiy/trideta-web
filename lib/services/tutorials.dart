@@ -1,0 +1,256 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+/// One tutorial video.
+///
+/// The videos and their list (`tutorials.json`) are files on the "tutorials"
+/// GitHub release, not in Supabase, so watching them never touches the
+/// database or its download allowance. New videos appear in the app as soon as
+/// the list on the release is updated (no app update needed).
+class Tutorial {
+  final String id;
+  final String role; // admin | teacher | bursar | parent
+  final String title;
+  final String summary;
+  final int seconds;
+  final int bytes;
+  final String file; // e.g. teacher-scores-v1.mp4 (a new name for every new cut)
+
+  const Tutorial({
+    required this.id,
+    required this.role,
+    required this.title,
+    required this.summary,
+    required this.seconds,
+    required this.bytes,
+    required this.file,
+  });
+
+  String get url => file.startsWith('http') ? file : '${TutorialCatalog.base}$file';
+
+  String get length {
+    final m = seconds ~/ 60, s = seconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  String get sizeLabel => bytes >= 1000000 ? '${(bytes / 1000000).toStringAsFixed(1)} MB' : '${(bytes / 1000).round()} KB';
+
+  static Tutorial? fromJson(Map<String, dynamic> j) {
+    try {
+      return Tutorial(
+        id: j['id'] as String,
+        role: j['role'] as String,
+        title: j['title'] as String,
+        summary: (j['summary'] ?? '') as String,
+        seconds: (j['seconds'] as num).toInt(),
+        bytes: (j['bytes'] as num).toInt(),
+        file: j['file'] as String,
+      );
+    } catch (_) {
+      return null; // skip a bad entry rather than losing the whole list
+    }
+  }
+}
+
+class TutorialCatalog {
+  static const base = 'https://github.com/devessaiy/trideta-web/releases/download/tutorials/';
+  static const _listUrl = '${base}tutorials.json';
+
+  /// Shown when the list can't be fetched and none was saved before (and on
+  /// the website, where the browser can't read GitHub's list).
+  static const builtIn = <Tutorial>[
+    Tutorial(
+      id: 'teacher-scores',
+      role: 'teacher',
+      title: 'How to enter scores',
+      summary: 'Pick the class and subject, type the scores, and save. Works without internet too.',
+      seconds: 102,
+      bytes: 4020000,
+      file: 'teacher-scores-v1.mp4',
+    ),
+    Tutorial(
+      id: 'teacher-attendance',
+      role: 'teacher',
+      title: 'How to take attendance',
+      summary: 'Mark each pupil, or scan their ID card, then save.',
+      seconds: 74,
+      bytes: 2800000,
+      file: 'teacher-attendance-v1.mp4',
+    ),
+    Tutorial(
+      id: 'teacher-behaviour',
+      role: 'teacher',
+      title: 'Behaviour and remarks',
+      summary: 'Rate each pupil from 1 to 5 and write your remark for the report card.',
+      seconds: 72,
+      bytes: 2800000,
+      file: 'teacher-behaviour-v1.mp4',
+    ),
+    Tutorial(
+      id: 'teacher-lesson-notes',
+      role: 'teacher',
+      title: 'Lesson notes and quizzes',
+      summary: 'Send a lesson note for approval, then check the quiz questions made from it.',
+      seconds: 106,
+      bytes: 4030000,
+      file: 'teacher-lesson-notes-v1.mp4',
+    ),
+  ];
+
+  static Future<File> _savedList() async => File('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}tutorials.json');
+
+  static List<Tutorial> _parse(String body) {
+    final j = jsonDecode(body) as Map<String, dynamic>;
+    return [
+      for (final v in (j['videos'] as List)) ?Tutorial.fromJson(Map<String, dynamic>.from(v as Map)),
+    ];
+  }
+
+  /// The newest list: from the release, else the copy saved last time, else
+  /// the one built into the app.
+  static Future<List<Tutorial>> load() async {
+    if (kIsWeb) return builtIn;
+    try {
+      final res = await http.get(Uri.parse(_listUrl)).timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        final list = _parse(res.body);
+        if (list.isNotEmpty) {
+          unawaited((await _savedList()).writeAsString(res.body).catchError((_) => File('')));
+          return list;
+        }
+      }
+    } catch (_) {
+      // offline or GitHub unreachable: fall through to the saved copy
+    }
+    try {
+      final f = await _savedList();
+      if (await f.exists()) {
+        final list = _parse(await f.readAsString());
+        if (list.isNotEmpty) return list;
+      }
+    } catch (_) {}
+    return builtIn;
+  }
+}
+
+/// Keeps watched videos on the phone so a second viewing costs no data.
+///
+/// A video is written to `<file>.part` and renamed only when every byte has
+/// arrived, so a half download is never played as a whole one. Older cuts of
+/// the same tutorial are deleted when a new one is saved.
+class TutorialCache {
+  static Future<Directory> _dir() async {
+    final d = Directory('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}tutorials');
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  static Future<File> fileFor(Tutorial t) async => File('${(await _dir()).path}${Platform.pathSeparator}${t.file}');
+
+  static Future<File?> saved(Tutorial t) async {
+    if (kIsWeb) return null;
+    final f = await fileFor(t);
+    return await f.exists() ? f : null;
+  }
+
+  static Future<Set<String>> savedFiles() async {
+    if (kIsWeb) return {};
+    try {
+      return {
+        await for (final e in (await _dir()).list())
+          if (e is File && !e.path.endsWith('.part')) e.uri.pathSegments.last,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Downloads [t], reporting progress from 0 to 1 (null while the size is
+  /// unknown). Throws if it fails; [cancel] stops it.
+  static Future<File> download(Tutorial t, {void Function(double?)? onProgress, Completer<void>? cancel}) async {
+    final target = await fileFor(t);
+    final part = File('${target.path}.part');
+    final client = http.Client();
+    IOSink? sink;
+    try {
+      final res = await client.send(http.Request('GET', Uri.parse(t.url))).timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200) throw HttpException('The video could not be downloaded (${res.statusCode}).');
+      final total = res.contentLength;
+      var received = 0;
+      sink = part.openWrite();
+      final done = Completer<void>();
+      late StreamSubscription<List<int>> sub;
+      Timer? stall;
+      void resetStall() {
+        stall?.cancel();
+        stall = Timer(const Duration(seconds: 40), () {
+          if (!done.isCompleted) done.completeError(const SocketException('The connection stopped.'));
+        });
+      }
+
+      resetStall();
+      sub = res.stream.listen(
+        (chunk) {
+          sink!.add(chunk);
+          received += chunk.length;
+          resetStall();
+          onProgress?.call(total == null || total == 0 ? null : (received / total).clamp(0.0, 1.0));
+        },
+        onError: (Object e) {
+          if (!done.isCompleted) done.completeError(e);
+        },
+        onDone: () {
+          if (!done.isCompleted) done.complete();
+        },
+        cancelOnError: true,
+      );
+      cancel?.future.then((_) {
+        if (!done.isCompleted) done.completeError(const _Cancelled());
+      });
+      try {
+        await done.future;
+      } finally {
+        stall?.cancel();
+        await sub.cancel();
+        await sink.flush();
+        await sink.close();
+        sink = null;
+      }
+      if (total != null && total > 0 && received != total) throw const SocketException('The download was cut short.');
+      if (await target.exists()) await target.delete();
+      await part.rename(target.path);
+      unawaited(_removeOlderCuts(t));
+      return target;
+    } catch (e) {
+      try {
+        await sink?.close();
+      } catch (_) {}
+      try {
+        if (await part.exists()) await part.delete();
+      } catch (_) {}
+      rethrow;
+    } finally {
+      client.close();
+    }
+  }
+
+  static bool isCancel(Object e) => e is _Cancelled;
+
+  static Future<void> _removeOlderCuts(Tutorial t) async {
+    try {
+      await for (final e in (await _dir()).list()) {
+        final name = e.uri.pathSegments.last;
+        if (e is File && name != t.file && RegExp('^${RegExp.escape(t.id)}-v[0-9]+\\.mp4(\\.part)?\$').hasMatch(name)) await e.delete();
+      }
+    } catch (_) {}
+  }
+}
+
+class _Cancelled implements Exception {
+  const _Cancelled();
+}

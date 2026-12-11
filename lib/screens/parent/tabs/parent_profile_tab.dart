@@ -8,6 +8,7 @@ import 'package:trideta_v2/main.dart';
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/family/family_gate_screen.dart';
 import 'package:trideta_v2/screens/shared/about_trideta_screen.dart';
+import 'package:trideta_v2/screens/shared/tutorials_screen.dart';
 import 'package:trideta_v2/services/family_profiles.dart';
 import 'package:trideta_v2/screens/parent/topper_consent.dart';
 import 'package:trideta_v2/theme/t.dart';
@@ -137,6 +138,13 @@ class _ParentProfileTabState extends State<ParentProfileTab> {
                 const TLabel("Help"),
                 TGroup(
                   children: [
+                    TRow(
+                      icon: Icons.play_circle_outline_rounded,
+                      title: "Tutorials",
+                      subtitle: "Short videos on using Trideta",
+                      chevron: true,
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TutorialsScreen(roles: ['parent']))),
+                    ),
                     TRow(
                       icon: Icons.info_outline_rounded,
                       title: "About Trideta",

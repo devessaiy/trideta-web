@@ -1,0 +1,34 @@
+{
+  "intro": {
+    "seconds": 7.24,
+    "frames": 218
+  },
+  "home": {
+    "seconds": 6.36,
+    "frames": 191
+  },
+  "pick": {
+    "seconds": 7.77,
+    "frames": 234
+  },
+  "open": {
+    "seconds": 3.89,
+    "frames": 117
+  },
+  "rate": {
+    "seconds": 13.03,
+    "frames": 391
+  },
+  "remark": {
+    "seconds": 8.11,
+    "frames": 244
+  },
+  "save": {
+    "seconds": 8.13,
+    "frames": 244
+  },
+  "outro": {
+    "seconds": 8.11,
+    "frames": 244
+  }
+}

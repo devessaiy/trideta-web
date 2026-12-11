@@ -1,0 +1,9 @@
+{
+  "_note": "What the app shows for each video. Raise 'version' whenever a video is re-made, so phones download the new cut instead of keeping the old one. Order here is the order in the app.",
+  "videos": [
+    {"id": "teacher-scores", "version": 1, "role": "teacher", "title": "How to enter scores", "summary": "Pick the class and subject, type the scores, and save. Works without internet too."},
+    {"id": "teacher-attendance", "version": 1, "role": "teacher", "title": "How to take attendance", "summary": "Mark each pupil, or scan their ID card, then save."},
+    {"id": "teacher-behaviour", "version": 1, "role": "teacher", "title": "Behaviour and remarks", "summary": "Rate each pupil from 1 to 5 and write your remark for the report card."},
+    {"id": "teacher-lesson-notes", "version": 1, "role": "teacher", "title": "Lesson notes and quizzes", "summary": "Send a lesson note for approval, then check the quiz questions made from it."}
+  ]
+}

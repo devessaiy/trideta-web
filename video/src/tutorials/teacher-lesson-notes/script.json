@@ -1,0 +1,12 @@
+[
+  {"id": "intro", "text": "Here's how to send your lesson notes to your school admin, and check the quiz questions made from them."},
+  {"id": "home", "text": "On your home screen, tap Lesson notes."},
+  {"id": "tabs", "text": "There are two tabs. From admin has the syllabus and scheme of work your admin sends you. My notes has your own lesson notes."},
+  {"id": "new", "text": "To add a note, open My notes, and tap New lesson note."},
+  {"id": "form", "text": "Choose the class and subject, and the week, then type the topic. Pick your lesson note as a PDF file, of two megabytes or less."},
+  {"id": "submit", "text": "Tap Submit to send it to your admin. Not ready yet? Tap Save draft, and finish it later."},
+  {"id": "status", "text": "Your note now shows Waiting for review. If your admin returns it, you will see their comment. Fix it, and submit again."},
+  {"id": "approved", "text": "Once your admin approves it, the note is locked, and quiz questions for your pupils can be made from it."},
+  {"id": "quiz", "text": "Open the note, and tap Quiz questions. Check each one, and tap Approve, or Remove. Pupils only see the questions you approve."},
+  {"id": "outro", "text": "That's it. Add the note, pick the PDF, and submit. Then check the quiz questions."}
+]

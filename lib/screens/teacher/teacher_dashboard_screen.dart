@@ -14,6 +14,7 @@ import 'package:trideta_v2/screens/social/school_feed_screen.dart';
 // 🚨 NEW: Local Authentication for Security Gates
 import 'package:trideta_v2/utils/lock_gate.dart';
 import 'package:trideta_v2/screens/shared/about_trideta_screen.dart';
+import 'package:trideta_v2/screens/shared/tutorials_screen.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:trideta_v2/screens/teacher/teacher_documents_screen.dart';
 import 'package:trideta_v2/widgets/sync_status_banner.dart';
@@ -813,6 +814,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         showDialog(context: context, builder: (_) => const SmartChangePasswordDialog());
                       }
                     },
+                  ),
+                  TRow(
+                    icon: Icons.play_circle_outline_rounded,
+                    title: "Tutorials",
+                    subtitle: "Short videos on using Trideta",
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TutorialsScreen(roles: ['teacher']))),
                   ),
                   TRow(
                     icon: Icons.info_outline_rounded,

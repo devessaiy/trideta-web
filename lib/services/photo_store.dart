@@ -69,7 +69,19 @@ class PhotoStore {
   // ------------------------------------------------------------------ view
 
   static final Map<String, Uint8List> _memory = {};
+  static int _memoryBytes = 0;
+  static const _memoryBudget = 40 * 1024 * 1024;
   static final Map<String, Future<Uint8List?>> _inFlight = {};
+
+  /// One connection pool for every photo call, so the phone does not open a
+  /// fresh secure connection to R2 (or to the photo function) for each photo.
+  static final http.Client _http = http.Client();
+
+  /// At most this many photos download at once; the rest wait their turn,
+  /// newest first, so the photos on screen now come before ones scrolled past.
+  static const _maxDownloads = 6;
+  static int _downloading = 0;
+  static final List<Completer<void>> _waiting = [];
   static final Map<String, Completer<String?>> _pendingLinks = {};
   static final Map<String, Completer<String?>> _pendingPublic = {};
   static Timer? _batchTimer;
@@ -92,7 +104,9 @@ class PhotoStore {
     }
     final link = await _linkFor(key, public);
     if (link == null) return null;
-    final res = await http.get(Uri.parse(link)).timeout(const Duration(seconds: 30));
+    final res = await _inTurn(
+      () => _http.get(Uri.parse(link)).timeout(const Duration(seconds: 30)),
+    );
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
     final b = res.bodyBytes;
     _remember(key, b);
@@ -105,9 +119,44 @@ class PhotoStore {
     return b;
   }
 
+  /// Tests only: puts a photo in memory, as if it had been downloaded.
+  @visibleForTesting
+  static void debugRemember(String key, Uint8List bytes) => _remember(key, bytes);
+
+  /// Tests only: runs [job] through the download queue.
+  @visibleForTesting
+  static Future<T> debugInTurn<T>(Future<T> Function() job) => _inTurn(job);
+
+  /// Runs [job] once a download slot is free (see [_maxDownloads]).
+  static Future<T> _inTurn<T>(Future<T> Function() job) async {
+    if (_downloading < _maxDownloads) {
+      _downloading++;
+    } else {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future; // the slot is handed over, so the count stays as it is
+    }
+    try {
+      return await job();
+    } finally {
+      if (_waiting.isNotEmpty) {
+        _waiting.removeLast().complete();
+      } else {
+        _downloading--;
+      }
+    }
+  }
+
+  /// Keeps recent photos in memory, up to [_memoryBudget] bytes in all.
   static void _remember(String key, Uint8List b) {
-    if (_memory.length > 300) _memory.remove(_memory.keys.first);
+    final old = _memory.remove(key);
+    if (old != null) _memoryBytes -= old.length;
+    while (_memory.isNotEmpty && _memoryBytes + b.length > _memoryBudget) {
+      final first = _memory.keys.first;
+      _memoryBytes -= _memory.remove(first)!.length;
+    }
     _memory[key] = b;
+    _memoryBytes += b.length;
   }
 
   static Directory? _dir;
@@ -148,7 +197,7 @@ class PhotoStore {
       final part = keys.sublist(i, i + 100 > keys.length ? keys.length : i + 100);
       Map<String, dynamic> urls = {};
       try {
-        Future<http.Response> ask() async => http
+        Future<http.Response> ask() async => _http
             .post(
               Uri.parse(_endpoint(public ? 'public_view' : 'view')),
               headers: public
@@ -345,20 +394,45 @@ class PhotoStoreException implements Exception {
 }
 
 /// An R2 photo, loaded through [PhotoStore] and kept on the phone.
+///
+/// It is decoded only as large as the space it is shown in (rounded up to a
+/// few fixed steps), so a 48-pixel avatar does not decode a full-size photo.
+/// The bytes kept on the phone are the full photo, whatever size is shown.
 @immutable
 class R2Image extends ImageProvider<R2Image> {
   final String key;
   final bool public;
-  const R2Image(this.key, {this.public = false});
+
+  /// Shortest side to decode to, in pixels; null decodes the photo as it is.
+  final int? decodeSide;
+  const R2Image(this.key, {this.public = false, this.decodeSide});
+
+  static const _steps = [96, 192, 384, 768];
 
   @override
-  Future<R2Image> obtainKey(ImageConfiguration configuration) =>
-      SynchronousFuture<R2Image>(this);
+  Future<R2Image> obtainKey(ImageConfiguration configuration) {
+    if (decodeSide != null) return SynchronousFuture<R2Image>(this);
+    final size = configuration.size;
+    int? side;
+    if (size != null && !size.isEmpty && size.isFinite) {
+      final px = size.shortestSide * (configuration.devicePixelRatio ?? 1.0);
+      for (final s in _steps) {
+        if (px <= s) {
+          side = s;
+          break;
+        }
+      }
+    }
+    return SynchronousFuture<R2Image>(
+      side == null ? this : R2Image(key, public: public, decodeSide: side),
+    );
+  }
 
   @override
   ImageStreamCompleter loadImage(R2Image key, ImageDecoderCallback decode) {
     return MultiFrameImageStreamCompleter(
-      codec: _codec(decode),
+      // [key] is what obtainKey returned: it carries the decode size.
+      codec: key._codec(decode),
       scale: 1.0,
       debugLabel: key.key,
     );
@@ -369,12 +443,24 @@ class R2Image extends ImageProvider<R2Image> {
     if (bytes == null) {
       throw StateError('Photo not available: $key');
     }
-    return decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+    final side = decodeSide;
+    return decode(
+      await ui.ImmutableBuffer.fromUint8List(bytes),
+      getTargetSize: side == null
+          ? null
+          : (int w, int h) {
+              // Only ever shrink, keeping the shape: the shorter side becomes
+              // [side], which covers the space whether it is cropped or fitted.
+              if (w <= side || h <= side) return const ui.TargetImageSize();
+              return w <= h ? ui.TargetImageSize(width: side) : ui.TargetImageSize(height: side);
+            },
+    );
   }
 
   @override
-  bool operator ==(Object other) => other is R2Image && other.key == key && other.public == public;
+  bool operator ==(Object other) =>
+      other is R2Image && other.key == key && other.public == public && other.decodeSide == decodeSide;
 
   @override
-  int get hashCode => Object.hash(key, public);
+  int get hashCode => Object.hash(key, public, decodeSide);
 }

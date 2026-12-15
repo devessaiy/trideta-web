@@ -202,10 +202,23 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: who, error: whoErr } = await userClient.auth.getUser();
-    if (whoErr || !who.user) return json({ error: "Not signed in" }, 401);
-    const uid = who.user.id;
-    const email = (who.user.email ?? "").toLowerCase();
+    let uid: string;
+    let email: string;
+    if (action === "view") {
+      // view is asked for on every screen of photos and only hands out
+      // one-hour links, so the sign-in is checked from its signature here
+      // instead of with a round trip to Auth.
+      const { data: c, error: cErr } = await userClient.auth.getClaims(authHeader.slice(7));
+      const sub = c?.claims?.sub;
+      if (cErr || typeof sub !== "string" || !UUID.test(sub)) return json({ error: "Not signed in" }, 401);
+      uid = sub;
+      email = String(c!.claims.email ?? "").toLowerCase();
+    } else {
+      const { data: who, error: whoErr } = await userClient.auth.getUser();
+      if (whoErr || !who.user) return json({ error: "Not signed in" }, 401);
+      uid = who.user.id;
+      email = (who.user.email ?? "").toLowerCase();
+    }
 
     const [{ data: profile }, { data: owner }] = await Promise.all([
       db.from("profiles").select("role, school_id").eq("id", uid).maybeSingle(),
@@ -294,10 +307,13 @@ Deno.serve(async (req) => {
         .filter((x) => x.m)
         .map((x) => ({ key: x.k, kind: x.m![1] as Kind, school: x.m![2].toLowerCase() }));
 
-      // Parents: which schools and which student photos are theirs?
+      const staffHere = (p: { school: string }) => isStaff && mySchool!.toLowerCase() === p.school;
+
+      // Parents: which schools and which student photos are theirs? Not
+      // needed when every photo asked for is already the caller's own school's.
       let parentSchools = new Set<string>();
       let ownStudentKeys = new Set<string>();
-      if (!isOwner && email) {
+      if (!isOwner && email && parsed.some((p) => !staffHere(p))) {
         const studentKeys = parsed.filter((p) => p.kind === "student_passports").map((p) => p.key);
         const { data: kids } = await db
           .from("students")
@@ -309,20 +325,21 @@ Deno.serve(async (req) => {
         }
       }
 
-      const urls: Record<string, string> = {};
-      for (const p of parsed) {
-        const staffHere = isStaff && mySchool!.toLowerCase() === p.school;
+      const allowed = parsed.filter((p) => {
         const ok = isOwner ||
-          staffHere ||
+          staffHere(p) ||
           (p.kind === "student_passports" ? ownStudentKeys.has(p.key) : parentSchools.has(p.school));
         const alumniOk = alumniSchool === p.school && (p.kind === "public_media" || p.kind === "school_logos");
-        if (!ok && !alumniOk) continue;
+        return ok || alumniOk;
+      });
+      const urls: Record<string, string> = {};
+      await Promise.all(allowed.map(async (p) => {
         const signed = await aws.sign(
           `${endpoint}/${p.key.substring(3)}?X-Amz-Expires=${VIEW_SECONDS}`,
           { method: "GET", aws: { signQuery: true } },
         );
         urls[p.key] = signed.url;
-      }
+      }));
       return json({ urls, expires_in: VIEW_SECONDS });
     }
 

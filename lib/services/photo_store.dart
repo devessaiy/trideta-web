@@ -104,9 +104,18 @@ class PhotoStore {
     }
     final link = await _linkFor(key, public);
     if (link == null) return null;
-    final res = await _inTurn(
-      () => _http.get(Uri.parse(link)).timeout(const Duration(seconds: 30)),
-    );
+    // Old passports can be 300-500 KB and mobile data is often slow, so each
+    // photo gets 90 seconds once its turn comes (time spent waiting in the
+    // queue does not count), and one more try if the first is cut off.
+    Future<http.Response> fetch() => _inTurn(
+          () => _http.get(Uri.parse(link)).timeout(const Duration(seconds: 90)),
+        );
+    http.Response res;
+    try {
+      res = await fetch();
+    } catch (_) {
+      res = await fetch();
+    }
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
     final b = res.bodyBytes;
     _remember(key, b);

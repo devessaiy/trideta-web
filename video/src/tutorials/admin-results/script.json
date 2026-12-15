@@ -1,0 +1,9 @@
+[
+  {"id": "intro", "text": "Here's how to publish a class's results, and print their report cards."},
+  {"id": "open", "text": "When teachers have entered their scores, tap Master Broadsheet on the home screen, and pick a class."},
+  {"id": "sheet", "text": "The broadsheet shows every student's total, average, and position in the class."},
+  {"id": "publish", "text": "Check that every subject is complete, then tap Compute and publish."},
+  {"id": "lock", "text": "Publishing sends the results to report cards and to parents. After that, the class's scores for this term are locked, and can't be changed."},
+  {"id": "cards", "text": "Now tap Report Cards, and pick the class. Open one student's report card, or download the whole class to print."},
+  {"id": "outro", "text": "That's it. Check the broadsheet, publish, then print the report cards."}
+]

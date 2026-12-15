@@ -1,0 +1,30 @@
+{
+  "intro": {
+    "seconds": 6.53,
+    "frames": 196
+  },
+  "open": {
+    "seconds": 7.41,
+    "frames": 223
+  },
+  "role": {
+    "seconds": 9.35,
+    "frames": 281
+  },
+  "details": {
+    "seconds": 3.18,
+    "frames": 96
+  },
+  "signin": {
+    "seconds": 7.55,
+    "frames": 227
+  },
+  "save": {
+    "seconds": 8.52,
+    "frames": 256
+  },
+  "outro": {
+    "seconds": 8.54,
+    "frames": 257
+  }
+}

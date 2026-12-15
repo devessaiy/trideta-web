@@ -1,0 +1,9 @@
+[
+  {"id": "intro", "text": "Here's how to review the lesson notes your teachers send."},
+  {"id": "open", "text": "On the home screen, tap Lesson Note Approvals. Notes waiting for you are listed first."},
+  {"id": "read", "text": "Tap a note to see its details, and tap Open lesson note to read it."},
+  {"id": "approve", "text": "If it's good, tap Approve. The teacher is told straight away."},
+  {"id": "return", "text": "If something needs fixing, tap Return, write a comment for the teacher, and send it back."},
+  {"id": "quiz", "text": "With AI quiz questions switched on, approved notes also get practice questions. Teachers check every question before students see it."},
+  {"id": "outro", "text": "That's it. Open Lesson Note Approvals, read each note, then approve or return it."}
+]

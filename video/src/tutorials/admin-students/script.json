@@ -1,0 +1,9 @@
+[
+  {"id": "intro", "text": "Here's how to admit a new student in the Trideta app."},
+  {"id": "open", "text": "Tap Students at the bottom of the screen. You'll see how many students are enrolled, and every class. Tap Admit student."},
+  {"id": "class", "text": "Choose the student's class. Trideta makes the admission number for you."},
+  {"id": "bio", "text": "Type the student's first name and surname, and choose the gender."},
+  {"id": "parent", "text": "Then add the parent. Type their name and the phone number they will log in with, and create a password for the parent app."},
+  {"id": "save", "text": "Tap Admit student. If the parent already has an account, Trideta links the new child to it as a sibling."},
+  {"id": "outro", "text": "That's it. Tap Students, then Admit student, fill in the form, and save."}
+]

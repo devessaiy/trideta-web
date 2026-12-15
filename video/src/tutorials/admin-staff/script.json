@@ -1,0 +1,9 @@
+[
+  {"id": "intro", "text": "Here's how to add a teacher, or any other staff member, in the Trideta app."},
+  {"id": "open", "text": "On the home screen, tap Staff Directory. Then tap Add a staff member."},
+  {"id": "role", "text": "Choose their role: teacher, bursar or principal. You can also add a title, like Head of Science."},
+  {"id": "details", "text": "Type their name and phone number."},
+  {"id": "signin", "text": "Then type the email address and a password they will sign in with, and type the password again."},
+  {"id": "save", "text": "Tap Add staff. Give them the email and password, so they can log in to their own Trideta app."},
+  {"id": "outro", "text": "That's it. Open Staff Directory, tap Add a staff member, and fill in their details."}
+]

@@ -70,6 +70,24 @@ import dynamic_feed from '@material-design-icons/svg/round/dynamic_feed.svg';
 import notifications from '@material-design-icons/svg/round/notifications.svg';
 import warning from '@material-design-icons/svg/round/warning.svg';
 import help_outline from '@material-design-icons/svg/round/help_outline.svg';
+import settings from '@material-design-icons/svg/round/settings.svg';
+import person_add from '@material-design-icons/svg/round/person_add.svg';
+import badge from '@material-design-icons/svg/round/badge.svg';
+import psychology_alt from '@material-design-icons/svg/round/psychology_alt.svg';
+import table_chart from '@material-design-icons/svg/round/table_chart.svg';
+import folder_copy from '@material-design-icons/svg/round/folder_copy.svg';
+import fact_check from '@material-design-icons/svg/round/fact_check.svg';
+import print from '@material-design-icons/svg/round/print.svg';
+import search from '@material-design-icons/svg/round/search.svg';
+import photo_camera from '@material-design-icons/svg/round/photo_camera.svg';
+import visibility_off from '@material-design-icons/svg/round/visibility_off.svg';
+import auto_awesome from '@material-design-icons/svg/round/auto_awesome.svg';
+import reply from '@material-design-icons/svg/round/reply.svg';
+import groups from '@material-design-icons/svg/round/groups.svg';
+import public_ from '@material-design-icons/svg/round/public.svg';
+import add from '@material-design-icons/svg/round/add.svg';
+import work from '@material-design-icons/svg/round/work.svg';
+import expand_more from '@material-design-icons/svg/round/expand_more.svg';
 
 export const ICONS = {
   arrow_back,
@@ -143,6 +161,24 @@ export const ICONS = {
   notifications,
   warning,
   help_outline,
+  settings,
+  person_add,
+  badge,
+  psychology_alt,
+  table_chart,
+  folder_copy,
+  fact_check,
+  print,
+  search,
+  photo_camera,
+  visibility_off,
+  auto_awesome,
+  reply,
+  groups,
+  public: public_,
+  add,
+  work,
+  expand_more,
 } as const;
 
 export type IconName = keyof typeof ICONS;

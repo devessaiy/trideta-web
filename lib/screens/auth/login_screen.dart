@@ -485,23 +485,11 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
             'school_id': childrenRes.first['school_id'],
           });
           profileCreated = true;
-        } else {
-          final teacherRes = await _supabase
-              .from('teachers')
-              .select('school_id, name')
-              .eq('email', user.email!)
-              .limit(1);
-          if (teacherRes.isNotEmpty) {
-            await _supabase.from('profiles').insert({
-              'id': user.id,
-              'role': 'teacher',
-              'email': user.email,
-              'full_name': teacherRes.first['name'] ?? 'Teacher',
-              'school_id': teacherRes.first['school_id'],
-            });
-            profileCreated = true;
-          }
         }
+        // Staff profiles are created by the school admin, never here (the
+        // database only lets parents create their own). There is no
+        // 'teachers' table, so looking one up here failed for everyone
+        // without a profile, alumni included, before the alumni check below.
         if (profileCreated) {
           profile = await _supabase
               .from('profiles')

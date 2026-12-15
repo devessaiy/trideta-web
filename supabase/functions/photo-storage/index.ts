@@ -39,6 +39,18 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
   try {
+    // -------------------------------------------------------------- file
+    // Sends one photo from R2 through this Supabase address. Phones on some
+    // networks reach R2's own storage address very slowly (minutes), while
+    // this address is fast. The link is short-lived and signed by this
+    // function (see fileLink), so no sign-in header is needed to open it.
+    {
+      const u = new URL(req.url);
+      if (u.searchParams.get("action") === "file" && (req.method === "GET" || req.method === "HEAD")) {
+        return await serveFile(u);
+      }
+    }
+
     const authHeader = req.headers.get("Authorization") ?? "";
     if (!authHeader.startsWith("Bearer ")) return json({ error: "Not signed in" }, 401);
 
@@ -188,11 +200,7 @@ Deno.serve(async (req) => {
       const urls: Record<string, string> = {};
       for (const p of parsed) {
         if (!shown.has(p.key)) continue;
-        const signed = await aws.sign(
-          `${endpoint}/${p.key.substring(3)}?X-Amz-Expires=${VIEW_SECONDS}`,
-          { method: "GET", aws: { signQuery: true } },
-        );
-        urls[p.key] = signed.url;
+        urls[p.key] = await fileLink(p.key);
       }
       return json({ urls, expires_in: VIEW_SECONDS });
     }
@@ -334,11 +342,7 @@ Deno.serve(async (req) => {
       });
       const urls: Record<string, string> = {};
       await Promise.all(allowed.map(async (p) => {
-        const signed = await aws.sign(
-          `${endpoint}/${p.key.substring(3)}?X-Amz-Expires=${VIEW_SECONDS}`,
-          { method: "GET", aws: { signQuery: true } },
-        );
-        urls[p.key] = signed.url;
+        urls[p.key] = await fileLink(p.key);
       }));
       return json({ urls, expires_in: VIEW_SECONDS });
     }
@@ -368,4 +372,65 @@ function sniffImage(b: Uint8Array): { ext: string; type: string } | null {
     }
   }
   return null;
+}
+
+// ------------------------------------------------------------ file links
+const enc = new TextEncoder();
+
+async function fileSig(msg: string): Promise<string> {
+  // Keyed with a server-only secret, so only this function can make links.
+  const k = await crypto.subtle.importKey(
+    "raw",
+    enc.encode("trideta-photo-file:" + Deno.env.get("R2_SECRET_ACCESS_KEY")),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
+  return btoa(String.fromCharCode(...sig)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function publicBase(): string {
+  const raw = Deno.env.get("SUPABASE_URL") ?? "";
+  try {
+    const h = new URL(raw);
+    if (h.hostname.endsWith(".supabase.co")) return h.origin;
+  } catch (_) { /* fall through */ }
+  return "https://tkuupmyrodazfrrembsc.supabase.co";
+}
+
+/** A short-lived link that opens [key] through this function. */
+async function fileLink(key: string): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + VIEW_SECONDS;
+  const sig = await fileSig(`${key}|${exp}`);
+  return `${publicBase()}/functions/v1/photo-storage?action=file&k=${encodeURIComponent(key)}&e=${exp}&s=${sig}`;
+}
+
+async function serveFile(u: URL): Promise<Response> {
+  const key = u.searchParams.get("k") ?? "";
+  const exp = Number(u.searchParams.get("e") ?? 0);
+  const sig = u.searchParams.get("s") ?? "";
+  if (!KEY.test(key) || !Number.isFinite(exp)) return new Response("Bad link", { status: 400 });
+  if (exp < Math.floor(Date.now() / 1000)) return new Response("Link expired", { status: 403 });
+  const want = await fileSig(`${key}|${exp}`);
+  let diff = want.length ^ sig.length;
+  for (let i = 0; i < Math.min(want.length, sig.length); i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  if (diff !== 0) return new Response("Bad link", { status: 403 });
+
+  const account = Deno.env.get("R2_ACCOUNT_ID");
+  const accessKeyId = Deno.env.get("R2_ACCESS_KEY_ID");
+  const secretAccessKey = Deno.env.get("R2_SECRET_ACCESS_KEY");
+  const bucket = Deno.env.get("R2_BUCKET");
+  if (!account || !accessKeyId || !secretAccessKey || !bucket) return new Response("Not configured", { status: 503 });
+  const aws = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
+  const r = await aws.fetch(`https://${account}.r2.cloudflarestorage.com/${bucket}/${key.substring(3)}`, { method: "GET" });
+  if (!r.ok) return new Response("Not found", { status: r.status === 404 ? 404 : 502 });
+  const headers = new Headers({
+    "Content-Type": r.headers.get("Content-Type") ?? "application/octet-stream",
+    "Cache-Control": "private, max-age=3600",
+    "Access-Control-Allow-Origin": "*",
+  });
+  const len = r.headers.get("Content-Length");
+  if (len) headers.set("Content-Length", len);
+  return new Response(r.body, { status: 200, headers });
 }

@@ -1,5 +1,5 @@
 -- Phase 4 step 3: point the photo columns at the R2 copies.
--- DRAFT. NOT APPLIED. Needs the owner's explicit approval (it rewrites data).
+-- APPLIED 2026-12-15 (owner approved) as migration "p4_switch_photo_links": 1,588 students, 22 staff, 7 logos.
 --
 -- Only run when ALL of these are true:
 --   1. App 2.2.0+11 (reads R2 photos) is released and the update gate forces it.

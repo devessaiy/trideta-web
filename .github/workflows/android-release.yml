@@ -63,7 +63,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          # 21 = what Android Studio bundles; lint in AGP 9 crashes on 17.
+          java-version: '21'
           cache: gradle
 
       - uses: subosito/flutter-action@v2

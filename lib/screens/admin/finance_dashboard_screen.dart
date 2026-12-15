@@ -567,8 +567,10 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
             if (filtered.isEmpty)
               const TEmpty(icon: Icons.groups_rounded, title: "Nobody here", message: "No students match this filter.")
             else
-              TGroup(
-                children: [
+              // One row per ListView child: only rows on screen load photos.
+              ...TGroup.lazy(
+                context,
+                [
                   for (final s in filtered)
                     TRow(
                       leading: TAvatar(

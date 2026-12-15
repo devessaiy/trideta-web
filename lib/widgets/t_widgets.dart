@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
@@ -995,16 +997,78 @@ class TAvatar extends StatelessWidget {
     final d = TD.dark(context);
     final ImageProvider? img =
         image ?? (PhotoStore.isUsable(imageUrl) ? PhotoStore.image(imageUrl!) : null);
+    final initial = Text(
+      name.trim().isEmpty ? '?' : name.trim().substring(0, 1).toUpperCase(),
+      style: TD.h(d, size: size * 0.4),
+    );
     return CircleAvatar(
       radius: size / 2,
       backgroundColor: background ?? TD.chip(d),
-      backgroundImage: img,
-      child: img == null
-          ? Text(
-              name.trim().isEmpty ? '?' : name.trim().substring(0, 1).toUpperCase(),
-              style: TD.h(d, size: size * 0.4),
-            )
-          : null,
+      child: img == null ? initial : ClipOval(child: _AvatarPhoto(image: img, size: size, fallback: initial)),
+    );
+  }
+}
+
+/// The photo inside a [TAvatar]. Shows the initial while it loads or if it
+/// fails, and tries again by itself (after 3 s, then 15 s, then 60 s) instead
+/// of staying blank.
+class _AvatarPhoto extends StatefulWidget {
+  final ImageProvider image;
+  final double size;
+  final Widget fallback;
+  const _AvatarPhoto({required this.image, required this.size, required this.fallback});
+
+  @override
+  State<_AvatarPhoto> createState() => _AvatarPhotoState();
+}
+
+class _AvatarPhotoState extends State<_AvatarPhoto> {
+  static const _waits = [3, 15, 60];
+  int _attempt = 0;
+  Timer? _timer;
+
+  @override
+  void didUpdateWidget(_AvatarPhoto old) {
+    super.didUpdateWidget(old);
+    if (old.image != widget.image) {
+      _timer?.cancel();
+      _timer = null;
+      _attempt = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleRetry() {
+    if (_timer != null || _attempt >= _waits.length) return;
+    _timer = Timer(Duration(seconds: _waits[_attempt]), () {
+      _timer = null;
+      if (!mounted) return;
+      // Evict by the same key the photo was cached under (it carries the size).
+      widget.image.evict(configuration: createLocalImageConfiguration(context, size: Size.square(widget.size)));
+      setState(() => _attempt++);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final centred = Center(child: widget.fallback);
+    return Image(
+      key: ValueKey(_attempt),
+      image: widget.image,
+      width: widget.size,
+      height: widget.size,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      frameBuilder: (_, child, frame, sync) => (frame == null && !sync) ? centred : child,
+      errorBuilder: (_, _, _) {
+        _scheduleRetry();
+        return centred;
+      },
     );
   }
 }
@@ -1022,6 +1086,41 @@ class TGroup extends StatelessWidget {
     this.margin = const EdgeInsets.only(bottom: 8),
     this.dividers = true,
   });
+
+  /// The same rounded block as [TGroup], but as one widget per row, to spread
+  /// straight into a ListView's children. A ListView builds only the rows on
+  /// screen, so a list of hundreds of students asks only for the photos you
+  /// can see (a [TGroup] is one widget and builds every row at once).
+  static List<Widget> lazy(BuildContext context, List<Widget> children,
+      {Color? color, EdgeInsets margin = const EdgeInsets.only(bottom: 8), bool dividers = true}) {
+    final d = TD.dark(context);
+    const r = Radius.circular(TD.rCard);
+    final n = children.length;
+    return [
+      for (var i = 0; i < n; i++)
+        Padding(
+          padding: EdgeInsets.only(
+            left: margin.left,
+            right: margin.right,
+            top: i == 0 ? margin.top : 0,
+            bottom: i == n - 1 ? margin.bottom : 0,
+          ),
+          child: Material(
+            color: color ?? TD.card(d),
+            borderRadius: BorderRadius.vertical(top: i == 0 ? r : Radius.zero, bottom: i == n - 1 ? r : Radius.zero),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (i > 0 && dividers) Divider(height: 1, indent: 18, endIndent: 18, color: TD.line(d)),
+                children[i],
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {

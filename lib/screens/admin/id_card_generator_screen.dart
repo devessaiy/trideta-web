@@ -549,34 +549,34 @@ class _IdCardGeneratorScreenState extends State<IdCardGeneratorScreen>
                 TLabel(_searchQuery.isNotEmpty ? "Results · ${_students.length}" : "$_selectedClassFilter · ${_students.length}"),
                 if (_students.isEmpty)
                   TEmpty(icon: Icons.search_off_rounded, title: _searchQuery.isEmpty ? "No students in this class" : "No students found")
-                else
-                  TGroup(
-                    children: [
-                      for (final student in _students)
-                        TRow(
-                          leading: TAvatar(
-                            imageUrl: student['passport_url'],
-                            name: "${student['first_name']} ${student['last_name']}",
-                            size: 44,
-                          ),
-                          title: "${student['first_name']} ${student['last_name']}",
-                          subtitle: _searchQuery.isNotEmpty
-                              ? "${student['class_level']} · ${student['admission_no'] ?? 'No ID'}"
-                              : "${student['admission_no'] ?? 'No ID'}",
-                          trailing: TPill(
-                            "Card",
-                            small: true,
-                            leading: const Icon(Icons.badge_rounded, size: 15),
-                            onTap: _isGenerating ? null : () => _generateIndividualId(student),
-                          ),
-                          onTap: _isGenerating ? null : () => _generateIndividualId(student),
-                        ),
-                    ],
-                  ),
               ],
             ],
           ),
         ),
+        // One row per ListView child: only rows on screen load photos.
+        if (!showingClasses && _students.isNotEmpty)
+          for (final row in TGroup.lazy(context, [
+            for (final student in _students)
+              TRow(
+                leading: TAvatar(
+                  imageUrl: student['passport_url'],
+                  name: "${student['first_name']} ${student['last_name']}",
+                  size: 44,
+                ),
+                title: "${student['first_name']} ${student['last_name']}",
+                subtitle: _searchQuery.isNotEmpty
+                    ? "${student['class_level']} · ${student['admission_no'] ?? 'No ID'}"
+                    : "${student['admission_no'] ?? 'No ID'}",
+                trailing: TPill(
+                  "Card",
+                  small: true,
+                  leading: const Icon(Icons.badge_rounded, size: 15),
+                  onTap: _isGenerating ? null : () => _generateIndividualId(student),
+                ),
+                onTap: _isGenerating ? null : () => _generateIndividualId(student),
+              ),
+          ]))
+            TMaxWidth(child: row),
       ],
     );
   }

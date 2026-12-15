@@ -568,18 +568,22 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
     );
   }
 
-  Widget _buildStudentList(bool d) {
+  List<Widget> _buildStudentList(bool d) {
     if (_students.isEmpty) {
-      return TEmpty(
-        icon: Icons.search_off_rounded,
-        title: _searchQuery.isEmpty ? "No students in this class" : "No students found",
-        message: _searchQuery.isEmpty ? null : "Try another name.",
-      );
+      return [
+        TEmpty(
+          icon: Icons.search_off_rounded,
+          title: _searchQuery.isEmpty ? "No students in this class" : "No students found",
+          message: _searchQuery.isEmpty ? null : "Try another name.",
+        ),
+      ];
     }
-    return TGroup(
-      children: [
+    return TGroup.lazy(
+      context,
+      [
         for (final s in _students)
           StudentListCard(
+            key: ValueKey(s['id']),
             student: s,
             isDark: d,
             primaryColor: TD.ink(d),
@@ -744,7 +748,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
     } else {
       if (!inClass) children.add(TLabel("Results (${_students.length})"));
       if (inClass) children.add(const SizedBox(height: 4));
-      children.add(_buildStudentList(d));
+      children.addAll(_buildStudentList(d));
     }
 
     return Scaffold(
@@ -752,10 +756,13 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
         bottom: false,
         child: RefreshIndicator(
           onRefresh: _fetchStudents,
-          child: ListView(
+          // One child per row: only the students on screen are built, so only
+          // their photos are asked for.
+          child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 20, 8, isDesktop ? 32 : 20, 120),
-            children: [TMaxWidth(maxWidth: 820, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children))],
+            itemCount: children.length,
+            itemBuilder: (context, i) => TMaxWidth(maxWidth: 820, child: children[i]),
           ),
         ),
       ),

@@ -245,15 +245,17 @@ class _OwnerSchoolsManagementViewState extends State<OwnerSchoolsManagementView>
             onTap: () => setState(() => _group = _groups[i].name),
           ),
         const TLabel('All schools'),
-        TGroup(children: [for (final s in _shown) _schoolRow(s, d)]),
+        ...TGroup.lazy(context, [for (final s in _shown) _schoolRow(s, d)]),
       ]);
     } else {
       final list = _shown;
       if (_group == null) children.add(TLabel('Results (${list.length})'));
       if (_group != null) children.add(const SizedBox(height: 4));
-      children.add(list.isEmpty
-          ? const TEmpty(icon: Icons.search_off_rounded, title: 'No schools found', message: 'Try another name or acronym.')
-          : TGroup(children: [for (final s in list) _schoolRow(s, d)]));
+      if (list.isEmpty) {
+        children.add(const TEmpty(icon: Icons.search_off_rounded, title: 'No schools found', message: 'Try another name or acronym.'));
+      } else {
+        children.addAll(TGroup.lazy(context, [for (final s in list) _schoolRow(s, d)]));
+      }
     }
 
     return Scaffold(
@@ -264,7 +266,8 @@ class _OwnerSchoolsManagementViewState extends State<OwnerSchoolsManagementView>
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 20, 8, isDesktop ? 32 : 20, 120),
-            children: [TMaxWidth(maxWidth: 820, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children))],
+            // One child per row: only rows on screen load their logos.
+            children: [for (final c in children) TMaxWidth(maxWidth: 820, child: c)],
           ),
         ),
       ),

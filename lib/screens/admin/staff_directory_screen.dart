@@ -153,13 +153,14 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
               ),
               if (_filteredList.isEmpty)
                 const TEmpty(icon: Icons.groups_rounded, title: "No staff found")
-              else ...[
+              else
                 const TLabel("Everyone"),
-                TGroup(children: [for (final s in _filteredList) _buildStaffCard(s, isDark)]),
-              ],
             ],
           ),
         ),
+        // One row per ListView child: only rows on screen load photos.
+        for (final row in TGroup.lazy(context, [for (final s in _filteredList) _buildStaffCard(s, isDark)]))
+          TMaxWidth(child: row),
       ],
     );
   }

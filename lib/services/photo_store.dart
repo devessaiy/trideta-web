@@ -81,7 +81,7 @@ class PhotoStore {
   /// newest first, so the photos on screen now come before ones scrolled past.
   static const _maxDownloads = 6;
   static int _downloading = 0;
-  static final List<Completer<void>> _waiting = [];
+  static final List<(String?, Completer<void>)> _waiting = [];
   static final Map<String, Completer<String?>> _pendingLinks = {};
   static final Map<String, Completer<String?>> _pendingPublic = {};
   static Timer? _batchTimer;
@@ -92,7 +92,12 @@ class PhotoStore {
   static Future<Uint8List?> bytesOf(String key, {bool public = false}) {
     final hit = _memory[key];
     if (hit != null) return Future.value(hit);
-    return _inFlight[key] ??= _load(key, public).whenComplete(() => _inFlight.remove(key));
+    final going = _inFlight[key];
+    if (going != null) {
+      _bump(key);
+      return going;
+    }
+    return _inFlight[key] = _load(key, public).whenComplete(() => _inFlight.remove(key));
   }
 
   static Future<Uint8List?> _load(String key, bool public) async {
@@ -109,6 +114,7 @@ class PhotoStore {
     // queue does not count), and one more try if the first is cut off.
     Future<http.Response> fetch() => _inTurn(
           () => _http.get(Uri.parse(link)).timeout(const Duration(seconds: 90)),
+          key: key,
         );
     http.Response res;
     try {
@@ -137,23 +143,30 @@ class PhotoStore {
   static Future<T> debugInTurn<T>(Future<T> Function() job) => _inTurn(job);
 
   /// Runs [job] once a download slot is free (see [_maxDownloads]).
-  static Future<T> _inTurn<T>(Future<T> Function() job) async {
+  static Future<T> _inTurn<T>(Future<T> Function() job, {String? key}) async {
     if (_downloading < _maxDownloads) {
       _downloading++;
     } else {
       final turn = Completer<void>();
-      _waiting.add(turn);
+      _waiting.add((key, turn));
       await turn.future; // the slot is handed over, so the count stays as it is
     }
     try {
       return await job();
     } finally {
       if (_waiting.isNotEmpty) {
-        _waiting.removeLast().complete();
+        _waiting.removeLast().$2.complete();
       } else {
         _downloading--;
       }
     }
+  }
+
+  /// A photo asked for again while it waits (shown somewhere new, such as a
+  /// profile) goes to the front of the line.
+  static void _bump(String key) {
+    final i = _waiting.indexWhere((w) => w.$1 == key);
+    if (i >= 0 && i != _waiting.length - 1) _waiting.add(_waiting.removeAt(i));
   }
 
   /// Keeps recent photos in memory, up to [_memoryBudget] bytes in all.

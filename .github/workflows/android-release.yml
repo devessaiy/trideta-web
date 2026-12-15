@@ -104,12 +104,18 @@ jobs:
       - name: Check the signature
         id: sig
         run: |
-          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          set -o pipefail
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "Using $apksigner"
           apk=build/app/outputs/flutter-apk/app-release.apk
-          cert() { "$apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1; }
+          cert() {
+            "$apksigner" verify --verbose --print-certs "$1" > "$RUNNER_TEMP/certs.txt" 2>&1 || {
+              cat "$RUNNER_TEMP/certs.txt" >&2; return 1; }
+            grep -i -m1 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" | awk '{print $NF}'
+          }
           new=$(cert "$apk")
           echo "New APK certificate SHA-256: $new"
-          [ -n "$new" ] || { echo "::error::The APK is not signed."; exit 1; }
+          [ -n "$new" ] || { cat "$RUNNER_TEMP/certs.txt"; echo "::error::No signing certificate found in the APK."; exit 1; }
           if [ "$RELEASE" = "true" ]; then
             # Phones only accept an update signed with the same key as the app
             # they have, so compare with the APK of the current latest release.

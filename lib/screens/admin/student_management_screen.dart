@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/admin/student_admission_screen.dart';
 import 'package:trideta_v2/screens/admin/id_card_generator_screen.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -41,6 +43,21 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
   // ignore: unused_field
   String _userEmail = "Admin";
   final TextEditingController _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
+
+  void _runSearch(String val) {
+    _searchDebounce?.cancel();
+    if (!mounted || val == _searchQuery) return;
+    setState(() => _searchQuery = val);
+    _filterAndSortStudents();
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -48,7 +65,23 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
     _fetchSchoolId();
   }
 
+  String get _cacheKey => 'students:list:${_supabase.auth.currentUser?.id}';
+
+  /// Shows the last saved list at once; the server copy replaces it quietly.
+  Future<void> _showSavedList() async {
+    final c = await LocalCache.get(_cacheKey);
+    if (c is! Map || !mounted || _allStudentsUnfiltered.isNotEmpty) return;
+    _schoolId ??= c['schoolId']?.toString();
+    _allClassesData = [
+      for (final x in (c['classes'] as List? ?? const [])) Map<String, dynamic>.from(x as Map),
+    ];
+    _officialClassOrder = _allClassesData.map((x) => x['name'].toString()).toList();
+    _formMasters = Map<String, String>.from(c['formMasters'] as Map? ?? const {});
+    _applyStudents(List<dynamic>.from(c['students'] as List? ?? const []));
+  }
+
   Future<void> _fetchSchoolId() async {
+    await _showSavedList();
     try {
       final user = _supabase.auth.currentUser;
       if (user != null) {
@@ -67,7 +100,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        _showError("Failed to verify school ID.");
+        if (_allStudentsUnfiltered.isEmpty) _showError("Failed to verify school ID.");
       }
     }
   }
@@ -118,7 +151,8 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
 
   Future<void> _fetchStudents() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    final showing = _allStudentsUnfiltered.isNotEmpty;
+    if (!showing) setState(() => _isLoading = true);
     try {
       final response = await fetchAllRows(
         () => _supabase
@@ -127,7 +161,23 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
           .eq('school_id', _schoolId!),
       );
       final List<dynamic> loadedStudents = List.from(response);
+      _applyStudents(loadedStudents);
+      await LocalCache.put(_cacheKey, {
+        'schoolId': _schoolId,
+        'classes': _allClassesData,
+        'formMasters': _formMasters,
+        'students': loadedStudents,
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        if (!showing) _showError("Failed to fetch students. Please try again.");
+      }
+    }
+  }
 
+  void _applyStudents(List<dynamic> loadedStudents) {
+    {
       Set<String> classSet = {'All Classes'};
       classSet.addAll(_officialClassOrder);
 
@@ -169,11 +219,6 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
           _filterAndSortStudents();
           _isLoading = false;
         });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        _showError("Failed to fetch students. Please try again.");
       }
     }
   }
@@ -651,13 +696,17 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
       TSearchField(
         controller: _searchCtrl,
         hint: inClass ? "Search $_selectedClassFilter" : "Search all students",
+        // Filters once typing stops (or on the keyboard's Search button),
+        // not on every letter, so long lists stay smooth.
         onChanged: (val) {
-          setState(() => _searchQuery = val);
-          _filterAndSortStudents();
+          _searchDebounce?.cancel();
+          _searchDebounce = Timer(const Duration(milliseconds: 400), () => _runSearch(val));
         },
+        onSubmitted: _runSearch,
         onClear: _searchQuery.isEmpty
             ? null
             : () {
+                _searchDebounce?.cancel();
                 _searchCtrl.clear();
                 setState(() => _searchQuery = "");
                 _filterAndSortStudents();

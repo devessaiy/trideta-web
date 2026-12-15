@@ -3,6 +3,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
 
 // 🚨 FIX: Restored the proper connection to the actual Staff Profile screen!
 import 'add_staff_screen.dart';
@@ -38,18 +39,33 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
     super.dispose();
   }
 
-  void _onSearchChanged() {
+  void _onSearchChanged() => setState(_onSearchFilter);
+
+  void _onSearchFilter() {
     final query = _searchCtrl.text.toLowerCase();
-    setState(() {
+    {
       _filteredList = _staffList.where((s) {
         final name = (s['full_name'] ?? "").toString().toLowerCase();
         final role = (s['designation'] ?? "").toString().toLowerCase();
         return name.contains(query) || role.contains(query);
       }).toList();
-    });
+    }
   }
 
   Future<void> _fetchStaff() async {
+    final cacheKey = 'staff:list:${_supabase.auth.currentUser?.id}';
+    // Show the last saved list at once; refresh quietly from the server.
+    if (_staffList.isEmpty) {
+      final c = await LocalCache.get(cacheKey);
+      if (c is List && c.isNotEmpty && mounted && _staffList.isEmpty) {
+        setState(() {
+          _staffList = [for (final s in c) Map<String, dynamic>.from(s as Map)];
+          _onSearchFilter();
+          _isLoading = false;
+        });
+      }
+    }
+    final showing = _staffList.isNotEmpty;
     try {
       final user = _supabase.auth.currentUser;
       if (user == null) return;
@@ -71,13 +87,15 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
       if (mounted) {
         setState(() {
           _staffList = List<Map<String, dynamic>>.from(data);
-          _filteredList = _staffList;
+          _onSearchFilter();
           _isLoading = false;
         });
       }
+      await LocalCache.put(cacheKey, _staffList);
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
+        if (showing) return;
         showAuthErrorDialog(
           "We couldn't load the staff directory. Please check your connection and try again.",
         );
@@ -92,7 +110,6 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
   Future<void> _openAdd() async {
     final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddStaffScreen()));
     if (result == true) {
-      setState(() => _isLoading = true);
       _fetchStaff();
     }
   }
@@ -174,7 +191,6 @@ class _StaffDirectoryScreenState extends State<StaffDirectoryScreen>
           MaterialPageRoute(builder: (_) => StaffProfileScreen(staffData: staff)),
         );
         if (result == true) {
-          setState(() => _isLoading = true);
           _fetchStaff();
         }
       },

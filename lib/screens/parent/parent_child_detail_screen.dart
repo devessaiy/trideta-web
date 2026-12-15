@@ -5,6 +5,7 @@ import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -69,7 +70,38 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     return fallback;
   }
 
+  String get _cacheKey =>
+      'child:detail:${_supabase.auth.currentUser?.id}:${widget.childData['id']}';
+
+  List<Map<String, dynamic>> _maps(dynamic v) =>
+      [for (final x in (v as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+
+  /// Shows the last saved copy at once; the server copy replaces it quietly.
+  Future<bool> _showSaved() async {
+    final c = await LocalCache.get(_cacheKey);
+    if (c is! Map || !mounted) return false;
+    double d(String k) => (c[k] as num?)?.toDouble() ?? 0.0;
+    setState(() {
+      _attendancePercentage = (c['att'] ?? "N/A").toString();
+      _gradeAverage = (c['avg'] ?? "N/A").toString();
+      _subjectGrades = _maps(c['grades']);
+      _resultsLocked = c['locked'] == true;
+      _lockOwed = d('lockOwed');
+      _reportTerms = _maps(c['reportTerms']);
+      _totalExpected = d('expected');
+      _totalPaid = d('paid');
+      _balanceOwed = d('balance');
+      _pastArrears = d('arrears');
+      _thisTermOwed = d('thisTerm');
+      _receipts = _maps(c['receipts']);
+      _isFinanceActivated = c['financeOn'] != false;
+      _isLoading = false;
+    });
+    return true;
+  }
+
   Future<void> _fetchDetails() async {
+    final showing = !_isLoading || await _showSaved();
     try {
       final String studentId = widget.childData['id'].toString();
       final String schoolId = widget.childData['school_id'].toString();
@@ -212,10 +244,26 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
           _isLoading = false;
         });
       }
+      await LocalCache.put(_cacheKey, {
+        'att': _attendancePercentage,
+        'avg': _gradeAverage,
+        'grades': _subjectGrades,
+        'locked': _resultsLocked,
+        'lockOwed': _lockOwed,
+        'reportTerms': _reportTerms,
+        'expected': _totalExpected,
+        'paid': _totalPaid,
+        'balance': _balanceOwed,
+        'arrears': _pastArrears,
+        'thisTerm': _thisTermOwed,
+        'receipts': _receipts,
+        'financeOn': _isFinanceActivated,
+      });
     } catch (e) {
       debugPrint("Child Detail Fetch Error: $e");
       if (mounted) {
         setState(() => _isLoading = false);
+        if (showing) return; // the saved copy stays on screen
         showAuthErrorDialog("Failed to load records. Check your connection.");
       }
     }

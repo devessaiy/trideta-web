@@ -1,6 +1,7 @@
 import 'package:trideta_v2/utils/term_balances.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/read_through.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/admin/admin_social_tab.dart';
@@ -69,8 +70,38 @@ class _AlertsScreenState extends State<AlertsScreen>
   // ===========================================================================
   // 🚨 LOGIC ENGINE: STRICTLY UNTOUCHED
   // ===========================================================================
+  /// Shows the alerts saved on the phone at once, before the server answers.
+  Future<void> _showSavedAlerts() async {
+    try {
+      final uid = _supabase.auth.currentUser?.id;
+      final p = await LocalCache.get('rt:a851cdd3|profiles|$uid');
+      final sid = p is Map && p['data'] is Map ? p['data']['school_id'] : null;
+      if (sid == null) return;
+      final a = await LocalCache.get('rt:a067b476|alerts|$sid');
+      if (a is! Map || a['data'] is! List || !mounted || _alerts.isNotEmpty) return;
+      final saved = [for (final x in a['data'] as List) Map<String, dynamic>.from(x as Map)];
+      if (saved.isEmpty) return;
+      setState(() {
+        _schoolId ??= sid.toString();
+        _alerts = _uniqueAlerts(saved);
+        _isLoading = false;
+      });
+    } catch (_) {}
+  }
+
+  List<Map<String, dynamic>> _uniqueAlerts(List rawAlerts) {
+    final List<Map<String, dynamic>> unique = [];
+    final Set<String> seen = {};
+    for (var a in rawAlerts) {
+      final key = _getAlertKey(a);
+      if (seen.add(key)) unique.add(a);
+    }
+    return unique;
+  }
+
   Future<void> _initData() async {
-    if (mounted) setState(() => _isLoading = true);
+    if (_alerts.isEmpty) await _showSavedAlerts();
+    if (_alerts.isEmpty && mounted) setState(() => _isLoading = true);
 
     try {
       final user = _supabase.auth.currentUser;
@@ -121,16 +152,7 @@ class _AlertsScreenState extends State<AlertsScreen>
             .order('created_at', ascending: false),
       );
 
-      List<Map<String, dynamic>> uniqueAlerts = [];
-      Set<String> seen = {};
-
-      for (var a in rawAlerts) {
-        String key = _getAlertKey(a);
-        if (!seen.contains(key)) {
-          seen.add(key);
-          uniqueAlerts.add(a);
-        }
-      }
+      final uniqueAlerts = _uniqueAlerts(rawAlerts);
 
       if (mounted) {
         setState(() {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
@@ -333,9 +334,16 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
     }
   }
 
+  Timer? _searchDebounce;
+  int _searchSeq = 0;
+
   Future<void> _searchStudent(String query) async {
+    _searchDebounce?.cancel();
+    final mySeq = ++_searchSeq;
+    // Characters that would break the search filter are left out.
+    query = query.replaceAll(RegExp(r'[,()%*\\]'), ' ').trim();
     if (query.isEmpty) {
-      setState(() => _searchResults = []);
+      if (mounted) setState(() => _searchResults = []);
       return;
     }
     final res = await _supabase
@@ -346,10 +354,20 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
           'first_name.ilike.%$query%,last_name.ilike.%$query%,admission_no.ilike.%$query%',
         )
         .limit(5);
+    // A slower answer to an older search must not replace a newer one.
+    if (!mounted || mySeq != _searchSeq) return;
     setState(() => _searchResults = List<Map<String, dynamic>>.from(res));
   }
 
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+
   void _onStudentSelected(Map<String, dynamic> student) {
+    _searchDebounce?.cancel();
+    _searchSeq++;
     FocusScope.of(context).unfocus();
     _searchController.clear();
     setState(() {
@@ -624,10 +642,14 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
         TSearchField(
           controller: _searchController,
           hint: "Name or admission number",
+          // Asks the server once typing stops (or on the keyboard's Search
+          // button), not on every letter.
           onChanged: (v) {
-            _searchStudent(v);
+            _searchDebounce?.cancel();
+            _searchDebounce = Timer(const Duration(milliseconds: 450), () => _searchStudent(v));
             setState(() {});
           },
+          onSubmitted: _searchStudent,
           onClear: _searchController.text.isEmpty
               ? null
               : () {

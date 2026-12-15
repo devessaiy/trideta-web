@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/read_through.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
@@ -26,6 +27,18 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
   }
 
   Future<void> _fetchAlerts() async {
+    final cacheKey = 'alerts:teacher:${_supabase.auth.currentUser?.id}';
+    // Show the saved list at once; the server copy replaces it quietly.
+    if (_alerts.isEmpty) {
+      final c = await LocalCache.get(cacheKey);
+      if (c is List && c.isNotEmpty && mounted) {
+        setState(() {
+          _alerts = [for (final a in c) Map<String, dynamic>.from(a as Map)];
+          _selectedAlert ??= _alerts[0];
+          _isLoading = false;
+        });
+      }
+    }
     try {
       final user = _supabase.auth.currentUser;
       if (user == null) return;
@@ -75,16 +88,22 @@ class _TeacherAlertsScreenState extends State<TeacherAlertsScreen> {
             .toSet();
       }
 
-      _alerts = List<Map<String, dynamic>>.from(alertsData).map((alert) {
+      final fresh = List<Map<String, dynamic>>.from(alertsData).map((alert) {
         alert['is_read'] = readAlertIds.contains(alert['id'].toString());
         return alert;
       }).toList();
 
-      if (_alerts.isNotEmpty) _selectedAlert = _alerts[0];
-
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          final keepId = _selectedAlert?['id']?.toString();
+          _alerts = fresh;
+          _selectedAlert = fresh.isEmpty
+              ? null
+              : fresh.firstWhere((a) => a['id'].toString() == keepId, orElse: () => fresh[0]);
+          _isLoading = false;
+        });
       }
+      await LocalCache.put(cacheKey, fresh);
     } catch (e) {
       debugPrint("Failed to load teacher alerts: $e");
       if (mounted) setState(() => _isLoading = false);

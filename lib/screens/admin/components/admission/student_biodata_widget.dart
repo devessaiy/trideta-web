@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/utils/input_kind.dart';
 
@@ -40,12 +41,14 @@ class StudentBiodataWidget extends StatelessWidget {
                 firstNameController,
                 "First Name",
                 Icons.person_outline_rounded,
+                oneWord: true,
               ),
           second: _buildTextField(
                 middleNameController,
                 "Middle Name",
                 null,
                 isRequired: false,
+                oneWord: true,
               ),
         ),
         const SizedBox(height: 16),
@@ -53,6 +56,7 @@ class StudentBiodataWidget extends StatelessWidget {
           lastNameController,
           "Surname (Last Name)",
           Icons.badge_outlined,
+          oneWord: true,
         ),
         const SizedBox(height: 16),
         TFieldPair(
@@ -84,12 +88,15 @@ class StudentBiodataWidget extends StatelessWidget {
     bool isRequired = true,
     bool readOnly = false,
     VoidCallback? onTap,
+    bool oneWord = false,
   }) {
     return TextFormField(
       controller: ctrl,
       keyboardType: InputKind.keyboard(label),
       textCapitalization: InputKind.caps(label),
-      inputFormatters: InputKind.formatters(label),
+      inputFormatters: oneWord
+          ? [FilteringTextInputFormatter.deny(RegExp(r'\s'))]
+          : InputKind.formatters(label),
       readOnly: readOnly,
       onTap: onTap,
       validator: isRequired
@@ -97,6 +104,7 @@ class StudentBiodataWidget extends StatelessWidget {
           : null,
       decoration: InputDecoration(
         labelText: label,
+        helperText: oneWord ? "One name only, no spaces" : null,
         prefixIcon: icon != null ? Icon(icon, size: 20) : null,
       ),
     );

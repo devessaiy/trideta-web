@@ -12,10 +12,36 @@ The app checks `public.app_release` (one row per platform) on every launch and w
 
 **Build number** = the number after `+` in `pubspec.yaml` → `version: 2.1.0+10` is build 10. Raise it for every release (the Play Store requires this anyway).
 
+## Building on GitHub (no build PC needed)
+`.github/workflows/android-release.yml` builds, signs and publishes the APK.
+1. Bump `version` in `pubspec.yaml` (e.g. `2.2.9+20`) on the commit to release and push it.
+2. Push the matching tag: `git tag v2.2.9` then `git push origin v2.2.9`.
+3. GitHub builds the APK, checks it is signed with the same key as the current
+   release (otherwise phones refuse it), and publishes it as `trideta.apk` on a
+   new latest release. Watch it under the repository's **Actions** tab.
+4. Then set the update rules below (optional or forced).
+
+The release key lives in four repository secrets (Settings > Secrets and
+variables > Actions): `ANDROID_KEYSTORE_BASE64` (the .jks file, base64),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. To set
+them from the build PC in PowerShell (gh asks for each password, so it never
+lands in the shell history):
+
+```powershell
+gh secret set ANDROID_KEYSTORE_BASE64 -R devessaiy/trideta-web --body ([Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\trideta-release.jks")))
+gh secret set ANDROID_KEYSTORE_PASSWORD -R devessaiy/trideta-web
+gh secret set ANDROID_KEY_ALIAS -R devessaiy/trideta-web
+gh secret set ANDROID_KEY_PASSWORD -R devessaiy/trideta-web
+```
+
+Pushes to other branches that change the Android build only check that the APK
+still builds; nothing is signed or published.
+
 ## Releasing a version
-1. Bump `version` in `pubspec.yaml` (e.g. `2.2.0+11`), build, and publish.
+1. Bump `version` in `pubspec.yaml` (e.g. `2.2.0+11`), build, and publish (or use GitHub, above).
 2. Once the new build is downloadable, set `latest_build = 11`, `latest_version = '2.2.0'` and `update_url`.
 3. To **force** it, also set `min_build = 11`. Everyone on an older build is blocked until they update.
+   Leave `min_build` as it is for an **optional** update: older builds get the skippable prompt.
 
 ```sql
 update public.app_release

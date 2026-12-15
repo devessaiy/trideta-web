@@ -199,7 +199,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => SchoolPostEditor(schoolId: _schoolId!, post: post),
+      builder: (_) => SchoolPostEditor(schoolId: _schoolId!, post: post, toWebsite: true),
     );
     if (saved == true) {
       await _loadPosts();
@@ -444,8 +444,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 Row(
                   children: [
                     p['visibility'] == 'members'
-                        ? const TTag('Members only', tone: TTone.warning, icon: Icons.lock_outline_rounded)
-                        : const TTag('Public', tone: TTone.success, icon: Icons.public_rounded),
+                        ? const TTag('App only', tone: TTone.warning, icon: Icons.lock_outline_rounded)
+                        : const TTag('On website', tone: TTone.success, icon: Icons.public_rounded),
                     if (p['for_students'] == true) ...[
                       const SizedBox(width: 6),
                       const TTag('Students', icon: Icons.school_outlined),
@@ -491,20 +491,40 @@ String _date(dynamic v) {
 }
 
 /// Opens the school post editor (new post when [post] is null). True when saved.
-Future<bool> openSchoolPostEditor(BuildContext context, {required String schoolId, Map<String, dynamic>? post}) async {
+/// [toWebsite] is the starting value of "Also post to website" for a new post.
+Future<bool> openSchoolPostEditor(
+  BuildContext context, {
+  required String schoolId,
+  Map<String, dynamic>? post,
+  bool toWebsite = false,
+}) async {
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => SchoolPostEditor(schoolId: schoolId, post: post),
+    builder: (_) => SchoolPostEditor(schoolId: schoolId, post: post, toWebsite: toWebsite),
   );
   return saved == true;
 }
 
+/// True when the signed-in user is a school admin (role "Admin").
+Future<bool> isSchoolAdmin() async {
+  final db = Supabase.instance.client;
+  final uid = db.auth.currentUser?.id;
+  if (uid == null) return false;
+  final row = await db.from('profiles').select('role').eq('id', uid).maybeSingle();
+  return (row?['role'] ?? '').toString().toLowerCase() == 'admin';
+}
+
+/// The Social Space composer. A post is always shown in the app to the
+/// school's members; school admins can also put it on the school website
+/// (posts.visibility = 'public', shown on the public page once "Show my
+/// school publicly" is on).
 class SchoolPostEditor extends StatefulWidget {
   final String schoolId;
   final Map<String, dynamic>? post;
-  const SchoolPostEditor({super.key, required this.schoolId, this.post});
+  final bool toWebsite;
+  const SchoolPostEditor({super.key, required this.schoolId, this.post, this.toWebsite = false});
 
   @override
   State<SchoolPostEditor> createState() => SchoolPostEditorState();
@@ -514,7 +534,36 @@ class SchoolPostEditorState extends State<SchoolPostEditor> {
   final _db = Supabase.instance.client;
   late final _title = TextEditingController(text: widget.post?['title'] ?? '');
   late final _body = TextEditingController(text: widget.post?['body'] ?? '');
-  late String _visibility = widget.post?['visibility'] ?? 'public';
+  late bool _toWebsite = widget.post == null ? widget.toWebsite : widget.post!['visibility'] == 'public';
+  // Null until the role check is back; the website switch shows only for admins.
+  bool? _isAdmin;
+  bool _listed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAccess();
+  }
+
+  Future<void> _checkAccess() async {
+    try {
+      final admin = await isSchoolAdmin();
+      final dir = await _db.from('school_directory').select('listed').eq('school_id', widget.schoolId).maybeSingle();
+      if (mounted) {
+        setState(() {
+          _isAdmin = admin;
+          _listed = dir?['listed'] == true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isAdmin = false);
+    }
+  }
+
+  /// Only an admin's choice changes where the post shows; otherwise keep it.
+  String get _visibility => _isAdmin == true
+      ? (_toWebsite ? 'public' : 'members')
+      : (widget.post?['visibility']?.toString() ?? 'members');
   late List<String> _media = List<String>.from(widget.post?['media'] ?? const []);
   // Small previews for the feed collage, one per photo ('' for older posts).
   late List<String> _thumbs = _alignedThumbs();
@@ -627,12 +676,30 @@ class SchoolPostEditorState extends State<SchoolPostEditor> {
             decoration: const InputDecoration(labelText: 'What would you like to share?'),
           ),
           const SizedBox(height: 6),
-          TSegmented(
-            labels: const ['Public', 'Members only'],
-            index: _visibility == 'members' ? 1 : 0,
-            onChanged: (i) => setState(() => _visibility = i == 0 ? 'public' : 'members'),
-          ),
-          const SizedBox(height: 6),
+          if (_isAdmin == true) ...[
+            SwitchListTile.adaptive(
+              key: const ValueKey('post-to-website'),
+              contentPadding: EdgeInsets.zero,
+              value: _toWebsite,
+              onChanged: (v) => setState(() => _toWebsite = v),
+              secondary: TChip(icon: Icons.public_rounded, size: 40, background: TD.mint(d)),
+              title: Text('Also post to website', style: TD.t(d).copyWith(fontSize: 15)),
+              subtitle: Text(
+                _toWebsite
+                    ? 'Visitors see it on your school\x27s public page too.'
+                    : 'Only your school\x27s members see it in the app.',
+                style: TD.u(d, size: 12.5),
+              ),
+            ),
+            if (_toWebsite && !_listed)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 6),
+                child: TNotice(
+                  'Your public page is hidden. Turn on "Show my school publicly" in Public page so visitors can see website posts.',
+                  tone: TTone.warning,
+                ),
+              ),
+          ],
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _forStudents,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/screens/super_admin/owner_views/owner_notices_view.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/screens/super_admin/owner_views/photo_migration_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -371,6 +372,28 @@ class _OwnerSettingsViewState extends State<OwnerSettingsView>
                             ),
                           ),
                           const SizedBox(height: 32),
+
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Text(
+                              "TRIDETA NOTICES",
+                              style: PUi.sectionLabel(isDark),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          _buildTile(
+                            isDark,
+                            textColor,
+                            Icons.campaign_rounded,
+                            "Update notices",
+                            "Tell every Trideta user about updates and changes",
+                            Colors.deepPurple,
+                            () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const OwnerNoticesView()),
+                            ),
+                          ),
+                          const SizedBox(height: 28),
 
                           Padding(
                             padding: const EdgeInsets.only(left: 4),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/widgets/trideta_notice_card.dart';
 import 'package:trideta_v2/screens/family/family_gate_screen.dart';
 import 'package:trideta_v2/screens/parent/quiz/child_quiz_screens.dart';
 import 'package:trideta_v2/screens/social/school_feed_screen.dart';
@@ -72,6 +73,8 @@ class _ChildHomeScreenState extends State<ChildHomeScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 16),
+                const TridetaNoticeBanner(),
                 const TLabel('My schools'),
                 TGroup(
                   children: [

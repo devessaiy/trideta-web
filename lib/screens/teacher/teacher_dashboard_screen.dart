@@ -1,4 +1,5 @@
 import 'package:trideta_v2/screens/staff_attendance/staff_checkin_card.dart';
+import 'package:trideta_v2/widgets/trideta_notice_card.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/services/photo_store.dart';
@@ -610,7 +611,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         children: [
                           Expanded(
                             flex: 5,
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [session, const SizedBox(height: 16), carousel]),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const TridetaNoticeBanner(), session, const SizedBox(height: 16), carousel]),
                           ),
                           const SizedBox(width: 24),
                           Expanded(flex: 6, child: modules),
@@ -620,7 +621,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [header, const SizedBox(height: 18), session, const SizedBox(height: 14), carousel, const SizedBox(height: 8), modules],
+                    children: [header, const SizedBox(height: 18), const TridetaNoticeBanner(), session, const SizedBox(height: 14), carousel, const SizedBox(height: 8), modules],
                   );
 
             return SingleChildScrollView(

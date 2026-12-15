@@ -159,8 +159,8 @@ class _AdminSocialTabState extends State<AdminSocialTab> {
               children: [
                 TRow(
                   icon: Icons.public_rounded,
-                  title: 'Public page news',
-                  subtitle: 'Posts shown to visitors on your public page',
+                  title: 'Website posts',
+                  subtitle: 'Post news to your school website (public page)',
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PublicProfileScreen())),
                 ),
               ],
@@ -229,7 +229,7 @@ class _AdminSocialTabState extends State<AdminSocialTab> {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      TTag(p['visibility'] == 'public' ? 'Public' : 'School only', icon: Icons.visibility_outlined),
+                      TTag(p['visibility'] == 'public' ? 'On website' : 'App only', icon: p['visibility'] == 'public' ? Icons.public_rounded : Icons.phone_android_rounded),
                       if (p['for_students'] == true) const TTag('Students', tone: TTone.info, icon: Icons.school_outlined),
                       if (ours) TPill('Edit', small: true, leading: const Icon(Icons.edit_outlined, size: 14), onTap: () => _edit(p)),
                       TPill('Remove', small: true, leading: const Icon(Icons.delete_outline_rounded, size: 14), onTap: () => _remove(p)),

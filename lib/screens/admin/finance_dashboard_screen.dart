@@ -1,4 +1,5 @@
 import 'package:trideta_v2/screens/staff_attendance/staff_checkin_card.dart';
+import 'package:trideta_v2/widgets/trideta_notice_card.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
@@ -442,6 +443,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
               ],
             ),
             const SizedBox(height: 22),
+            const TridetaNoticeBanner(),
             StaffCheckinCard(isDark: isDark),
             THero(
               label: "Collected",

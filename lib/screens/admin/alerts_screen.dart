@@ -306,15 +306,16 @@ class _AlertsScreenState extends State<AlertsScreen>
   }
 
   void _showCreateAlertDialog() {
-    String selectedAudience = 'parent_alert';
+    String selectedAudience = 'general';
     final titleCtrl = TextEditingController();
     final msgCtrl = TextEditingController();
     bool isSubmitting = false;
+    // Alerts stay inside the app. Website posts are made from Social
+    // ("Also post to website"); old website alerts still show in the list.
     const audiences = {
-      'parent_alert': "Parents",
-      'teacher_alert': "Teachers",
-      'general': "Everyone",
-      'school_website': "School website (public)",
+      'general': "General (everyone in the app)",
+      'parent_alert': "Parents only",
+      'teacher_alert': "Teachers only",
     };
 
     showTSheet(
@@ -327,6 +328,8 @@ class _AlertsScreenState extends State<AlertsScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text("New alert", style: TD.h(d, size: 22)),
+              const SizedBox(height: 6),
+              Text("Alerts show only inside the Trideta app. To post on your school website, use Social and switch on \"Also post to website\".", style: TD.u(d, size: 13)),
               const SizedBox(height: 16),
               TDropdown<String>(
                 label: "Who gets it",

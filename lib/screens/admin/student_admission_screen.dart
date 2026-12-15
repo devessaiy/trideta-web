@@ -85,6 +85,7 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
 
   Timer? _debounce;
   bool _isExistingParentFound = false;
+  bool _nameFromLookup = false; // parent name was filled by the lookup
   static const String _staffEmailMessage =
       "This email belongs to a school staff account on Trideta (an admin, teacher or bursar).\n\nPlease register this parent with their phone number instead.";
 
@@ -273,40 +274,56 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
     }
 
     try {
-      List existing = [];
-      if (searchPhone.isNotEmpty && _usePhoneAsLogin) {
-        existing = await _supabase
-            .from('students')
-            .select('parent_name')
-            .eq('parent_phone', searchPhone)
-            .limit(1);
-      } else {
-        existing = await _supabase
-            .from('students')
-            .select('parent_name')
-            .eq('parent_email', exactLoginId)
-            .limit(1);
-      }
-      if (mounted) {
-        if (existing.isNotEmpty) {
-          setState(() {
-            _isExistingParentFound = true;
-            _parentNameController.text = existing[0]['parent_name'] ?? '';
-          });
-        } else {
-          setState(() => _isExistingParentFound = false);
-          if (!_usePhoneAsLogin) {
-            final blocked = await _isStaffEmail(exactLoginId);
-            if (mounted && blocked && _lastStaffWarnedEmail != exactLoginId) {
-              _lastStaffWarnedEmail = exactLoginId;
-              showAuthErrorDialog(_staffEmailMessage);
-            }
-          }
+      // Searches every school on Trideta by login ID (server-side).
+      final match = await _findParent(
+        email: _usePhoneAsLogin ? '' : exactLoginId,
+        phone: _usePhoneAsLogin ? searchPhone : '',
+      );
+      if (!mounted) return;
+      if (match != null && match['staff'] == true) {
+        setState(() => _isExistingParentFound = false);
+        if (_lastStaffWarnedEmail != exactLoginId) {
+          _lastStaffWarnedEmail = exactLoginId;
+          showAuthErrorDialog(_staffEmailMessage);
         }
+        return;
       }
+      if (match != null && match['found'] == true) {
+        setState(() {
+          // No password needed only when the parent can already sign in.
+          _isExistingParentFound = match['account_exists'] == true;
+          _parentNameController.text = match['parent_name']?.toString() ?? '';
+          _nameFromLookup = true;
+        });
+        return;
+      }
+      setState(() {
+        _isExistingParentFound = false;
+        if (_nameFromLookup) _parentNameController.clear();
+        _nameFromLookup = false;
+      });
     } catch (e) {
       debugPrint("Live check error: $e");
     }
+  }
+
+  // Parent lookup across ALL schools (find_parent_for_admission). Returns
+  // {staff, found, parent_name, login_id, account_exists, sibling_name};
+  // sibling_name is only set for a sibling in this school. Null on failure.
+  Future<Map<String, dynamic>?> _findParent({
+    required String email,
+    required String phone,
+  }) async {
+    try {
+      final res = await _supabase.rpc(
+        'find_parent_for_admission',
+        params: {'p_email': email, 'p_phone': phone},
+      );
+      if (res is Map) return Map<String, dynamic>.from(res);
+    } catch (e) {
+      debugPrint("Parent lookup error: $e");
+    }
+    return null;
   }
 
   // 🚨 NEW LOGIC: Hybrid Pipeline (Offline Native + Cloud Web) + Pro Editor
@@ -468,34 +485,54 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
 
     setState(() => _isLoading = true);
     try {
-      List existing = [];
       String searchPhone = _usePhoneAsLogin
           ? rawLoginPhone
           : _parentPhoneController.text.trim();
 
-      if (searchPhone.isNotEmpty) {
-        existing = await _supabase
-            .from('students')
-            .select('parent_account_created, first_name, parent_email')
-            .eq('parent_phone', searchPhone)
-            .limit(1);
-      } else {
-        existing = await _supabase
-            .from('students')
-            .select('parent_account_created, first_name, parent_email')
-            .eq('parent_email', exactLoginId)
-            .limit(1);
+      // Same parent anywhere on Trideta, matched by login ID.
+      final match = await _findParent(
+        email: _usePhoneAsLogin ? '' : exactLoginId,
+        phone: _usePhoneAsLogin ? rawLoginPhone : '',
+      );
+      if (match == null) {
+        setState(() => _isLoading = false);
+        showAuthErrorDialog(
+          "Could not check the parent's account.\n\nPlease check your internet connection and try again.",
+        );
+        return;
+      }
+      if (match['staff'] == true) {
+        setState(() => _isLoading = false);
+        showAuthErrorDialog(_staffEmailMessage);
+        return;
       }
 
-      bool isExistingParent = existing.isNotEmpty;
-      bool accountAlreadyCreated = false;
+      bool isExistingParent = match['found'] == true;
+      String? siblingName = match['sibling_name']?.toString();
+      bool accountAlreadyCreated = match['account_exists'] == true;
+      String oldParentEmail = match['login_id']?.toString() ?? '';
+
+      // Older parents in THIS school who signed up with an email and the same
+      // phone: found here and moved to the phone login below.
+      if (!isExistingParent && _usePhoneAsLogin) {
+        final List legacy = await _supabase
+            .from('students')
+            .select('parent_account_created, first_name, parent_email')
+            .eq('school_id', _schoolId)
+            .eq('parent_phone', rawLoginPhone)
+            .limit(1);
+        if (legacy.isNotEmpty) {
+          isExistingParent = true;
+          siblingName = legacy[0]['first_name']?.toString();
+          accountAlreadyCreated = legacy[0]['parent_account_created'] ?? false;
+          oldParentEmail = legacy[0]['parent_email']?.toString() ?? '';
+        }
+      }
+
       String finalLoginIdToSave = exactLoginId;
 
       if (isExistingParent) {
         setState(() => _isLoading = false);
-        String siblingName = existing[0]['first_name'];
-        accountAlreadyCreated = existing[0]['parent_account_created'] ?? false;
-        String oldParentEmail = existing[0]['parent_email']?.toString() ?? "";
 
         if (_usePhoneAsLogin &&
             oldParentEmail.isNotEmpty &&
@@ -526,7 +563,7 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
           icon: Icons.family_restroom_rounded,
           title: "Sibling found",
           message:
-              "We found a parent account with this ${_usePhoneAsLogin ? 'phone number' : 'email address'} (child: $siblingName).\n\nLink this new student to the same parent account?",
+              "We found a parent account with this ${_usePhoneAsLogin ? 'phone number' : 'email address'} ${siblingName != null && siblingName.isNotEmpty ? '(child: $siblingName)' : '(their child is at another school on Trideta)'}.\n\nLink this new student to the same parent account? The parent will see all their children in one app.",
           confirmLabel: "Link sibling",
         );
 
@@ -668,6 +705,7 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
       _pickedFile = null;
       _webImage = null;
       _isExistingParentFound = false;
+      _nameFromLookup = false;
       _pwdHasMinLength = false;
       _pwdHasNumber = false;
       _pwdMatch = false;

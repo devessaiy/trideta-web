@@ -41,15 +41,14 @@ android {
         // 🚨 MULTIDEX: Handles the large method count from Firebase + Local Notifications
         multiDexEnabled = true
 
-        // Phones only (arm64-v8a). Windows Smart App Control on the build PC
-        // blocks Flutter's x86_64 compiler, and an APK with x86_64 plugin
-        // libraries but no x86_64 app code would crash on x86 devices; with
-        // arm64 only, x86 Chromebooks run it through their ARM translation.
-        // Without a filter, plugins' 32-bit libraries would let 32-bit phones
-        // install an app that can't run.
+        // ARM phones: 32-bit (armeabi-v7a, most Android Go phones) and 64-bit
+        // (arm64-v8a). Must match the target platforms kept in
+        // android/build.gradle.kts: a library for an ABI with no app code
+        // would let that device install an app that can't run. x86 Chromebooks
+        // run the ARM code through translation.
         ndk {
             abiFilters.clear()
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 

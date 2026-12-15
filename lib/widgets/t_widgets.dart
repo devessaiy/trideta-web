@@ -572,12 +572,14 @@ class TSearchField extends StatelessWidget {
   final TextEditingController? controller;
   final String hint;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   final VoidCallback? onClear;
   const TSearchField({
     super.key,
     this.controller,
     this.hint = 'Search…',
     this.onChanged,
+    this.onSubmitted,
     this.onClear,
   });
 
@@ -587,6 +589,7 @@ class TSearchField extends StatelessWidget {
     return TextField(
       controller: controller,
       onChanged: onChanged,
+      onSubmitted: onSubmitted,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: hint,

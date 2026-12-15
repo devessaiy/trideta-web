@@ -18,8 +18,8 @@ const MAX_BYTES = 512 * 1024;
 const VIEW_SECONDS = 3600;
 const MAX_KEYS = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// r2:photos/<kind>/<school_id>/<uuid>.<jpg|png>
-const KEY = /^r2:photos\/(student_passports|staff_passports|school_logos|public_media)\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.(jpg|png)$/i;
+// r2:photos/<kind>/<school_id>/<uuid>.<jpg|png> (old copied photos may also be webp, gif, bmp, avif or heic)
+const KEY = /^r2:photos\/(student_passports|staff_passports|school_logos|public_media)\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.(jpg|png|webp|gif|bmp|avif|heic)$/i;
 const STAFF_ROLES = ["admin", "principal", "teacher", "bursar", "finance"];
 
 const cors = {
@@ -91,15 +91,20 @@ Deno.serve(async (req) => {
           const { data: blob, error: dlErr } = await db.storage.from(t.bucket).download(t.object_name);
           if (dlErr || !blob) throw new Error(`download: ${dlErr?.message ?? "empty"}`);
           const bytes = new Uint8Array(await blob.arrayBuffer());
-          const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-          const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
-          if (!isJpeg && !isPng) throw new Error("not a JPEG or PNG");
+          // Old photos were uploaded as they came off the phone, so some files
+          // named .jpg are really WebP, HEIC, GIF and so on. Copy the bytes
+          // unchanged and label them by what they really are.
+          const fmt = sniffImage(bytes);
+          if (!fmt) {
+            const head = [...bytes.slice(0, 12)].map((x) => x.toString(16).padStart(2, "0")).join(" ");
+            throw new Error(`not a photo (starts ${head || "empty"})`);
+          }
           const sha = hex(await crypto.subtle.digest("SHA-256", bytes));
-          const path = `photos/${t.kind}/${t.school_id}/${crypto.randomUUID()}.${isPng ? "png" : "jpg"}`;
+          const path = `photos/${t.kind}/${t.school_id}/${crypto.randomUUID()}.${fmt.ext}`;
           const put = await aws.fetch(`${endpoint}/${path}`, {
             method: "PUT",
             headers: {
-              "Content-Type": isPng ? "image/png" : "image/jpeg",
+              "Content-Type": fmt.type,
               "Cache-Control": "private, max-age=31536000, immutable",
             },
             body: bytes,
@@ -327,3 +332,23 @@ Deno.serve(async (req) => {
     return json({ error: "Something went wrong" }, 500);
   }
 });
+
+// What kind of picture the bytes really are (by their first bytes, not the
+// file name). Null when it is not a picture.
+function sniffImage(b: Uint8Array): { ext: string; type: string } | null {
+  if (b.length < 12) return null;
+  const ascii = (from: number, to: number) => String.fromCharCode(...b.slice(from, to));
+  if (b[0] === 0xff && b[1] === 0xd8) return { ext: "jpg", type: "image/jpeg" };
+  if (b[0] === 0x89 && ascii(1, 4) === "PNG") return { ext: "png", type: "image/png" };
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return { ext: "webp", type: "image/webp" };
+  if (ascii(0, 4) === "GIF8") return { ext: "gif", type: "image/gif" };
+  if (b[0] === 0x42 && b[1] === 0x4d) return { ext: "bmp", type: "image/bmp" };
+  if (ascii(4, 8) === "ftyp") {
+    const brand = ascii(8, 12);
+    if (brand.startsWith("avi")) return { ext: "avif", type: "image/avif" };
+    if (["heic", "heix", "hevc", "heim", "heis", "mif1", "msf1"].includes(brand)) {
+      return { ext: "heic", type: "image/heic" };
+    }
+  }
+  return null;
+}

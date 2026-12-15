@@ -4,6 +4,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 
@@ -93,7 +94,30 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   }
 
   Future<void> _fetchParentData({bool silent = false}) async {
-    if (!silent) setState(() => _isLoading = true);
+    final cacheKey = 'dash:parent:${_supabase.auth.currentUser?.id}';
+    // Show the last saved copy at once, then refresh quietly from the server.
+    bool shownFromCache = silent;
+    if (!silent) {
+      final cached = await LocalCache.get(cacheKey);
+      if (cached is Map && mounted) {
+        setState(() {
+          _parentName = (cached['parentName'] ?? "Parent").toString();
+          _primarySession = (cached['primarySession'] ?? "N/A").toString();
+          _myChildren = [
+            for (final c in (cached['children'] as List? ?? const []))
+              Map<String, dynamic>.from(c as Map),
+          ];
+          _alerts = [
+            for (final a in (cached['alerts'] as List? ?? const []))
+              Map<String, dynamic>.from(a as Map),
+          ];
+          _isLoading = false;
+        });
+        shownFromCache = true;
+      } else {
+        setState(() => _isLoading = true);
+      }
+    }
     try {
       final user = _supabase.auth.currentUser;
       if (user == null) return;
@@ -198,9 +222,17 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       }
 
       if (mounted) setState(() => _isLoading = false);
+      await LocalCache.put(cacheKey, {
+        'parentName': _parentName,
+        'primarySession': _primarySession,
+        'children': _myChildren,
+        'alerts': _alerts,
+      });
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
+        // Already showing the saved copy: stay quiet.
+        if (shownFromCache) return;
         showAuthErrorDialog(
           "Failed to load dashboard data. Check your internet connection.",
         );

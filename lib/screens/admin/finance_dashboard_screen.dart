@@ -3,6 +3,7 @@ import 'package:trideta_v2/widgets/trideta_notice_card.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:intl/intl.dart';
@@ -62,8 +63,38 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
     _fetchAllData();
   }
 
+  bool _loadedOnce = false;
+
   Future<void> _fetchAllData() async {
-    setState(() => _isLoading = true);
+    final cacheKey = 'dash:bursar:${_supabase.auth.currentUser?.id}';
+    // Open with the last saved copy (or what is already on screen) and
+    // refresh quietly; the spinner shows only when there is nothing yet.
+    bool showing = _loadedOnce;
+    if (!showing) {
+      final c = await LocalCache.get(cacheKey);
+      if (c is Map && mounted) {
+        setState(() {
+          _schoolId = c['schoolId']?.toString();
+          _schoolName = (c['schoolName'] ?? "My School").toString();
+          _schoolLogoUrl = c['schoolLogoUrl']?.toString();
+          _bursarName = c['bursarName']?.toString();
+          _bursarAvatar = c['bursarAvatar']?.toString();
+          _currentSession = (c['currentSession'] ?? "").toString();
+          _activeClasses = [
+            for (final x in (c['activeClasses'] as List? ?? const ['All Classes'])) x.toString(),
+          ];
+          _students = [
+            for (final s in (c['students'] as List? ?? const []))
+              Map<String, dynamic>.from(s as Map),
+          ];
+          _totalOutstanding = (c['outstanding'] as num?)?.toDouble() ?? 0;
+          _totalCollected = (c['collected'] as num?)?.toDouble() ?? 0;
+          _isLoading = false;
+        });
+        showing = true;
+      }
+    }
+    if (!showing) setState(() => _isLoading = true);
     try {
       final user = _supabase.auth.currentUser;
       if (user == null) return;
@@ -193,10 +224,24 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
           _isLoading = false;
         });
       }
+      _loadedOnce = true;
+      await LocalCache.put(cacheKey, {
+        'schoolId': _schoolId,
+        'schoolName': _schoolName,
+        'schoolLogoUrl': _schoolLogoUrl,
+        'bursarName': _bursarName,
+        'bursarAvatar': _bursarAvatar,
+        'currentSession': _currentSession,
+        'activeClasses': _activeClasses,
+        'students': processedStudents,
+        'outstanding': outstanding,
+        'collected': totalCollected,
+      });
     } catch (e) {
       debugPrint("Finance Fetch Error: $e");
       if (mounted) {
         setState(() => _isLoading = false);
+        if (showing) return; // keep the saved copy on screen, quietly
         showAuthErrorDialog(
           "Failed to sync financial data. Check your connection.",
         );

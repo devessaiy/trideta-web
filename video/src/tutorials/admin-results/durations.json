@@ -1,0 +1,30 @@
+{
+  "intro": {
+    "seconds": 6.18,
+    "frames": 186
+  },
+  "open": {
+    "seconds": 8.28,
+    "frames": 249
+  },
+  "sheet": {
+    "seconds": 7.09,
+    "frames": 213
+  },
+  "publish": {
+    "seconds": 6.21,
+    "frames": 187
+  },
+  "lock": {
+    "seconds": 12.39,
+    "frames": 372
+  },
+  "cards": {
+    "seconds": 10.56,
+    "frames": 317
+  },
+  "outro": {
+    "seconds": 7.75,
+    "frames": 233
+  }
+}

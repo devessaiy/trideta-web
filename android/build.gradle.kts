@@ -9,22 +9,23 @@ allprojects {
     }
 }
 
-// 64-bit only. Windows Smart App Control blocks Flutter's 32-bit ARM compiler
-// (android-arm gen_snapshot) on the build PC, and Google Play accepts 64-bit-only
-// apps. `flutter build` always passes
-// -Ptarget-platform=android-arm,android-arm64,android-x64, so drop android-arm
-// here, before the Flutter plugin in :app reads it. app/build.gradle.kts limits
-// abiFilters to match, so no 32-bit libraries end up in the APK either.
+// ARM phones only: 32-bit (android-arm, for Android Go phones) and 64-bit
+// (android-arm64). x86_64 is left out to keep the APK small; x86 Chromebooks
+// run ARM apps through translation. `flutter build` passes
+// -Ptarget-platform=android-arm,android-arm64,android-x64 by default, so drop
+// android-x64 here, before the Flutter plugin in :app reads it.
+// app/build.gradle.kts limits abiFilters to match.
+// The 32-bit compiler needs Windows Smart App Control OFF on the build PC
+// (switched off 2026-12-11); with it on, android-arm builds fail.
 project(":app") {
-    // No property (e.g. a plain Gradle run) means Flutter's default list, which
-    // includes android-arm, so start from the full list in that case too.
+    // No property (e.g. a plain Gradle run) means Flutter's default list.
     val requested = findProperty("target-platform")?.toString()
         ?: "android-arm,android-arm64,android-x64"
     val kept = requested.split(",").map { it.trim() }
-        .filter { it.isNotEmpty() && it != "android-arm" }
+        .filter { it == "android-arm" || it == "android-arm64" }
     if (kept.isEmpty()) {
         throw GradleException(
-            "Trideta is 64-bit only: 32-bit (android-arm) phones are not supported."
+            "Trideta is built for ARM phones only (android-arm, android-arm64)."
         )
     }
     extra["target-platform"] = kept.joinToString(",")

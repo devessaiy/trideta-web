@@ -165,8 +165,7 @@ class AppUpdateGate {
       currentVersion: currentVersion,
       latestVersion: rules['latest_version'] as String?,
       latestBuild: latestBuild > 0 ? latestBuild : null,
-      // 32-bit phones get the 32-bit APK (same release, -arm32 in the name).
-      updateUrl: InAppUpdater.updateUrlForThisBuild(rules['update_url'] as String?),
+      updateUrl: rules['update_url'] as String?,
       message: rules['message'] as String?,
     );
   }

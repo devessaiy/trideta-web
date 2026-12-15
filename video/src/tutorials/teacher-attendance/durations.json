@@ -1,0 +1,34 @@
+{
+  "intro": {
+    "seconds": 7.94,
+    "frames": 239
+  },
+  "home": {
+    "seconds": 6.42,
+    "frames": 193
+  },
+  "lock": {
+    "seconds": 5.19,
+    "frames": 156
+  },
+  "pick": {
+    "seconds": 7.61,
+    "frames": 229
+  },
+  "mark": {
+    "seconds": 9.32,
+    "frames": 280
+  },
+  "save": {
+    "seconds": 9,
+    "frames": 271
+  },
+  "scan": {
+    "seconds": 11.73,
+    "frames": 353
+  },
+  "outro": {
+    "seconds": 7.67,
+    "frames": 231
+  }
+}

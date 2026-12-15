@@ -35,18 +35,3 @@ Only set `min_build` **after** the new build is actually downloadable, or users 
 
 ## Limitation
 Only builds that **contain this code** can be forced. Copies already installed from before it (sideloaded APKs) can't be blocked remotely. Ask those schools to install the new build once by hand.
-
-## 32-bit phones (Android Go)
-Many Android Go phones run 32-bit Android and can't install the normal APK (it is 64-bit only). They get a second APK from the **same release**, named `trideta-arm32.apk`. A 32-bit copy of the app turns `update_url` `.../trideta.apk` into `.../trideta-arm32.apk` by itself, so `app_release` needs no change. Links that aren't an `.apk` file (a Play Store page) are used as they are.
-
-Build both from the same commit, renaming each output before the next build (both come out as `app-release.apk`):
-
-```
-flutter build apk --release --target-platform android-arm64
-# rename build/app/outputs/flutter-apk/app-release.apk to trideta.apk
-
-flutter build apk --release --target-platform android-arm --android-project-arg trideta.abi=armeabi-v7a
-# rename build/app/outputs/flutter-apk/app-release.apk to trideta-arm32.apk
-```
-
-Upload **both** files to the release before raising `latest_build` or `min_build`. If `trideta-arm32.apk` is missing, 32-bit phones can't download the update, and a forced update would leave them stuck. A 32-bit phone's first install is by hand (send the file or its link); after that it updates itself.

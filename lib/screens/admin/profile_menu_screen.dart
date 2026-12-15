@@ -1,4 +1,5 @@
 import 'package:trideta_v2/screens/staff_attendance/staff_attendance_admin_screen.dart';
+import 'package:trideta_v2/screens/shared/tutorials_screen.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/services/notification_service.dart';
 import 'package:trideta_v2/screens/shared/about_trideta_screen.dart';
@@ -489,10 +490,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen>
                     title: "Tutorials",
                     subtitle: "Learn how to use Trideta",
                     chevron: true,
-                    onTap: () async {
-                      final Uri url = Uri.parse('https://www.youtube.com/@SkynexOfficial');
-                      if (!await launchUrl(url)) debugPrint('Could not launch $url');
-                    },
+                    onTap: () => _go(const TutorialsScreen(roles: TutorialsScreen.allRoles)),
                   ),
                   TRow(icon: Icons.support_agent_rounded, title: "Contact support", subtitle: "Email or WhatsApp", chevron: true, onTap: () => _showContactSupportOptions(context, isDark, TD.ink(isDark))),
                   TRow(icon: Icons.description_outlined, title: "Terms of service", chevron: true, onTap: () => launchUrl(Uri.parse('https://skynex.com.ng/trideta-terms'))),

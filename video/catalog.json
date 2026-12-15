@@ -1,0 +1,18 @@
+{
+  "_note": "What the app shows for each video. Raise 'version' whenever a video is re-made, so phones download the new cut instead of keeping the old one. Order here is the order in the app.",
+  "videos": [
+    {"id": "teacher-scores", "version": 1, "role": "teacher", "title": "How to enter scores", "summary": "Pick the class and subject, type the scores, and save. Works without internet too."},
+    {"id": "teacher-attendance", "version": 1, "role": "teacher", "title": "How to take attendance", "summary": "Mark each pupil, or scan their ID card, then save."},
+    {"id": "teacher-behaviour", "version": 1, "role": "teacher", "title": "Behaviour and remarks", "summary": "Rate each pupil from 1 to 5 and write your remark for the report card."},
+    {"id": "teacher-lesson-notes", "version": 1, "role": "teacher", "title": "Lesson notes and quizzes", "summary": "Send a lesson note for approval, then check the quiz questions made from it."},
+    {"id": "parent-results", "version": 1, "role": "parent", "title": "Your child's results", "summary": "See attendance, subject grades and report sheets for each child."},
+    {"id": "parent-fees", "version": 1, "role": "parent", "title": "Fees and receipts", "summary": "Check what is owed, see every payment, and share a receipt."},
+    {"id": "parent-profiles", "version": 1, "role": "parent", "title": "Family profiles and PINs", "summary": "Set a PIN for you and each child, switch profiles, and recover a forgotten PIN."},
+    {"id": "parent-quiz", "version": 1, "role": "parent", "title": "Practice quizzes", "summary": "How your child practises with quizzes, and the weekly quiz stars."},
+    {"id": "admin-students", "version": 1, "role": "admin", "title": "Admit a new student", "summary": "Add a student, their class and their parent's login. Brothers and sisters are linked."},
+    {"id": "admin-staff", "version": 1, "role": "admin", "title": "Add a staff member", "summary": "Add a teacher, bursar or principal, and the email and password they sign in with."},
+    {"id": "admin-results", "version": 1, "role": "admin", "title": "Publish results", "summary": "Check the broadsheet, compute and publish, then print the report cards."},
+    {"id": "admin-lesson-notes", "version": 1, "role": "admin", "title": "Approve lesson notes", "summary": "Read teachers' lesson notes, then approve them or return them with a comment."},
+    {"id": "admin-alerts", "version": 1, "role": "admin", "title": "Send an alert", "summary": "Send a notice to parents, teachers or the website, and remind parents who owe."}
+  ]
+}

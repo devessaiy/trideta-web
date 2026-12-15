@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/widgets/trideta_notice_card.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:intl/intl.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
@@ -69,7 +70,7 @@ class ParentHomeTab extends StatelessWidget {
                             flex: 5,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [hero, if (hasQuiz) ...[const SizedBox(height: 12), quizCard], const TopperConsentCard(), ...feedCards, ?latest],
+                              children: [const TridetaNoticeBanner(), hero, if (hasQuiz) ...[const SizedBox(height: 12), quizCard], const TopperConsentCard(), ...feedCards, ?latest],
                             ),
                           ),
                           const SizedBox(width: 24),
@@ -83,6 +84,7 @@ class ParentHomeTab extends StatelessWidget {
                     children: [
                       header,
                       const SizedBox(height: 18),
+                      const TridetaNoticeBanner(),
                       hero,
                       if (hasQuiz) ...[const SizedBox(height: 12), quizCard],
                       const TopperConsentCard(),

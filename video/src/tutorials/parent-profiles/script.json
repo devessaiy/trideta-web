@@ -1,0 +1,10 @@
+[
+  {"id": "intro", "text": "Trideta keeps a profile for you, and one for each of your children, each with its own PIN."},
+  {"id": "who", "text": "After you log in, you will see, Who's using Trideta? Tap your own profile."},
+  {"id": "create", "text": "The first time, create a PIN of four numbers, then type it again to confirm."},
+  {"id": "question", "text": "Then write a security question and its answer, in case you ever forget the PIN. Tap Save PIN."},
+  {"id": "child", "text": "Set a PIN for each child in the same way. A child's profile only shows their practice quizzes, and school news."},
+  {"id": "switch", "text": "To change profile, tap the switch button at the top of the home screen."},
+  {"id": "forgot", "text": "Forgot a PIN? Tap Forgot PIN, and answer the security question. If that fails too, ask the school to reset it."},
+  {"id": "outro", "text": "That's it. Pick a profile, type its PIN, and switch whenever you need to."}
+]

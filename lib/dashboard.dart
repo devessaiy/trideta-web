@@ -13,6 +13,7 @@ import 'package:trideta_v2/utils/resilient_request.dart';
 // MODULAR UI IMPORTS
 import 'package:trideta_v2/widgets/admin_bottom_nav_bar.dart';
 import 'package:trideta_v2/screens/admin/admin_dashboard_carousel.dart';
+import 'package:trideta_v2/screens/admin/admin_promo_carousel.dart';
 
 // SCREEN IMPORTS
 import 'package:trideta_v2/screens/admin/profile_menu_screen.dart';
@@ -534,6 +535,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 primaryColor: primaryColor,
                 isDark: isDark,
               );
+              // School admins only (this screen is the admin dashboard).
+              const promo = AdminPromoCarousel();
               final modules = _buildModules(isDark, primaryColor);
 
               final Widget body = wide
@@ -551,7 +554,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               flex: 5,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [session, const SizedBox(height: 16), carousel],
+                                children: [session, const SizedBox(height: 16), promo, const SizedBox(height: 16), carousel],
                               ),
                             ),
                             const SizedBox(width: 24),
@@ -568,7 +571,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         if (_schoolLogoUrl == null)
                           _buildLogoWarning(isDark, primaryColor),
                         session,
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
+                        promo,
+                        const SizedBox(height: 10),
                         carousel,
                         modules,
                       ],

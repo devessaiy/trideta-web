@@ -52,6 +52,7 @@ build-0ld/
 # Release APKs for GitHub Releases (uploaded, never committed)
 /dist/
 
-# Explainer videos (Remotion)
+# Explainer videos (Remotion). Voice clips are re-made with video/voice.sh.
 video/node_modules/
 video/out/
+video/public/voice/

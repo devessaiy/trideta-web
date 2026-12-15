@@ -1,0 +1,30 @@
+[
+  {
+    "id": "intro",
+    "text": "Here's how to send an alert to parents and teachers in the Trideta app."
+  },
+  {
+    "id": "open",
+    "text": "Tap Alerts at the bottom of the screen, then tap the plus button."
+  },
+  {
+    "id": "who",
+    "text": "Choose who gets it: everyone in the app, parents only, or teachers only. Alerts show only inside the Trideta app."
+  },
+  {
+    "id": "write",
+    "text": "Type a short title, and your message."
+  },
+  {
+    "id": "post",
+    "text": "Tap Post alert. It appears straight away on their phones."
+  },
+  {
+    "id": "debtors",
+    "text": "When less than half of this term's fees are collected, you'll see Remind parents who owe. Tap it, and Trideta sends a reminder only to parents who still owe."
+  },
+  {
+    "id": "outro",
+    "text": "That's it. Tap Alerts, then New alert, choose who gets it, and post."
+  }
+]

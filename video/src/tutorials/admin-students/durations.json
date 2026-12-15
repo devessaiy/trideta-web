@@ -1,0 +1,30 @@
+{
+  "intro": {
+    "seconds": 4.7,
+    "frames": 142
+  },
+  "open": {
+    "seconds": 11.9,
+    "frames": 357
+  },
+  "class": {
+    "seconds": 6.66,
+    "frames": 200
+  },
+  "bio": {
+    "seconds": 5.68,
+    "frames": 171
+  },
+  "parent": {
+    "seconds": 10.08,
+    "frames": 303
+  },
+  "save": {
+    "seconds": 9.55,
+    "frames": 287
+  },
+  "outro": {
+    "seconds": 8.17,
+    "frames": 246
+  }
+}

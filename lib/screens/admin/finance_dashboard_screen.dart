@@ -1,4 +1,5 @@
 import 'package:trideta_v2/screens/staff_attendance/staff_checkin_card.dart';
+import 'package:trideta_v2/widgets/trideta_notice_card.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
@@ -16,6 +17,7 @@ import 'package:trideta_v2/screens/admin/receipt_history_screen.dart';
 import 'package:trideta_v2/screens/admin/fee_structure_screen.dart';
 
 import 'package:trideta_v2/screens/auth/login_screen.dart';
+import 'package:trideta_v2/screens/shared/tutorials_screen.dart';
 
 class FinanceDashboardScreen extends StatefulWidget {
   final String userRole;
@@ -441,6 +443,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
               ],
             ),
             const SizedBox(height: 22),
+            const TridetaNoticeBanner(),
             StaffCheckinCard(isDark: isDark),
             THero(
               label: "Collected",
@@ -618,6 +621,18 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
               onPressed: _isUploadingAvatar ? null : _uploadAvatar,
             ),
           ],
+          const TLabel("Help"),
+          TGroup(
+            children: [
+              TRow(
+                icon: Icons.play_circle_outline_rounded,
+                title: "Tutorials",
+                subtitle: "Short videos on using Trideta",
+                chevron: true,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TutorialsScreen(roles: ['bursar']))),
+              ),
+            ],
+          ),
           const TLabel("Account"),
           TGroup(
             children: [

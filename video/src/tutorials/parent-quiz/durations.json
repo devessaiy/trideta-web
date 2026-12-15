@@ -1,0 +1,34 @@
+{
+  "intro": {
+    "seconds": 6.91,
+    "frames": 208
+  },
+  "open": {
+    "seconds": 6.49,
+    "frames": 195
+  },
+  "home": {
+    "seconds": 7.41,
+    "frames": 223
+  },
+  "list": {
+    "seconds": 7.84,
+    "frames": 236
+  },
+  "take": {
+    "seconds": 10.91,
+    "frames": 328
+  },
+  "result": {
+    "seconds": 8.84,
+    "frames": 266
+  },
+  "stars": {
+    "seconds": 11.9,
+    "frames": 358
+  },
+  "outro": {
+    "seconds": 8.09,
+    "frames": 243
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "intro": {
+    "seconds": 7.77,
+    "frames": 233
+  },
+  "home": {
+    "seconds": 4.16,
+    "frames": 125
+  },
+  "tabs": {
+    "seconds": 11.51,
+    "frames": 346
+  },
+  "new": {
+    "seconds": 5.74,
+    "frames": 173
+  },
+  "form": {
+    "seconds": 12.16,
+    "frames": 365
+  },
+  "submit": {
+    "seconds": 9.96,
+    "frames": 299
+  },
+  "status": {
+    "seconds": 11.72,
+    "frames": 352
+  },
+  "approved": {
+    "seconds": 8.72,
+    "frames": 262
+  },
+  "quiz": {
+    "seconds": 12.82,
+    "frames": 385
+  },
+  "outro": {
+    "seconds": 9.79,
+    "frames": 294
+  }
+}

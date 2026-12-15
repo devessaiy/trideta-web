@@ -1,0 +1,30 @@
+{
+  "intro": {
+    "seconds": 4.73,
+    "frames": 142
+  },
+  "open": {
+    "seconds": 8.54,
+    "frames": 257
+  },
+  "read": {
+    "seconds": 6.32,
+    "frames": 190
+  },
+  "approve": {
+    "seconds": 6.33,
+    "frames": 190
+  },
+  "return": {
+    "seconds": 8.03,
+    "frames": 241
+  },
+  "quiz": {
+    "seconds": 11.82,
+    "frames": 355
+  },
+  "outro": {
+    "seconds": 8.21,
+    "frames": 247
+  }
+}

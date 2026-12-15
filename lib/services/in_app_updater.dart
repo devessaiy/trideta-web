@@ -1,7 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart'
-    show kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -24,34 +23,6 @@ class InAppUpdater {
   static set downloaderForTest(ApkDownloader d) => _downloader = d;
 
   static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-
-  /// True when this copy of Trideta is the 32-bit APK (for 32-bit phones,
-  /// such as many Android Go phones). Read from the Dart runtime, which names
-  /// the phone type the app was built for, e.g. `on "android_arm"`.
-  static bool get isArm32Build => _android && dartTarget(Platform.version) == 'android_arm';
-
-  /// The build target in a Dart version string (`... on "android_arm64"`).
-  @visibleForTesting
-  static String dartTarget(String version) => RegExp(r'on "([a-z0-9_]+)"').firstMatch(version)?.group(1) ?? '';
-
-  /// The update link for this copy of the app. The 32-bit APK sits next to
-  /// the normal one with `-arm32` before `.apk`
-  /// (`.../trideta.apk` -> `.../trideta-arm32.apk`), so 32-bit phones stay on
-  /// 32-bit updates. The 64-bit app, and links that aren't an APK file (such
-  /// as a Play Store page), are left exactly as they are.
-  static String? updateUrlForThisBuild(String? url) => isArm32Build ? arm32Url(url) : url;
-
-  @visibleForTesting
-  static String? arm32Url(String? url) {
-    if (url == null) return null;
-    final trimmed = url.trim();
-    final uri = Uri.tryParse(trimmed);
-    if (uri == null || !uri.hasScheme) return url;
-    final path = uri.path;
-    final lower = path.toLowerCase();
-    if (!lower.endsWith('.apk') || lower.endsWith('-arm32.apk')) return url;
-    return uri.replace(path: '${path.substring(0, path.length - 4)}-arm32.apk').toString();
-  }
 
   static Future<bool> supported() async {
     if (!_android) return false;

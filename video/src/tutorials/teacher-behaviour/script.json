@@ -1,0 +1,10 @@
+[
+  {"id": "intro", "text": "Here's how to rate your pupils' behaviour, and write your remarks for their report cards."},
+  {"id": "home", "text": "On your home screen, tap Behaviour and remarks, and confirm it's you."},
+  {"id": "pick", "text": "The session and term are already filled in. Choose your class, and your pupils appear."},
+  {"id": "open", "text": "Tap a pupil's name to open their card."},
+  {"id": "rate", "text": "Rate each quality from one to five: punctuality, neatness, honesty, peer relationship, and manual dexterity. Five is the highest."},
+  {"id": "remark", "text": "Then type your remark as the form teacher. The head teacher's remark is added by your school."},
+  {"id": "save", "text": "When you have finished the class, tap Save. Pupils with a remark show Remark added."},
+  {"id": "outro", "text": "That's it. Choose the class, rate each pupil and add a remark, then tap Save."}
+]

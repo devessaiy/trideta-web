@@ -1,0 +1,10 @@
+[
+  {"id": "intro", "text": "Here's how to take your class attendance in Trideta. It only takes a minute each morning."},
+  {"id": "home", "text": "On your home screen, under Classroom, tap My students and attendance."},
+  {"id": "lock", "text": "Confirm it's you, with your fingerprint or your phone's PIN."},
+  {"id": "pick", "text": "Choose your class. Your pupils appear, with today's date and how many are marked."},
+  {"id": "mark", "text": "For each pupil, tap Punctual, Late, Absent or Sick. The count goes up as you mark them."},
+  {"id": "save", "text": "When everyone is marked, tap Save attendance. If you make a mistake, change it and save again."},
+  {"id": "scan", "text": "In a hurry? Switch to Scan QR, and scan the code on each pupil's ID card. Choose how they came in, and tap Save."},
+  {"id": "outro", "text": "That's it. Choose the class, mark each pupil, and tap Save attendance."}
+]

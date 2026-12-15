@@ -1,0 +1,13 @@
+[
+  {"id": "intro",   "text": "Here's how to enter your pupils' scores in Trideta. It takes about a minute for each subject."},
+  {"id": "home",    "text": "On your Trideta home screen, look under Results and lessons, and tap Enter scores."},
+  {"id": "lock",    "text": "For safety, confirm it's you, with your fingerprint or your phone's PIN."},
+  {"id": "pick",    "text": "The current session and term are already filled in. Choose your class, and then the subject."},
+  {"id": "list",    "text": "Your pupils appear, one card for each pupil."},
+  {"id": "type",    "text": "Type each pupil's scores into the boxes. The number in brackets is the highest score allowed, and the app will not let you go above it."},
+  {"id": "total",   "text": "The total and the grade update as you type, so you can check them straight away."},
+  {"id": "save",    "text": "When you have finished the class, tap Save scores. All the scores are saved together."},
+  {"id": "offline", "text": "No internet? Don't worry. Your scores are kept safely on your phone, and they upload by themselves when you are back online."},
+  {"id": "locked",  "text": "Once your school publishes the results, the scores are locked. If a published score is wrong, tell your school admin."},
+  {"id": "outro",   "text": "That's it. Pick the class and subject, type the scores, and tap Save."}
+]

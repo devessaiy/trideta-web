@@ -9,28 +9,6 @@ if (keystorePropertiesFile.exists()) {
 }
 // --- TRIDETA KEYSTORE LOGIC END ---
 
-// --- TRIDETA PHONE TYPE (ABI) START ---
-// Which phones this APK is for. Default: 64-bit phones (arm64-v8a), the build
-// every school has today. Pass trideta.abi=armeabi-v7a for the 32-bit APK.
-val tridetaAbi: String = (project.findProperty("trideta.abi") as String?)?.trim() ?: "arm64-v8a"
-require(tridetaAbi == "arm64-v8a" || tridetaAbi == "armeabi-v7a") {
-    "trideta.abi must be arm64-v8a or armeabi-v7a, not '$tridetaAbi'"
-}
-// The 32-bit APK needs Flutter to compile the app code for 32-bit phones too,
-// or it installs but cannot start. Flutter passes its --target-platform here.
-// (Only checked for the 32-bit APK, so the normal build behaves as before.)
-if (tridetaAbi == "armeabi-v7a") {
-    val flutterTargets = (project.findProperty("target-platform") as String?)
-        ?.split(",")?.map { it.trim() }
-    if (flutterTargets != null && "android-arm" !in flutterTargets) {
-        throw GradleException(
-            "The 32-bit APK needs --target-platform android-arm " +
-                "(Flutter was asked for ${flutterTargets.joinToString(",")})."
-        )
-    }
-}
-// --- TRIDETA PHONE TYPE (ABI) END ---
-
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -63,20 +41,14 @@ android {
         // 🚨 MULTIDEX: Handles the large method count from Firebase + Local Notifications
         multiDexEnabled = true
 
-        // Phones only (arm64-v8a). Windows Smart App Control on the build PC
-        // blocks Flutter's x86_64 compiler, and an APK with x86_64 plugin
-        // libraries but no x86_64 app code would crash on x86 devices; with
-        // arm64 only, x86 Chromebooks run it through their ARM translation.
-        // Without a filter, plugins' 32-bit libraries would let 32-bit phones
-        // install an app that can't run.
-        //
-        // 32-bit phones (many Android Go phones) get their own APK, built
-        // only on request, so the normal build stays exactly as it was:
-        //   flutter build apk --release --target-platform android-arm \
-        //     --android-project-arg trideta.abi=armeabi-v7a
+        // ARM phones: 32-bit (armeabi-v7a, most Android Go phones) and 64-bit
+        // (arm64-v8a). Must match the target platforms kept in
+        // android/build.gradle.kts: a library for an ABI with no app code
+        // would let that device install an app that can't run. x86 Chromebooks
+        // run the ARM code through translation.
         ndk {
             abiFilters.clear()
-            abiFilters += listOf(tridetaAbi)
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 

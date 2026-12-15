@@ -1,0 +1,30 @@
+{
+  "intro": {
+    "seconds": 5.83,
+    "frames": 175
+  },
+  "open": {
+    "seconds": 5.7,
+    "frames": 172
+  },
+  "who": {
+    "seconds": 10.97,
+    "frames": 330
+  },
+  "write": {
+    "seconds": 3.98,
+    "frames": 120
+  },
+  "post": {
+    "seconds": 6.06,
+    "frames": 182
+  },
+  "debtors": {
+    "seconds": 13.34,
+    "frames": 401
+  },
+  "outro": {
+    "seconds": 8.07,
+    "frames": 243
+  }
+}

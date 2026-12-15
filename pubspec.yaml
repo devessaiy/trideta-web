@@ -2,7 +2,7 @@ name: trideta_v2
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 2.2.6+17
+version: 2.2.7+18
 
 environment:
   sdk: ^3.10.8
@@ -55,6 +55,7 @@ dependencies:
   shared_preferences: any
   package_info_plus: ^9.0.1
   camera: ^0.12.2
+  video_player: ^2.14.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

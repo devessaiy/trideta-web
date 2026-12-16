@@ -2,6 +2,7 @@ import React from 'react';
 import {AbsoluteFill, Composition} from 'remotion';
 import {FPS, Tutorial} from './kit';
 import {TUTORIALS} from './tutorials';
+import {WebCompositions} from './web';
 
 // Every tutorial is laid out on a 1080 x 1920 canvas. "<id>" is the 720 x 1280
 // version for the app (small for mobile data); "<id>-hd" is full size, for sharing.
@@ -23,5 +24,6 @@ export const RemotionRoot: React.FC = () => (
         </React.Fragment>
       );
     })}
+    <WebCompositions />
   </>
 );

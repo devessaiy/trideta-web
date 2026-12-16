@@ -1,0 +1,186 @@
+# Weekly full backup of the Trideta Supabase database to Cloudflare R2.
+#
+# - Runs every Sunday at 02:17 UTC, and from the "Run workflow" button.
+# - pg_dump of the whole database (every schema: public, auth, storage, ...,
+#   with tables, data, functions, triggers, RLS policies and grants), plus the
+#   database roles (pg_dumpall --roles-only, without passwords).
+# - Each file is compressed, then encrypted with GPG (AES-256, passphrase)
+#   while it streams. Nothing unencrypted is ever written to disk, uploaded,
+#   kept as an artifact or printed to the log.
+# - Uploaded to R2 under trideta-db-backups/<year>/<month>/ with a dated name.
+#   This workflow never deletes or overwrites anything in R2.
+#
+# This repository is public, so its Actions logs are public. Do not add
+# `set -x`, `env` dumps or `cat` of any backup file to this workflow.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL               Session pooler connection string (port 5432)
+#   BACKUP_R2_ACCOUNT_ID          Cloudflare account ID
+#   BACKUP_R2_ACCESS_KEY_ID       R2 API token access key ID
+#   BACKUP_R2_SECRET_ACCESS_KEY   R2 API token secret access key
+#   BACKUP_R2_BUCKET              R2 bucket name
+#   BACKUP_ENCRYPTION_PASSPHRASE  Long random passphrase; keep a copy offline
+
+name: Weekly database backup
+
+on:
+  schedule:
+    - cron: '17 2 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.repository == 'devessaiy/trideta-web'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PG_BIN: /usr/lib/postgresql/17/bin
+      PREFIX: trideta-db-backups
+    steps:
+      - name: Check secrets are set
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          BACKUP_R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in SUPABASE_DB_URL BACKUP_R2_ACCOUNT_ID BACKUP_R2_ACCESS_KEY_ID \
+                      BACKUP_R2_SECRET_ACCESS_KEY BACKUP_R2_BUCKET BACKUP_ENCRYPTION_PASSPHRASE; do
+            if [ -z "${!name:-}" ]; then echo "::error::Secret $name is not set"; missing=1; fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+          if [ "${#BACKUP_ENCRYPTION_PASSPHRASE}" -lt 20 ]; then
+            echo "::error::BACKUP_ENCRYPTION_PASSPHRASE must be at least 20 characters"; exit 1
+          fi
+          # pg_dump cannot work through the transaction pooler (port 6543).
+          if [[ "$SUPABASE_DB_URL" == *":6543"* ]]; then
+            echo "::error::SUPABASE_DB_URL uses port 6543 (transaction pooler). Use the Session pooler string (port 5432)."; exit 1
+          fi
+          echo "All backup secrets are set."
+
+      - name: Install PostgreSQL 17 client
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          "$PG_BIN/pg_dump" --version
+
+      - name: Dump, compress and encrypt
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
+          out="$RUNNER_TEMP/backup"
+          mkdir -p "$out"
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+
+          # Encrypt stdin to the file in $1. The passphrase goes through a pipe
+          # (file descriptor 3), never through the command line or the disk.
+          encrypt() {
+            gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 \
+                --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 \
+                --s2k-mode 3 --s2k-count 65011712 --compress-algo none \
+                --output "$1" 3< <(printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE")
+          }
+
+          db="trideta-db-$stamp.dump.gpg"
+          roles="trideta-roles-$stamp.sql.gz.gpg"
+
+          # Whole database: every schema (including auth and storage), data,
+          # functions, triggers, RLS policies and grants. Custom format is
+          # compressed (level 9) and restores with pg_restore.
+          "$PG_BIN/pg_dump" --dbname="$SUPABASE_DB_URL" --no-password \
+              --format=custom --compress=9 --quote-all-identifiers \
+            | encrypt "$out/$db"
+
+          # Database roles and their settings, without passwords (Supabase
+          # does not allow reading password hashes).
+          "$PG_BIN/pg_dumpall" --dbname="$SUPABASE_DB_URL" --no-password \
+              --roles-only --no-role-passwords --quote-all-identifiers \
+            | gzip -9 | encrypt "$out/$roles"
+
+          # Check the encrypted dump decrypts and is a readable dump: only
+          # counts are printed, never the contents.
+          entries="$(gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+                       --decrypt "$out/$db" 3< <(printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE") \
+                     | "$PG_BIN/pg_restore" --list | grep -vc '^;' || true)"
+          policies="$(gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+                       --decrypt "$out/$db" 3< <(printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE") \
+                     | "$PG_BIN/pg_restore" --list | grep -c ' POLICY ' || true)"
+          if [ "${entries:-0}" -lt 100 ]; then
+            echo "::error::The dump looks incomplete ($entries entries)"; exit 1
+          fi
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+              --decrypt "$out/$roles" 3< <(printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE") \
+            | gzip -t
+
+          (cd "$out" && sha256sum "$db" "$roles" > "trideta-db-$stamp.SHA256SUMS")
+          rm -rf "$GNUPGHOME"
+
+          echo "Dump checked: $entries entries, $policies RLS policies."
+          ls -l "$out" | awk 'NR>1 {print $5, $9}'
+          {
+            echo "STAMP=$stamp"
+            echo "BACKUP_DIR=$out"
+          } >> "$GITHUB_ENV"
+
+      - name: Upload to R2 (never deletes or overwrites)
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          echo "::add-mask::$endpoint"
+          folder="$PREFIX/${STAMP:0:4}/${STAMP:5:2}"
+          cd "$BACKUP_DIR"
+          for f in trideta-*"$STAMP"*; do
+            key="$folder/$f"
+            if aws s3api head-object --endpoint-url "$endpoint" --bucket "$R2_BUCKET" \
+                 --key "$key" > /dev/null 2>&1; then
+              echo "::error::$key already exists in R2; refusing to overwrite it"; exit 1
+            fi
+            aws s3api put-object --endpoint-url "$endpoint" --bucket "$R2_BUCKET" \
+              --key "$key" --body "$f" --content-type application/octet-stream > /dev/null
+            remote="$(aws s3api head-object --endpoint-url "$endpoint" --bucket "$R2_BUCKET" \
+                        --key "$key" --query ContentLength --output text)"
+            local_size="$(stat -c %s "$f")"
+            if [ "$remote" != "$local_size" ]; then
+              echo "::error::$f: size in R2 ($remote) differs from local ($local_size)"; exit 1
+            fi
+            echo "Uploaded $key ($local_size bytes)"
+          done
+
+      - name: Remove local encrypted files
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/backup" "$RUNNER_TEMP/gnupg"

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'; // Required for kIsWeb
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../main.dart';
 import '../../dashboard.dart';
@@ -152,6 +153,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
             'setup_completed': true,
           })
           .eq('id', _schoolId!);
+      LookupCache.clear(); // the session and term may have changed
 
       // 3. Save Classes to Relational Table
       List<Map<String, dynamic>> classesToInsert = [];

@@ -5,6 +5,7 @@ import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 
 class EndOfTermProceedingsScreen extends StatefulWidget {
   const EndOfTermProceedingsScreen({super.key});
@@ -154,6 +155,8 @@ class _EndOfTermProceedingsScreenState extends State<EndOfTermProceedingsScreen>
         ),
         timeout: const Duration(seconds: 45),
       );
+      // New term and new balances: drop saved lookups, reload finance screens.
+      FinanceSignal.changed();
       final bool alreadyAdvanced =
           result is Map && result['status'] == 'already_advanced';
       final int carriedStudents = result is Map

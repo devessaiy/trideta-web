@@ -4,6 +4,7 @@ import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/holiday_gate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
@@ -445,6 +446,8 @@ class _EndOfYearProcessingScreenState extends State<EndOfYearProcessingScreen>
           'p_debts': _debtsPayload,
         },
       );
+      // New session and new balances: drop saved lookups, reload finance screens.
+      FinanceSignal.changed();
 
       if (mounted) {
         showSuccessDialog(

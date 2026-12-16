@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'receipt_view_screen.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
 
 class ReceiptHistoryScreen extends StatefulWidget {
   /// True when shown as a tab (no back button).
@@ -29,13 +31,38 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
   @override
   void initState() {
     super.initState();
+    FinanceSignal.changes.addListener(_onFinanceChanged);
     _initData();
+  }
+
+  @override
+  void dispose() {
+    FinanceSignal.changes.removeListener(_onFinanceChanged);
+    super.dispose();
+  }
+
+  /// A payment or fee changed: reload quietly (the list stays on screen).
+  void _onFinanceChanged() {
+    if (mounted && _schoolId != null) _fetchTransactions();
+  }
+
+  String get _cacheKey => 'receipts:${_supabase.auth.currentUser?.id}';
+
+  /// Shows the last saved receipts at once (no spinner).
+  Future<void> _showSaved() async {
+    final c = await LocalCache.get(_cacheKey);
+    if (c is! List || !mounted || _transactions.isNotEmpty) return;
+    setState(() {
+      _transactions = [for (final x in c) Map<String, dynamic>.from(x as Map)];
+      _isLoading = false;
+    });
   }
 
   // ===========================================================================
   // 🚨 STABLE FETCH ENGINE (Pull-to-Refresh instead of WebSockets)
   // ===========================================================================
   Future<void> _initData() async {
+    await _showSaved();
     await _fetchSchoolId();
     await _fetchTransactions();
   }
@@ -44,12 +71,7 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
     try {
       final user = _supabase.auth.currentUser;
       if (user != null) {
-        final profile = await _supabase
-            .from('profiles')
-            .select('school_id')
-            .eq('id', user.id)
-            .single();
-        _schoolId = profile['school_id'];
+        _schoolId = await LookupCache.mySchoolId(_supabase);
       }
     } catch (e) {
       debugPrint("School ID Fetch Error: $e");
@@ -67,9 +89,10 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
       return;
     }
 
+    // With receipts already on screen, reload quietly (no spinner).
     if (mounted) {
       setState(() {
-        _isLoading = true;
+        _isLoading = _transactions.isEmpty;
         _hasError = false;
       });
     }
@@ -88,6 +111,7 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen>
           _isLoading = false;
         });
       }
+      await LocalCache.put(_cacheKey, data);
     } catch (e) {
       debugPrint("Transaction Fetch Error: $e");
       if (mounted) {

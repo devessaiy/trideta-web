@@ -199,7 +199,9 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
         '2922a5a8|affective_traits|${_schoolId!}|${_selectedSession!}|${_selectedTerm!}|${_classNameToIdMap[_selectedClass]!}',
         () async => await _supabase
             .from('affective_traits')
-            .select()
+            .select(
+              'student_id, punctuality, neatness, honesty, peer_relationship, manual_dexterity, class_teacher_remark',
+            )
             .eq('school_id', _schoolId!)
             .eq('academic_session', _selectedSession!)
             .eq('term', _selectedTerm!)
@@ -267,55 +269,70 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     }
 
     try {
-      for (var student in _students) {
-        String sId = student['id'].toString();
-        var data = _affectiveData[sId]!;
-
-        // Published (locked): only the principal's remark can still be saved.
-        if (!_isLocked) {
-          final existing = await _supabase
-              .from('affective_traits')
-              .select('id')
-              .eq('student_id', sId)
-              .eq('academic_session', _selectedSession!)
-              .eq('term', _selectedTerm!)
-              .maybeSingle();
-
-          final payload = {
-            'school_id': _schoolId,
-            'student_id': sId,
-            'academic_session': _selectedSession,
-            'term': _selectedTerm,
-            'class_id': _classNameToIdMap[_selectedClass],
-            'class_level': _selectedClass,
-            'punctuality': data['punctuality'],
-            'neatness': data['neatness'],
-            'honesty': data['honesty'],
-            'peer_relationship': data['peer_relationship'],
-            'manual_dexterity': data['manual_dexterity'],
-            'class_teacher_remark': data['class_teacher_remark'],
-          };
-
-          if (existing == null) {
-            await _supabase.from('affective_traits').insert(payload);
-          } else {
-            await _supabase
-                .from('affective_traits')
-                .update(payload)
-                .eq('id', existing['id']);
-          }
-        }
-
-        if (isAdmin &&
-            data['principal_remark'] != null &&
-            data['principal_remark'].toString().isNotEmpty) {
+      // Published (locked): only the principal's remark can still be saved.
+      if (!_isLocked) {
+        // ⚡ One request for the whole class instead of a read plus a write
+        // per student. The table has one row per (student, session, term),
+        // so "insert, or update the row that is already there" is exactly
+        // what the old row-by-row save did, with the same values.
+        final payloads = [
+          for (final student in _students)
+            () {
+              final sId = student['id'].toString();
+              final data = _affectiveData[sId]!;
+              return {
+                'school_id': _schoolId,
+                'student_id': sId,
+                'academic_session': _selectedSession,
+                'term': _selectedTerm,
+                'class_id': _classNameToIdMap[_selectedClass],
+                'class_level': _selectedClass,
+                'punctuality': data['punctuality'],
+                'neatness': data['neatness'],
+                'honesty': data['honesty'],
+                'peer_relationship': data['peer_relationship'],
+                'manual_dexterity': data['manual_dexterity'],
+                'class_teacher_remark': data['class_teacher_remark'],
+              };
+            }(),
+        ];
+        const int chunk = 200;
+        for (int i = 0; i < payloads.length; i += chunk) {
           await _supabase
-              .from('term_results')
-              .update({'principal_remark': data['principal_remark']})
-              .eq('student_id', sId)
-              .eq('academic_session', _selectedSession!)
-              .eq('term', _selectedTerm!)
-              .eq('class_id', _classNameToIdMap[_selectedClass]!);
+              .from('affective_traits')
+              .upsert(
+                payloads.sublist(i, (i + chunk).clamp(0, payloads.length)),
+                onConflict: 'student_id,academic_session,term',
+              );
+        }
+      }
+
+      // The principal's remarks live on each student's term result. Same
+      // updates as before, sent 6 at a time instead of one after another.
+      if (isAdmin) {
+        final remarks = <MapEntry<String, String>>[
+          for (final student in _students)
+            if ((_affectiveData[student['id'].toString()]!['principal_remark'] ?? '')
+                .toString()
+                .isNotEmpty)
+              MapEntry(
+                student['id'].toString(),
+                _affectiveData[student['id'].toString()]!['principal_remark']
+                    .toString(),
+              ),
+        ];
+        const int parallel = 6;
+        for (int i = 0; i < remarks.length; i += parallel) {
+          await Future.wait([
+            for (final r in remarks.skip(i).take(parallel))
+              _supabase
+                  .from('term_results')
+                  .update({'principal_remark': r.value})
+                  .eq('student_id', r.key)
+                  .eq('academic_session', _selectedSession!)
+                  .eq('term', _selectedTerm!)
+                  .eq('class_id', _classNameToIdMap[_selectedClass]!),
+          ]);
         }
       }
 

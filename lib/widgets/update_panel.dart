@@ -99,16 +99,31 @@ class _UpdatePanelState extends State<UpdatePanel> with WidgetsBindingObserver {
     });
     try {
       final d = await InAppUpdater.downloader();
-      final apk = await d.download(widget.url!.trim(), widget.build!, onProgress: (p) {
-        if (mounted) setState(() => _progress = p);
-      });
-      final bad = await InAppUpdater.verify(apk, widget.build!);
-      if (bad != null) {
-        _fail(bad);
+      // The smaller file for this phone type first; the one-for-all file if
+      // that one is missing or not right (see updateUrlsFor).
+      final urls = updateUrlsFor(widget.url!.trim());
+      for (var i = 0; i < urls.length; i++) {
+        final last = i == urls.length - 1;
+        final File apk;
+        try {
+          apk = await d.download(urls[i], widget.build!, onProgress: (p) {
+            if (mounted) setState(() => _progress = p);
+          });
+        } on ApkDownloadException catch (e) {
+          final s = e.status;
+          if (!last && s != null && s >= 400 && s < 500) continue;
+          rethrow; // a cut connection resumes the same file on Try again
+        }
+        final bad = await InAppUpdater.verify(apk, widget.build!);
+        if (bad != null) {
+          if (!last) continue;
+          _fail(bad);
+          return;
+        }
+        _apk = apk;
+        await _install();
         return;
       }
-      _apk = apk;
-      await _install();
     } on ApkDownloadException catch (e) {
       _fail(e.message);
     } catch (e) {

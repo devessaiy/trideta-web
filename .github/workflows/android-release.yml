@@ -4,8 +4,11 @@
 #   `version: 2.2.9+20` push the tag `v2.2.9`. The APK is signed with the
 #   release key (repository secrets below), checked against the APK of the
 #   current latest release (same key, or phones refuse the update), and
-#   published as `trideta.apk` on a new latest GitHub release. The app's
-#   update link always points at the latest release's trideta.apk.
+#   published on a new latest GitHub release as `trideta.apk` (all phones)
+#   plus `trideta-arm64-v8a.apk` and `trideta-armeabi-v7a.apk` (one phone
+#   type each, smaller). The app's update link still points at the latest
+#   release's trideta.apk; app versions from this change on fetch their
+#   phone type's file beside it and fall back to trideta.apk.
 #   The update rules (public.app_release) are NOT changed here: set
 #   latest_build (optional update) or min_build (forced) once it is out.
 #   See docs/app-updates.md.
@@ -98,8 +101,28 @@ jobs:
 
       - run: flutter pub get
 
+      # Three files with the same code, key and build number:
+      #   trideta.apk              one for all phones (32- and 64-bit): the
+      #                            fallback, and the file older app versions use
+      #   trideta-arm64-v8a.apk    64-bit phones only, about half the size
+      #   trideta-armeabi-v7a.apk  32-bit phones (Android Go) only
+      # The app downloads the file for its own phone type and falls back to
+      # trideta.apk if that is missing. force-version-code-ignoring-abi keeps
+      # every file at the pubspec build number (Flutter would otherwise add
+      # 1000 or 2000), so the update rules, the "newer than this build" check
+      # and moving between the files all keep working.
       - name: Build APK
-        run: flutter build apk --release
+        run: |
+          set -e
+          mkdir -p dist
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk dist/trideta.apk
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
+            --android-project-arg=force-version-code-ignoring-abi=true
+          for abi in arm64-v8a armeabi-v7a; do
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "dist/trideta-$abi.apk"
+          done
+          ls -l dist
 
       - name: Check the signature
         id: sig
@@ -107,7 +130,8 @@ jobs:
           set -o pipefail
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           echo "Using $apksigner"
-          apk=build/app/outputs/flutter-apk/app-release.apk
+          apk=dist/trideta.apk
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           cert() {
             "$apksigner" verify --verbose --print-certs "$1" > "$RUNNER_TEMP/certs.txt" 2>&1 || {
               cat "$RUNNER_TEMP/certs.txt" >&2; return 1; }
@@ -129,16 +153,37 @@ jobs:
               exit 1
             fi
           fi
-          mkdir -p dist
-          cp "$apk" dist/trideta.apk
-          ls -l dist/trideta.apk
+          # Every file: same key as trideta.apk, the pubspec build number, and
+          # (for the phone-type files) only that type's native code.
+          for f in dist/trideta.apk dist/trideta-arm64-v8a.apk dist/trideta-armeabi-v7a.apk; do
+            c=$(cert "$f")
+            if [ "$c" != "$new" ]; then
+              if [ "$RELEASE" = "true" ]; then
+                echo "::error::$f is signed with a different key than trideta.apk ($c, not $new). Phones would refuse it."; exit 1
+              fi
+              # Check builds have no release key: each Gradle run may sign with
+              # its own throwaway debug key, so only note it.
+              echo "::warning::$f has a different debug key than trideta.apk (check build only; releases use the one release key)."
+            fi
+            code=$("$aapt2" dump badging "$f" | grep -m1 -o "versionCode='[0-9]*'" | tr -dc '0-9')
+            [ "$code" = "${{ steps.v.outputs.build }}" ] || {
+              echo "::error::$f has versionCode $code, expected ${{ steps.v.outputs.build }} (the pubspec build number)."; exit 1; }
+            echo "$f: versionCode $code, $(stat -c %s "$f") bytes"
+          done
+          for abi in arm64-v8a armeabi-v7a; do
+            others=$(unzip -Z1 "dist/trideta-$abi.apk" "lib/*" | grep -v "^lib/$abi/" || true)
+            [ -z "$others" ] || { echo "::error::trideta-$abi.apk also holds other phone types: $others"; exit 1; }
+            unzip -Z1 "dist/trideta-$abi.apk" "lib/$abi/libapp.so" > /dev/null || {
+              echo "::error::trideta-$abi.apk has no app code for $abi."; exit 1; }
+          done
+          ls -l dist
 
       - name: Publish the release
         if: env.RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/trideta.apk \
+          gh release create "$GITHUB_REF_NAME" dist/trideta.apk dist/trideta-arm64-v8a.apk dist/trideta-armeabi-v7a.apk \
             --title "Trideta ${{ steps.v.outputs.name }} (build ${{ steps.v.outputs.build }})" \
             --generate-notes \
             --latest

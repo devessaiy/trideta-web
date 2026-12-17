@@ -12,7 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:trideta_v2/services/background_removal.dart';
 import 'dart:ui' as ui;
-import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:trideta_v2/utils/photo_crop.dart';
 
 class StaffProfileScreen extends StatefulWidget {
   final Map<String, dynamic> staffData;
@@ -269,30 +269,9 @@ class _StaffProfileScreenState extends State<StaffProfileScreen>
 
         if (mounted) Navigator.pop(context);
 
-        bool hasPopped = false;
-
-        final Uint8List? editedBytes = await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (editorContext) => ProImageEditor.memory(
-              imageToEdit,
-              callbacks: ProImageEditorCallbacks(
-                onImageEditingComplete: (Uint8List result) async {
-                  if (!hasPopped) {
-                    hasPopped = true;
-                    Navigator.pop(editorContext, result);
-                  }
-                },
-                onCloseEditor: (mode) {
-                  if (!hasPopped) {
-                    hasPopped = true;
-                    Navigator.pop(editorContext, null);
-                  }
-                },
-              ),
-            ),
-          ),
-        );
+        if (!mounted) return;
+        // Crop and rotate (the phone's own cropper; see photo_crop.dart).
+        final Uint8List? editedBytes = await cropPhoto(context, imageToEdit);
 
         if (editedBytes != null) {
           if (editedBytes.lengthInBytes > 500 * 1024) {

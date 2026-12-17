@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The notification icon is referenced by name from Dart, so keep it if
-     resource shrinking is ever switched on. -->
+<!-- Resources looked up by name (from Dart or by plugins), kept now that
+     resource shrinking is on: the notification icon and colour, and the
+     app icon. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_trideta" />
+    tools:keep="@drawable/ic_stat_trideta,@color/notification_accent,@mipmap/launcher_icon" />

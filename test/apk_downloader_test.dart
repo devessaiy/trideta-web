@@ -150,4 +150,49 @@ void main() {
     await d.cleanUpTo(16); // after updating to 16
     expect(await d.apkFor(16).exists(), isFalse);
   });
+
+  test('a half download is never continued from a different file', () async {
+    final d = ApkDownloader(tmp);
+    srv.dropAfter = 120000;
+    await expectLater(d.download(srv.latest, 16), throwsA(isA<ApkDownloadException>()));
+    expect(await d.bytesSoFar(16), 120000);
+    // Same build, another address (the one-for-all file after the phone-type one).
+    final other = 'http://127.0.0.1:${srv.server.port}/file';
+    final f = await d.download(other, 16);
+    expect(srv.ranges.last, isNull, reason: 'must start over, not resume');
+    expect(await f.readAsBytes(), body);
+  });
+
+  test('a refused file reports the server answer', () async {
+    final d = ApkDownloader(tmp);
+    srv.status = 404;
+    await expectLater(
+      d.download(srv.latest, 16),
+      throwsA(isA<ApkDownloadException>().having((e) => e.status, 'status', 404)),
+    );
+  });
+
+  group('updateUrlsFor', () {
+    const url = 'https://github.com/devessaiy/trideta-web/releases/latest/download/trideta.apk';
+    test('64-bit phone: its own file first, then the one-for-all file', () {
+      expect(updateUrlsFor(url, platform: '3.10.0 (stable) on "android_arm64"'), [
+        'https://github.com/devessaiy/trideta-web/releases/latest/download/trideta-arm64-v8a.apk',
+        url,
+      ]);
+    });
+    test('32-bit phone: its own file first, then the one-for-all file', () {
+      expect(updateUrlsFor(url, platform: '3.10.0 (stable) on "android_arm"'), [
+        'https://github.com/devessaiy/trideta-web/releases/latest/download/trideta-armeabi-v7a.apk',
+        url,
+      ]);
+    });
+    test('unknown phone type or another kind of link: only the given link', () {
+      expect(updateUrlsFor(url, platform: '3.10.0 (stable) on "android_x64"'), [url]);
+      expect(updateUrlsFor(url, platform: '3.10.0 (stable) on "windows_x64"'), [url]);
+      const store = 'https://example.com/get?app=trideta';
+      expect(updateUrlsFor(store, platform: 'on "android_arm64"'), [store]);
+      const other = 'https://example.com/app.apk';
+      expect(updateUrlsFor(other, platform: 'on "android_arm64"'), [other]);
+    });
+  });
 }

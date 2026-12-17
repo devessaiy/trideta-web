@@ -14,7 +14,10 @@ class DownloadProgress {
 
 class ApkDownloadException implements Exception {
   final String message;
-  const ApkDownloadException(this.message);
+
+  /// The server's answer when it refused the file (such as 404), else null.
+  final int? status;
+  const ApkDownloadException(this.message, {this.status});
   @override
   String toString() => message;
 }
@@ -42,6 +45,19 @@ class ApkDownloader {
   File apkFor(int build) => File('${dir.path}${Platform.pathSeparator}trideta-$build.apk');
   File _partFor(int build) => File('${apkFor(build).path}.part');
   File _metaFor(int build) => File('${dir.path}${Platform.pathSeparator}trideta-$build.json');
+
+  /// Which address a half download came from, so it is only ever continued
+  /// from that same file (a phone-type APK and the one-for-all APK differ).
+  File _partUrlFor(int build) => File('${dir.path}${Platform.pathSeparator}trideta-$build.part.json');
+
+  Future<String?> _partUrl(int build) async {
+    try {
+      final m = jsonDecode(await _partUrlFor(build).readAsString());
+      return m is Map ? m['url']?.toString() : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// The finished download for [build], if there is one.
   Future<File?> completed(int build) async {
@@ -81,6 +97,12 @@ class ApkDownloader {
 
     final part = _partFor(build);
     int have = await part.exists() ? await part.length() : 0;
+    if (have > 0 && await _partUrl(build) != url) {
+      // Half of a different file (or of unknown origin): never mix the two.
+      await part.delete().catchError((_) => part);
+      have = 0;
+    }
+    await _partUrlFor(build).writeAsString(jsonEncode({'url': url}));
 
     final client = clientFactory();
     try {
@@ -124,7 +146,7 @@ class ApkDownloader {
         return await download(url, build, onProgress: onProgress);
       } else {
         await res.stream.drain<void>();
-        throw ApkDownloadException('The update server answered ${res.statusCode}.');
+        throw ApkDownloadException('The update server answered ${res.statusCode}.', status: res.statusCode);
       }
 
       final sink = part.openWrite(mode: append ? FileMode.append : FileMode.write);
@@ -156,6 +178,9 @@ class ApkDownloader {
       if (await apk.exists()) await apk.delete();
       await part.rename(apk.path);
       await _metaFor(build).writeAsString(jsonEncode({'total': got, 'url': url}));
+      try {
+        await _partUrlFor(build).delete();
+      } catch (_) {}
       onProgress?.call(DownloadProgress(got, got));
       return apk;
     } on SocketException {
@@ -179,7 +204,7 @@ class ApkDownloader {
     if (!await dir.exists()) return;
     await for (final e in dir.list()) {
       final name = e.uri.pathSegments.isEmpty ? '' : e.uri.pathSegments.last;
-      final m = RegExp(r'^trideta-(\d+)\.(apk|apk\.part|json)$').firstMatch(name);
+      final m = RegExp(r'^trideta-(\d+)\.(apk|apk\.part|json|part\.json)$').firstMatch(name);
       if (m == null) continue;
       if (keep != null && int.parse(m.group(1)!) == keep) continue;
       try {
@@ -203,10 +228,34 @@ class ApkDownloader {
   }
 
   Future<void> _delete(int build) async {
-    for (final f in [apkFor(build), _partFor(build), _metaFor(build)]) {
+    for (final f in [apkFor(build), _partFor(build), _metaFor(build), _partUrlFor(build)]) {
       try {
         if (await f.exists()) await f.delete();
       } catch (_) {}
     }
   }
+}
+
+/// The update files to try for this phone, best first.
+///
+/// Each release has one APK per phone type (`trideta-arm64-v8a.apk` for
+/// 64-bit phones, `trideta-armeabi-v7a.apk` for 32-bit ones, about half the
+/// size) and the one-for-all `trideta.apk`. The phone type is the one the
+/// app is running as now ([platform] is `Platform.version`, which ends in
+/// `on "android_arm64"` or `on "android_arm"`), so the file always fits.
+/// If the type is unknown, or [url] is not a `.../trideta.apk` link, only
+/// [url] is tried. All files of a release carry the same build number.
+List<String> updateUrlsFor(String url, {String? platform}) {
+  final v = platform ?? Platform.version;
+  final String? abi = v.contains('"android_arm64"')
+      ? 'arm64-v8a'
+      : v.contains('"android_arm"')
+          ? 'armeabi-v7a'
+          : null;
+  final u = Uri.tryParse(url);
+  if (abi == null || u == null || u.hasQuery || u.pathSegments.isEmpty || u.pathSegments.last != 'trideta.apk') {
+    return [url];
+  }
+  final segs = [...u.pathSegments]..[u.pathSegments.length - 1] = 'trideta-$abi.apk';
+  return [u.replace(pathSegments: segs).toString(), url];
 }

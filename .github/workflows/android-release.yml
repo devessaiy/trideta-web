@@ -157,7 +157,9 @@ jobs:
           # (for the phone-type files) only that type's native code.
           for f in dist/trideta.apk dist/trideta-arm64-v8a.apk dist/trideta-armeabi-v7a.apk; do
             c=$(cert "$f")
-            [ "$c" = "$new" ] || { echo "::error::$f is signed with a different key than trideta.apk."; exit 1; }
+            [ "$c" = "$new" ] || {
+              grep -i "digest\|signer\|verified" "$RUNNER_TEMP/certs.txt" || true
+              echo "::error::$f is signed with a different key than trideta.apk ($c, not $new)."; exit 1; }
             code=$("$aapt2" dump badging "$f" | grep -m1 -o "versionCode='[0-9]*'" | tr -dc '0-9')
             [ "$code" = "${{ steps.v.outputs.build }}" ] || {
               echo "::error::$f has versionCode $code, expected ${{ steps.v.outputs.build }} (the pubspec build number)."; exit 1; }

@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 
 class SetupService {
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -36,6 +37,7 @@ class SetupService {
             'is_configured': true, // MARK AS DONE
           })
           .eq('id', schoolId);
+      LookupCache.clear(); // the session and term may have changed
 
       // 3. Insert Classes & Get IDs
       final Map<String, String> classIdMap = {};

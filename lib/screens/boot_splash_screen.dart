@@ -12,6 +12,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'package:trideta_v2/services/notification_service.dart';
 import 'package:trideta_v2/services/app_update_gate.dart';
+import 'package:trideta_v2/services/resume_route.dart';
+import 'package:trideta_v2/services/app_permissions.dart';
+import 'package:trideta_v2/screens/shared/permissions_screen.dart';
+import 'package:trideta_v2/services/session_guard.dart';
 import 'package:trideta_v2/firebase_options.dart';
 import 'package:trideta_v2/main.dart'; // Imports notifiers
 
@@ -39,6 +43,10 @@ class _BootSplashScreenState extends State<BootSplashScreen>
   // Starts the moment Supabase is ready and runs alongside the rest of boot,
   // so it adds no waiting in the normal case. Never throws.
   Future<AppUpdateInfo> _updateCheck = Future.value(AppUpdateInfo.none);
+
+  // True when the permissions screen opens after the splash (first open, or
+  // something Trideta uses is still not allowed). Android phones only.
+  bool _showPermissions = false;
 
   @override
   void initState() {
@@ -114,18 +122,19 @@ class _BootSplashScreenState extends State<BootSplashScreen>
 
     // 3. SMART NOTIFICATIONS
     // ⚡ These need Firebase AND Supabase, so they start only after both are
-    // ready — but they no longer block the theme and colour work below. We
-    // still wait for them before leaving the splash, exactly as before.
+    // ready. They finish in the background: the app no longer waits up to
+    // 5 seconds for them on the splash screen. Nothing on the next screen
+    // needs them to be done (the push token is saved when they finish, and
+    // again at every sign-in).
     final session = Supabase.instance.client.auth.currentSession;
-    Future<void> notificationsFuture = Future<void>.value();
-    if (!kIsWeb || session != null) {
-      // Never let a slow connection hold the app on the splash screen.
-      notificationsFuture = NotificationService().initialize().timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {},
-      );
-      // An early error is still delivered at the `await` further down.
-      notificationsFuture.ignore();
+    // When the permissions screen comes next, it explains notifications
+    // first and starts them itself; otherwise their pop-up would appear
+    // before the explanation. Local checks only: no waiting on the internet.
+    _showPermissions = await AppPermissions.needsPrompt();
+    if ((!kIsWeb || session != null) && !_showPermissions) {
+      NotificationService().initialize().catchError((Object e) {
+        debugPrint("Notifications setup failed: $e");
+      });
     }
 
     // ==========================================
@@ -153,48 +162,53 @@ class _BootSplashScreenState extends State<BootSplashScreen>
     }
 
     if (session != null && !useCachedColor) {
-      try {
-        final userId = session.user.id;
-        final userData = await Supabase.instance.client
-            .from('profiles')
-            .select('role, schools(brand_color)')
-            .eq('id', userId)
-            .single()
-            .timeout(const Duration(seconds: 5));
-
-        final role = userData['role']?.toString().toLowerCase();
-
-        // If they are an Admin/Teacher, try to use their school's color
-        if (role != 'parent' && userData['schools'] != null) {
-          String? dbColorStr = userData['schools']['brand_color'];
-
-          if (dbColorStr != null && dbColorStr.isNotEmpty) {
-            try {
-              dbColorStr = dbColorStr.replaceAll('#', '');
-              if (dbColorStr.length == 6) {
-                dbColorStr = 'FF$dbColorStr';
-              }
-              finalColor = Color(int.parse(dbColorStr, radix: 16));
-            } catch (e) {
-              debugPrint("Failed to parse DB color: $e");
-            }
-          }
-        }
-      } catch (e) {
-        debugPrint("Offline or failed to fetch color: $e");
-        int? savedColor = prefs.getInt('app_primary_color');
-        if (savedColor != null) finalColor = Color(savedColor);
-      }
+      // ⚡ No colour saved on this phone yet: start with the default and
+      // fetch the school's colour in the background (it was a wait of up to
+      // 5 seconds). The colour is only used on ID cards, report cards and
+      // receipts, which are never the first screen.
+      _fetchBrandColor(session.user.id);
     } else {
       int? savedColor = prefs.getInt('app_primary_color');
       if (savedColor != null) finalColor = Color(savedColor);
     }
 
     appColorNotifier.value = finalColor;
+  }
 
-    // Notifications were running in the background of the work above;
-    // make sure they have finished (or timed out) before we continue.
-    await notificationsFuture;
+  /// The school's brand colour from the database, applied when it arrives.
+  /// Same rules as before: admins and teachers get their school's colour;
+  /// on any failure the default colour stays (this only runs when no colour
+  /// was saved on this phone).
+  static Future<void> _fetchBrandColor(String userId) async {
+    try {
+      final userData = await Supabase.instance.client
+          .from('profiles')
+          .select('role, schools(brand_color)')
+          .eq('id', userId)
+          .single()
+          .timeout(const Duration(seconds: 5));
+
+      final role = userData['role']?.toString().toLowerCase();
+
+      // If they are an Admin/Teacher, try to use their school's color
+      if (role != 'parent' && userData['schools'] != null) {
+        String? dbColorStr = userData['schools']['brand_color'];
+
+        if (dbColorStr != null && dbColorStr.isNotEmpty) {
+          try {
+            dbColorStr = dbColorStr.replaceAll('#', '');
+            if (dbColorStr.length == 6) {
+              dbColorStr = 'FF$dbColorStr';
+            }
+            appColorNotifier.value = Color(int.parse(dbColorStr, radix: 16));
+          } catch (e) {
+            debugPrint("Failed to parse DB color: $e");
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint("Offline or failed to fetch color: $e");
+    }
   }
 
   void _navigateNext() async {
@@ -211,12 +225,33 @@ class _BootSplashScreenState extends State<BootSplashScreen>
 
     final bool shouldShowOnboarding = kIsWeb ? false : !hasSeenOnboarding;
 
+    // ⚡ Still signed in (the user did not log out): go straight to their
+    // dashboard, so the login screen never shows, not even for a moment.
+    // The account is re-checked in the background right after
+    // (SessionGuard): a suspended or removed account, a terminated school
+    // or a revoked or expired sign-in is signed out and sent to login.
+    Widget? resumeScreen;
+    if (!shouldShowOnboarding &&
+        Supabase.instance.client.auth.currentSession != null) {
+      final r = await ResumeRoute.find();
+      if (r != null && !r.askRole) resumeScreen = r.screen;
+    }
+
     if (mounted) {
-      Widget nextScreen = shouldShowOnboarding
+      final bool resuming = resumeScreen != null;
+      Widget nextScreen = resumeScreen ?? (shouldShowOnboarding
           ? const OnboardingScreen()
           : (WebGate.guestOnly && Supabase.instance.client.auth.currentSession == null
               ? const GuestHomeScreen() // guest-only website: start on Find a school
-              : const LoginScreen());
+              : const LoginScreen()));
+      // First open, or something was refused before: explain and ask, then
+      // open the screen above.
+      if (_showPermissions) {
+        nextScreen = PermissionsScreen(
+          next: nextScreen,
+          startNotifications: true,
+        );
+      }
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
@@ -227,6 +262,7 @@ class _BootSplashScreenState extends State<BootSplashScreen>
               FadeTransition(opacity: animation, child: child),
         ),
       );
+      if (resuming) SessionGuard.revalidate();
       // Newer build available but not required: a skippable prompt.
       AppUpdateGate.apply(update);
     }

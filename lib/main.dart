@@ -7,6 +7,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/screens/boot_splash_screen.dart'; // 🚨 Imports your new loader!
 import 'package:trideta_v2/services/app_update_gate.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 
 // 🚨 FIREBASE IMPORTS
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -73,6 +74,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     // Catch people who leave the app open for days across a forced update.
     if (state == AppLifecycleState.resumed) {
       AppUpdateGate.recheckOnResume();
+      // Back on screen: open finance screens reload their balances quietly,
+      // so a payment made while the app was in the background shows at once.
+      FinanceSignal.changed();
     }
 
     if (state == AppLifecycleState.detached && !isInteractingWithSystem) {

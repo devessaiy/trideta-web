@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trideta_v2/services/auth_service.dart';
 import 'package:trideta_v2/services/biometric_service.dart';
 import 'package:trideta_v2/services/session_guard.dart';
+import 'package:trideta_v2/services/resume_route.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/services/app_activity_logger.dart'; // 🚨 INJECTED LOGGER
 
@@ -110,71 +111,20 @@ class _LoginScreenState extends State<LoginScreen> with AuthErrorHandler {
   // ⚡ FAST RESUME: no waiting on the internet when a session already exists
   // ============================================================================
   Future<bool> _tryFastResume() async {
-    try {
-      final user = _supabase.auth.currentUser;
-      if (user == null) return false;
-      final snap = await SessionSnapshot.load(user.id);
-      if (snap == null || !mounted) return false;
-
-      final role = (snap['role'] ?? '').toString();
-      // Website (when switched to guest-only): only Trideta's owner signs in here.
-      if (WebGate.guestOnly && snap['isOwner'] != true && role != 'owner') {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const UseTheAppScreen()),
-        );
-        return true;
-      }
-      if (role == 'admin' && snap['isConfigured'] != true) {
-        return false; // unfinished school setup: use the normal checks
-      }
-
-      if (role == 'parent') {
-        appColorNotifier.value = const Color(0xFF007ACC);
-      } else if (snap['isOwner'] != true) {
-        String? c = snap['brandColor']?.toString();
-        if (c != null && c.isNotEmpty) {
-          try {
-            c = c.replaceAll('#', '');
-            if (c.length == 6) c = 'FF$c';
-            appColorNotifier.value = Color(int.parse(c, radix: 16));
-          } catch (_) {}
-        }
-      }
-
-      final Widget? target;
-      if (snap['isOwner'] == true || role == 'owner') {
-        target = const TridetaOwnerDashboard();
-      } else if (role == 'admin') {
-        if (snap['isAlsoParent'] == true) {
-          _showRoleSelectionDialog(true);
-          SessionGuard.revalidate();
-          return true;
-        }
-        target = const DashboardScreen(userRole: "Admin");
-      } else if (role == 'parent') {
-        target = const FamilyGateScreen();
-      } else if (role == 'teacher') {
-        target = TeacherDashboardScreen(userRole: role);
-      } else if (role == 'bursar' || role == 'finance') {
-        target = FinanceDashboardScreen(userRole: role);
-      } else if (role == 'alumni') {
-        target = const AlumniGateScreen();
-      } else {
-        target = null;
-      }
-      if (target == null) return false;
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => target!),
-      );
-      SessionGuard.revalidate(); // checks suspension / termination quietly
+    // Same quick route the splash screen uses (see ResumeRoute).
+    final r = await ResumeRoute.find();
+    if (r == null || !mounted) return false;
+    if (r.askRole) {
+      _showRoleSelectionDialog(true);
+      SessionGuard.revalidate();
       return true;
-    } catch (e) {
-      debugPrint('Fast resume skipped: $e');
-      return false;
     }
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => r.screen!),
+    );
+    SessionGuard.revalidate(); // checks suspension / termination quietly
+    return true;
   }
 
   Future<void> _checkAndShowThemePopup() async {

@@ -8,6 +8,7 @@ import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 
 class FeeStructureScreen extends StatefulWidget {
   const FeeStructureScreen({super.key});
@@ -218,6 +219,8 @@ class _FeeStructureScreenState extends State<FeeStructureScreen>
         timeout: const Duration(seconds: 30),
       );
       final bool notFound = result is Map && result['status'] == 'not_found';
+      // Balances changed: finance screens reload them at once.
+      FinanceSignal.changed();
 
       if (mounted) {
         showSuccessDialog(
@@ -625,6 +628,8 @@ class _AddFeeFormState extends State<AddFeeForm> with AuthErrorHandler {
       } else {
         await _supabase.from('fee_structures').insert(payload);
       }
+      // Balances changed: finance screens reload them at once.
+      FinanceSignal.changed();
 
       if (mounted) {
         Navigator.pop(context);

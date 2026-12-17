@@ -94,6 +94,15 @@ class SessionGuard {
         subStatus: profile['schools']?['subscription_status']?.toString(),
       );
     } catch (e) {
+      // The sign-in was revoked or has expired for good: Supabase could not
+      // renew it and has signed the user out. Send them to login. (With no
+      // internet the sign-in is kept, so nobody is logged out offline.)
+      if (Supabase.instance.client.auth.currentSession == null) {
+        await _forceLogout(
+          'Your sign-in has ended. Please sign in again.',
+        );
+        return;
+      }
       debugPrint('Session check skipped: $e'); // offline or temporary problem
     } finally {
       _running = false;

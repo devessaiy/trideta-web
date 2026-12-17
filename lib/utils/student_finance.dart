@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 
 /// What a student owes at one moment, worked out the SAME way everywhere
 /// (student profile, receipts, ...), following the wallet rule:
@@ -88,13 +89,28 @@ class StudentFinanceCalculator {
     String studentId,
     Map<String, dynamic>? tx,
   ) async {
-    final student = await db
+    // ⚡ The student and their payments are read at the same time. Payments
+    // are never taken from a saved copy, so the balance is always current.
+    final studentFuture = db
         .from('students')
         .select(
           'school_id, class_id, class_level, category, wallet_balance, schools(current_session, current_term)',
         )
         .eq('id', studentId)
-        .single();
+        .single()
+        .then((v) => v); // a plain Future: the request is sent once
+    final paysFuture = db
+        .from('transactions')
+        .select(
+          'id, fee_id, category, amount, academic_session, academic_term, created_at, wallet_credit',
+        )
+        .eq('student_id', studentId)
+        .order('created_at', ascending: true)
+        .order('id', ascending: true)
+        .then((v) => v); // a plain Future: the request is sent once
+    // Started together; an error from either is reported by its await below.
+    paysFuture.ignore();
+    final student = await studentFuture;
 
     final String schoolId = student['school_id'].toString();
     final school = student['schools'];
@@ -124,21 +140,11 @@ class StudentFinanceCalculator {
       }
     }
 
-    final rawFees = await db
-        .from('fee_structures')
-        .select(
-          'id, fee_name, amount, academic_session, academic_term, applicable_classes, applicable_class_ids, applicable_categories',
-        )
-        .eq('school_id', schoolId);
+    // The school's fee list: shared by every student of the school, so it is
+    // read once and kept for a short while (see LookupCache).
+    final rawFees = await LookupCache.feeStructures(db, schoolId);
 
-    final rawPays = await db
-        .from('transactions')
-        .select(
-          'id, fee_id, category, amount, academic_session, academic_term, created_at, wallet_credit',
-        )
-        .eq('student_id', studentId)
-        .order('created_at', ascending: true)
-        .order('id', ascending: true);
+    final rawPays = await paysFuture;
 
     final List<Map<String, dynamic>> payments = (rawPays as List)
         .map((e) => Map<String, dynamic>.from(e as Map))

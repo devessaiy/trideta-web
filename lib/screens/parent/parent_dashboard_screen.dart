@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/student_finance.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
+import 'package:trideta_v2/widgets/lazy_indexed_stack.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 
@@ -38,8 +40,30 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   @override
   void initState() {
     super.initState();
+    FinanceSignal.changes.addListener(_onFinanceChanged);
     _fetchParentData();
   }
+
+  @override
+  void dispose() {
+    FinanceSignal.changes.removeListener(_onFinanceChanged);
+    super.dispose();
+  }
+
+  /// A payment or fee changed (or the app came back on screen): reload
+  /// quietly, so the new balance shows without a spinner.
+  void _onFinanceChanged() {
+    if (mounted) _fetchParentData(silent: true);
+  }
+
+  /// Pull-to-refresh: fresh lookups, then a quiet reload.
+  Future<void> _refresh() {
+    LookupCache.clear();
+    return _fetchParentData(silent: true);
+  }
+
+  bool _fetching = false;
+  bool _fetchAgain = false;
 
   // ===========================================================================
   // 🚨 SMART SHIELD UTILS (Identical to Master Detail)
@@ -94,6 +118,24 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   }
 
   Future<void> _fetchParentData({bool silent = false}) async {
+    // One load at a time; a change during a load runs one more (quiet) after.
+    if (_fetching) {
+      _fetchAgain = true;
+      return;
+    }
+    _fetching = true;
+    try {
+      await _loadParentData(silent: silent);
+    } finally {
+      _fetching = false;
+      if (_fetchAgain && mounted) {
+        _fetchAgain = false;
+        _fetchParentData(silent: true);
+      }
+    }
+  }
+
+  Future<void> _loadParentData({bool silent = false}) async {
     final cacheKey = 'dash:parent:${_supabase.auth.currentUser?.id}';
     // Show the last saved copy at once, then refresh quietly from the server.
     bool shownFromCache = silent;
@@ -166,16 +208,18 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           // One shared calculation (the same one the student profile and the
           // receipts use): past terms (negative wallet) + this term's fees
           // still unpaid, after any credit.
-          for (var child in _myChildren) {
-            final fin = await StudentFinanceCalculator.forStudent(
-              _supabase,
-              child['id'].toString(),
-            );
-            if (fin.totalOwed > 0) {
-              hasOutstandingDebt = true;
-              break;
-            }
-          }
+          // ⚡ All children are checked at the same time.
+          final owed = await Future.wait([
+            for (var child in _myChildren)
+              StudentFinanceCalculator.forStudent(
+                _supabase,
+                child['id'].toString(),
+              ).then((fin) => fin.totalOwed, onError: (Object e) {
+                debugPrint("Error checking debt logic: $e");
+                return 0.0;
+              }),
+          ]);
+          hasOutstandingDebt = owed.any((o) => o > 0);
         } catch (e) {
           debugPrint("Error checking debt logic: $e");
         }
@@ -259,11 +303,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         myChildren: _myChildren,
         alerts: _alerts,
         showAlertBrief: _showAlertBrief,
-        onRefresh: () => _fetchParentData(silent: true),
+        onRefresh: _refresh,
         onNavigate: (i) => setState(() => _currentIndex = i),
         onDismissAlert: () => setState(() => _showAlertBrief = false),
       ),
-      ParentWardsTab(myChildren: _myChildren, onRefresh: _fetchParentData),
+      ParentWardsTab(myChildren: _myChildren, onRefresh: _refresh),
       const ParentAlertsMasterDetail(),
       ParentProfileTab(parentName: _parentName),
     ];
@@ -276,11 +320,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         myChildren: _myChildren,
         alerts: _alerts,
         showAlertBrief: _showAlertBrief,
-        onRefresh: () => _fetchParentData(silent: true),
+        onRefresh: _refresh,
         onNavigate: (i) => setState(() => _currentIndex = i),
         onDismissAlert: () => setState(() => _showAlertBrief = false),
       ),
-      ParentWardsTab(myChildren: _myChildren, onRefresh: _fetchParentData),
+      ParentWardsTab(myChildren: _myChildren, onRefresh: _refresh),
       const ParentAlertsMasterDetail(),
       ParentProfileTab(parentName: _parentName),
     ];
@@ -315,7 +359,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
 
         return Scaffold(
           backgroundColor: bgColor,
-          body: IndexedStack(index: _currentIndex, children: mobilePages),
+          // ⚡ A tab is built (and loads its data) the first time it is opened.
+          body: LazyIndexedStack(index: _currentIndex, children: mobilePages),
           bottomNavigationBar: TFloatingNav(
             items: const [
               TFloatingNavItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home'),

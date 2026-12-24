@@ -11,7 +11,7 @@ import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:pro_image_editor/pro_image_editor.dart'; // IMPORT FOR CROPPING
+import 'package:trideta_v2/utils/photo_crop.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/services.dart';
 // import 'package:trideta_v2/utils/subscription_guard.dart'; // 🚨 INJECT THE GUARD
@@ -404,34 +404,10 @@ class _StudentAdmissionScreenState extends State<StudentAdmissionScreen>
 
         if (mounted) Navigator.pop(context); // Close the AI loader
 
-        // --- STEP 2: POLISH WITH EDITOR ---
-        bool hasPopped =
-            false; // 🚨 MAGIC FLAG: Guarantees only ONE pop happens
-
-        final Uint8List? editedBytes = await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (editorContext) => ProImageEditor.memory(
-              imageToEdit,
-              callbacks: ProImageEditorCallbacks(
-                onImageEditingComplete: (Uint8List result) async {
-                  // If we haven't popped yet, do it now and lock the flag
-                  if (!hasPopped) {
-                    hasPopped = true;
-                    Navigator.pop(editorContext, result);
-                  }
-                },
-                onCloseEditor: (mode) {
-                  // If the checkmark already triggered a pop, this ignores the second attempt!
-                  if (!hasPopped) {
-                    hasPopped = true;
-                    Navigator.pop(editorContext, null);
-                  }
-                },
-              ),
-            ),
-          ),
-        );
+        // --- STEP 2: CROP ---
+        if (!mounted) return;
+        // Crop and rotate (the phone's own cropper; see photo_crop.dart).
+        final Uint8List? editedBytes = await cropPhoto(context, imageToEdit);
 
         // --- STEP 3: SAVE FINAL PASSPORT ---
         if (editedBytes != null) {

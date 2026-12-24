@@ -11,7 +11,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart' show PdfColors, PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:trideta_v2/utils/photo_crop.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/screens/admin/components/student_profile/parent_security_dialogs.dart';
 import 'package:trideta_v2/screens/admin/components/student_profile/profile_academic_tab.dart';
@@ -451,30 +451,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen>
 
         if (mounted) Navigator.pop(context);
 
-        bool hasPopped = false;
-
-        final Uint8List? editedBytes = await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (editorContext) => ProImageEditor.memory(
-              imageToEdit,
-              callbacks: ProImageEditorCallbacks(
-                onImageEditingComplete: (Uint8List result) async {
-                  if (!hasPopped) {
-                    hasPopped = true;
-                    Navigator.pop(editorContext, result);
-                  }
-                },
-                onCloseEditor: (mode) {
-                  if (!hasPopped) {
-                    hasPopped = true;
-                    Navigator.pop(editorContext, null);
-                  }
-                },
-              ),
-            ),
-          ),
-        );
+        if (!mounted) return;
+        // Crop and rotate (the phone's own cropper; see photo_crop.dart).
+        final Uint8List? editedBytes = await cropPhoto(context, imageToEdit);
 
         if (editedBytes != null) {
           if (editedBytes.lengthInBytes > 500 * 1024) {

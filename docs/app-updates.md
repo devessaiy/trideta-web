@@ -17,8 +17,18 @@ The app checks `public.app_release` (one row per platform) on every launch and w
 1. Bump `version` in `pubspec.yaml` (e.g. `2.2.9+20`) on the commit to release and push it.
 2. Push the matching tag: `git tag v2.2.9` then `git push origin v2.2.9`.
 3. GitHub builds the APK, checks it is signed with the same key as the current
-   release (otherwise phones refuse it), and publishes it as `trideta.apk` on a
-   new latest release. Watch it under the repository's **Actions** tab.
+   release (otherwise phones refuse it), and publishes it on a new latest
+   release as three files with the same build number: `trideta.apk` (all
+   phones), `trideta-arm64-v8a.apk` (64-bit phones) and
+   `trideta-armeabi-v7a.apk` (32-bit phones). Watch it under the repository's
+   **Actions** tab.
+
+   The app's in-app updater downloads the smaller file for its own phone type
+   and falls back to `trideta.apk` when that file is missing or not right, so
+   keep `update_url` pointing at `.../releases/latest/download/trideta.apk`.
+   Versions released before this change only know `trideta.apk`, which is why
+   it is always published too. Because all three carry the same build number,
+   a phone can move between them in either direction.
 4. Then set the update rules below (optional or forced).
 
 The release key lives in four repository secrets (Settings > Secrets and

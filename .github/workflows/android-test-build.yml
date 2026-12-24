@@ -7,7 +7,11 @@
 #   - app name "Trideta Test" on the phone
 #   - signed with a throwaway test key made in this run (no release secrets)
 # It talks to the same Supabase backend as the live app, so test on a demo
-# school. Nothing is published: the APKs are kept as a run artifact for 7 days.
+# school. The APKs are kept as a run artifact for 7 days and put on a GitHub
+# PRE-RELEASE tagged trideta-test-<run number> (never marked latest), so they
+# have a direct download link. The live app's update link follows
+# releases/latest, which skips pre-releases, so schools never see these.
+# Delete the test pre-release and its tag once testing is done.
 name: Android test copy
 
 on:
@@ -15,7 +19,7 @@ on:
     branches: ['test-build/**']
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-test-${{ github.ref }}
@@ -88,6 +92,17 @@ jobs:
           name: trideta-test-apks
           path: dist/
           retention-days: 7
+
+      - name: Test pre-release (direct download link, never latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="trideta-test-${{ github.run_number }}"
+          gh release create "$tag" dist/trideta-test-arm64-v8a.apk dist/trideta-test.apk dist/trideta-test-armeabi-v7a.apk \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "TEST ONLY: Trideta Test (not for schools)" \
+            --notes "Test copy for trying changes on a demo school. Installs beside the live app as Trideta Test. Not an update. Delete after testing."
+          gh release view "$tag" --json isPrerelease,assets --jq '{isPrerelease, assets: [.assets[].url]}'
 
       - name: Remove the test key
         if: always()

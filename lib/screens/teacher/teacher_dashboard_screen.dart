@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:trideta_v2/utils/photo_crop.dart';
 import 'package:trideta_v2/screens/social/school_feed_screen.dart';
 
 // 🚨 NEW: Local Authentication for Security Gates
@@ -241,6 +242,28 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   void _onItemTapped(int index) {
     setState(() => _selectedIndex = index);
     if (index == 0) _fetchDashboardData();
+  }
+
+  /// Picks a new profile picture, then opens the cropper (the same one the
+  /// staff and student passport photos use), so the teacher can frame it.
+  Future<void> _pickAvatar() async {
+    isInteractingWithSystem = true;
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1600, maxHeight: 1600);
+      if (image == null || !mounted) return;
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      final cropped = await cropPhoto(context, bytes);
+      if (cropped == null || !mounted) return;
+      setState(() {
+        _newAvatarBytes = cropped;
+        _newAvatarExtension = 'jpg';
+      });
+    } catch (e) {
+      debugPrint("Profile picture pick error: $e");
+    } finally {
+      isInteractingWithSystem = false;
+    }
   }
 
   Future<void> _uploadAvatar() async {
@@ -762,16 +785,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                             tooltip: "Change picture",
                             background: TD.ink(d),
                             color: TD.onInk(d),
-                            onTap: () async {
-                              final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 50);
-                              if (image != null) {
-                                final bytes = await image.readAsBytes();
-                                setState(() {
-                                  _newAvatarBytes = bytes;
-                                  _newAvatarExtension = image.name.split('.').last;
-                                });
-                              }
-                            },
+                            onTap: _pickAvatar,
                           ),
                         ),
                       ],

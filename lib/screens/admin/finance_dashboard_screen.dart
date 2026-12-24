@@ -11,6 +11,8 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:trideta_v2/utils/photo_crop.dart';
+import 'package:trideta_v2/main.dart' show isInteractingWithSystem;
 
 // --- IMPORT YOUR ADMIN MODULAR SCREENS ---
 import 'package:trideta_v2/screens/admin/record_payment_screen.dart';
@@ -354,6 +356,28 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
     );
   }
 
+  /// Picks a new profile picture, then opens the cropper (the same one the
+  /// staff and student passport photos use), so the bursar can frame it.
+  Future<void> _pickAvatar() async {
+    isInteractingWithSystem = true;
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1600, maxHeight: 1600);
+      if (image == null || !mounted) return;
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      final cropped = await cropPhoto(context, bytes);
+      if (cropped == null || !mounted) return;
+      setState(() {
+        _newAvatarBytes = cropped;
+        _newAvatarExtension = 'jpg';
+      });
+    } catch (e) {
+      debugPrint("Profile picture pick error: $e");
+    } finally {
+      isInteractingWithSystem = false;
+    }
+  }
+
   Future<void> _uploadAvatar() async {
     if (_newAvatarBytes == null) return;
     setState(() => _isUploadingAvatar = true);
@@ -614,16 +638,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
             child: Row(
               children: [
                 GestureDetector(
-                  onTap: () async {
-                    final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 50);
-                    if (image != null) {
-                      final bytes = await image.readAsBytes();
-                      setState(() {
-                        _newAvatarBytes = bytes;
-                        _newAvatarExtension = image.name.split('.').last;
-                      });
-                    }
-                  },
+                  onTap: _pickAvatar,
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [

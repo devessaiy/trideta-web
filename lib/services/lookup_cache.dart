@@ -16,23 +16,64 @@ class LookupCache {
   static const Duration ttl = Duration(minutes: 2);
   static final Map<String, ({Future<Object?> value, DateTime at})> _entries = {};
 
-  static Future<T> _get<T>(
+  static Future<Object?> _get(
     String key,
-    Future<T> Function() fetch, {
+    Future<Object?> Function() fetch, {
     bool force = false,
   }) {
     final e = _entries[key];
     if (!force && e != null && DateTime.now().difference(e.at) < ttl) {
-      return e.value.then((v) => _copy(v) as T);
+      return e.value.then(_copy);
     }
     final f = fetch();
-    final entry = (value: f as Future<Object?>, at: DateTime.now());
+    final entry = (value: f, at: DateTime.now());
     _entries[key] = entry;
     // A failed request is not kept: the next caller tries again.
     f.then((_) {}, onError: (Object _) {
       if (identical(_entries[key], entry)) _entries.remove(key);
     });
-    return f.then((v) => _copy(v) as T);
+    return f.then(_copy);
+  }
+
+  // The copies come back as plain List/Map values, so each lookup turns them
+  // back into its own type here. (A bare `as List<Map<String, dynamic>>` on a
+  // copied list fails at run time, which showed as "couldn't load" errors on
+  // the finance screens.)
+
+  /// A cached list of rows, typed for the screens.
+  @visibleForTesting
+  static Future<List<Map<String, dynamic>>> rows(
+    String key,
+    Future<List<Map<String, dynamic>>> Function() fetch, {
+    bool force = false,
+  }) {
+    return _get(key, fetch, force: force).then(
+      (v) => [
+        for (final r in (v as List? ?? const []))
+          Map<String, dynamic>.from(r as Map),
+      ],
+    );
+  }
+
+  /// A cached single row, typed for the screens.
+  @visibleForTesting
+  static Future<Map<String, dynamic>> row(
+    String key,
+    Future<Map<String, dynamic>> Function() fetch, {
+    bool force = false,
+  }) {
+    return _get(key, fetch, force: force)
+        .then((v) => Map<String, dynamic>.from(v as Map));
+  }
+
+  /// A cached text value (or null).
+  @visibleForTesting
+  static Future<String?> text(
+    String key,
+    Future<String?> Function() fetch, {
+    bool force = false,
+  }) {
+    return _get(key, fetch, force: force).then((v) => v?.toString());
   }
 
   /// Every caller gets its own copy, so changing a map on one screen never
@@ -56,7 +97,7 @@ class LookupCache {
     String schoolId, {
     bool force = false,
   }) {
-    return _get('term:$schoolId', () async {
+    return row('term:$schoolId', () async {
       final row = await db
           .from('schools')
           .select('current_session, current_term')
@@ -72,7 +113,7 @@ class LookupCache {
     String schoolId, {
     bool force = false,
   }) {
-    return _get('fees:$schoolId', () async {
+    return rows('fees:$schoolId', () async {
       final rows = await db
           .from('fee_structures')
           .select(
@@ -87,7 +128,7 @@ class LookupCache {
   static Future<String?> mySchoolId(SupabaseClient db, {bool force = false}) {
     final uid = db.auth.currentUser?.id;
     if (uid == null) return Future.value(null);
-    return _get('myschool:$uid', () async {
+    return text('myschool:$uid', () async {
       final row = await db
           .from('profiles')
           .select('school_id')

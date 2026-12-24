@@ -55,4 +55,45 @@ void main() {
     expect(ok.single['id'], 'c');
     expect(calls, 1);
   });
+
+  test('fee rules read the copies the way the screens do', () async {
+    final fees = await LookupCache.rows('fees:rules', () async => [
+          {
+            'id': 'f1',
+            'amount': 15000,
+            'applicable_classes': ['JSS1', 'JSS2'],
+            'applicable_class_ids': null,
+            'applicable_categories': '["Regular"]',
+          },
+        ]);
+    final again = await LookupCache.rows('fees:rules', () async => []);
+    for (final rows in [fees, again]) {
+      final fee = rows.single;
+      // The same reads the finance screens and the fee calculator make.
+      final List<dynamic> classes = fee['applicable_classes'] ?? [];
+      final List<dynamic>? ids = fee['applicable_class_ids'];
+      expect(classes, ['JSS1', 'JSS2']);
+      expect(ids, isNull);
+      expect(fee['applicable_categories'], '["Regular"]');
+      expect((fee['amount'] ?? 0).toDouble(), 15000.0);
+      expect(fee['id'].toString(), 'f1');
+    }
+  });
+
+  test('a payment or fee change drops every saved lookup', () async {
+    var calls = 0;
+    Future<Map<String, dynamic>> fetch() async {
+      calls++;
+      return {'current_term': '1st Term'};
+    }
+
+    await LookupCache.row('term:s', fetch);
+    await LookupCache.row('term:s', fetch);
+    expect(calls, 1);
+    final before = FinanceSignal.changes.value;
+    FinanceSignal.changed();
+    expect(FinanceSignal.changes.value, before + 1);
+    await LookupCache.row('term:s', fetch);
+    expect(calls, 2);
+  });
 }

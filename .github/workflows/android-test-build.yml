@@ -69,8 +69,16 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Quick tests (lookup cache)
-        run: flutter test test/lookup_cache_test.dart
+      # Errors stop the build; old warnings and hints (also on the live code) do not.
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      # Every test, except two that also fail on the live code for reasons
+      # outside the app (a Windows-only font path, and a start-up smoke test
+      # that needs a real server).
+      - name: Tests
+        run: |
+          flutter test $(ls test/*_test.dart | grep -v -e report_designs_test -e widget_test)
 
       - name: Build test APKs
         run: |

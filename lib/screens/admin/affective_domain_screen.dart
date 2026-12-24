@@ -3,6 +3,7 @@ import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
+import 'package:trideta_v2/screens/admin/report_designs/report_card_data.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -239,6 +240,9 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
           'manual_dexterity': trait?['manual_dexterity'] ?? 3,
           'class_teacher_remark': trait?['class_teacher_remark'] ?? "",
           'principal_remark': result?['principal_remark'] ?? "",
+          // The head's remark is kept on the published result, so it can
+          // only be saved once this student's result exists.
+          'has_result': result != null,
         };
       }
 
@@ -268,8 +272,11 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
       return;
     }
 
+    final String headTitle = ReportCardData.headTitleFor(_selectedClass ?? "");
+    int headWanted = 0;
+    int headSaved = 0;
     try {
-      // Published (locked): only the principal's remark can still be saved.
+      // Published (locked): only the head's remark can still be saved.
       if (!_isLocked) {
         // ⚡ One request for the whole class instead of a read plus a write
         // per student. The table has one row per (student, session, term),
@@ -310,11 +317,18 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
       // The principal's remarks live on each student's term result. Same
       // updates as before, sent 6 at a time instead of one after another.
       if (isAdmin) {
+        headWanted = _students
+            .where((st) => (_affectiveData[st['id'].toString()]!['principal_remark'] ?? '')
+                .toString()
+                .trim()
+                .isNotEmpty)
+            .length;
         final remarks = <MapEntry<String, String>>[
           for (final student in _students)
-            if ((_affectiveData[student['id'].toString()]!['principal_remark'] ?? '')
-                .toString()
-                .isNotEmpty)
+            if (_affectiveData[student['id'].toString()]!['has_result'] == true &&
+                (_affectiveData[student['id'].toString()]!['principal_remark'] ?? '')
+                    .toString()
+                    .isNotEmpty)
               MapEntry(
                 student['id'].toString(),
                 _affectiveData[student['id'].toString()]!['principal_remark']
@@ -331,7 +345,9 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
                   .eq('student_id', r.key)
                   .eq('academic_session', _selectedSession!)
                   .eq('term', _selectedTerm!)
-                  .eq('class_id', _classNameToIdMap[_selectedClass]!),
+                  .eq('class_id', _classNameToIdMap[_selectedClass]!)
+                  .select('student_id')
+                  .then((rows) => headSaved += rows.length),
           ]);
         }
       }
@@ -340,9 +356,11 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _isLocked
-                  ? "Principal's remarks saved. (The ratings are published and locked.)"
-                  : "Traits & Remarks Saved!",
+              headSaved < headWanted
+                  ? "Saved. ${headWanted - headSaved} $headTitle's remark${headWanted - headSaved == 1 ? '' : 's'} could not be saved: publish this class's results first, then add them."
+                  : _isLocked
+                      ? "$headTitle's remarks saved. (The ratings are published and locked.)"
+                      : "Ratings and remarks saved.",
             ),),
         );
         setState(() => _isLoading = false);
@@ -367,12 +385,8 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     final bool isDark = TD.dark(context);
     final bool isAdmin = _userRole == 'admin' || _userRole == 'principal';
 
-    final String clsLower = (_selectedClass ?? "").toLowerCase();
-    final bool isPrimary = clsLower.contains('primary') ||
-        clsLower.contains('basic') ||
-        clsLower.contains('nursery') ||
-        clsLower.contains('pre');
-    final String headTitle = isPrimary ? "Headmaster" : "Principal";
+    // The same rule the report card uses, so the label here matches it.
+    final String headTitle = ReportCardData.headTitleFor(_selectedClass ?? "");
 
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -521,18 +535,24 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
               decoration: InputDecoration(labelText: "Form teacher's remark", fillColor: TD.bg(isDark)),
             ),
             const SizedBox(height: 10),
-            TextFormField(
-              initialValue: data['principal_remark'],
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: isAdmin ? (val) => _affectiveData[sId]!['principal_remark'] = val : null,
-              readOnly: !isAdmin,
-              maxLines: 2,
-              decoration: InputDecoration(
-                labelText: "$headTitle's remark",
-                fillColor: TD.bg(isDark),
-                suffixIcon: !isAdmin ? Icon(Icons.lock_outline_rounded, color: TD.muted(isDark), size: 18) : null,
-              ),
-            ),
+            Builder(builder: (context) {
+              // Saved on the student's published result, so it opens once
+              // the class's results are published in the broadsheet.
+              final bool canWrite = isAdmin && data['has_result'] == true;
+              return TextFormField(
+                initialValue: data['principal_remark'],
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: canWrite ? (val) => _affectiveData[sId]!['principal_remark'] = val : null,
+                readOnly: !canWrite,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: "$headTitle's remark",
+                  helperText: isAdmin && !canWrite ? "Publish this class's results first" : null,
+                  fillColor: TD.bg(isDark),
+                  suffixIcon: !canWrite ? Icon(Icons.lock_outline_rounded, color: TD.muted(isDark), size: 18) : null,
+                ),
+              );
+            }),
           ],
         ),
       ),

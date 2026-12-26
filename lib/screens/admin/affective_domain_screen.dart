@@ -2,6 +2,9 @@ import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/db_messages.dart';
 import 'package:trideta_v2/services/read_through.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
+import 'package:trideta_v2/utils/resilient_request.dart';
+import 'package:trideta_v2/widgets/sync_status_banner.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/admin/report_designs/report_card_data.dart';
 import 'package:material_ui/material_ui.dart';
@@ -222,6 +225,16 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
       Map<String, dynamic> existingTraits = {
         for (var item in traitsData) item['student_id'].toString(): item,
       };
+      // Ratings saved on this phone but not yet uploaded are newer than the
+      // server copy, so they are shown instead of it.
+      await OfflineQueue.instance.ready();
+      for (final r in OfflineQueue.instance.queuedRows('affective_traits')) {
+        if (r['academic_session'] == _selectedSession &&
+            r['term'] == _selectedTerm &&
+            r['class_level'] == _selectedClass) {
+          existingTraits[r['student_id'].toString()] = r;
+        }
+      }
       Map<String, dynamic> existingResults = {
         for (var item in resultsData) item['student_id'].toString(): item,
       };
@@ -275,6 +288,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     final String headTitle = ReportCardData.headTitleFor(_selectedClass ?? "");
     int headWanted = 0;
     int headSaved = 0;
+    bool queued = false;
     try {
       // Published (locked): only the head's remark can still be saved.
       if (!_isLocked) {
@@ -304,19 +318,47 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
             }(),
         ];
         const int chunk = 200;
-        for (int i = 0; i < payloads.length; i += chunk) {
-          await _supabase
-              .from('affective_traits')
-              .upsert(
-                payloads.sublist(i, (i + chunk).clamp(0, payloads.length)),
-                onConflict: 'student_id,academic_session,term',
-              );
+        try {
+          for (int i = 0; i < payloads.length; i += chunk) {
+            final part =
+                payloads.sublist(i, (i + chunk).clamp(0, payloads.length));
+            // Saving the same rows again only updates them, so a retry after
+            // a bad connection is harmless.
+            await retryIdempotent(
+              () async => await _supabase.from('affective_traits').upsert(
+                    part,
+                    onConflict: 'student_id,academic_session,term',
+                  ),
+              maxAttempts: 2,
+              timeout: const Duration(seconds: 20),
+            );
+          }
+          // This save is newer than anything still waiting on the phone.
+          await OfflineQueue.instance.dropSuperseded(
+            table: 'affective_traits',
+            savedRows: payloads,
+            keyOf: (r) =>
+                '${r['student_id']}|${r['academic_session']}|${r['term']}',
+          );
+        } catch (e) {
+          if (!isTransientError(e)) rethrow;
+          // No usable internet: keep the whole class's ratings safely on the
+          // phone and upload them automatically later.
+          await OfflineQueue.instance.enqueueUpsert(
+            label:
+                'Ratings and remarks - $_selectedClass ($_selectedSession, $_selectedTerm)',
+            table: 'affective_traits',
+            onConflict: 'student_id,academic_session,term',
+            rows: payloads,
+          );
+          queued = true;
         }
       }
 
       // The principal's remarks live on each student's term result. Same
       // updates as before, sent 6 at a time instead of one after another.
-      if (isAdmin) {
+      // They need the internet, so they are skipped when it is down.
+      if (isAdmin && !queued) {
         headWanted = _students
             .where((st) => (_affectiveData[st['id'].toString()]!['principal_remark'] ?? '')
                 .toString()
@@ -356,7 +398,9 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              headSaved < headWanted
+              queued
+                  ? "No usable internet. The ratings and class teacher's remarks are saved on this phone and will upload automatically.${isAdmin ? " Save again when you are online to save the $headTitle's remarks." : ""}"
+                  : headSaved < headWanted
                   ? "Saved. ${headWanted - headSaved} $headTitle's remark${headWanted - headSaved == 1 ? '' : 's'} could not be saved: publish this class's results first, then add them."
                   : _isLocked
                       ? "$headTitle's remarks saved. (The ratings are published and locked.)"
@@ -449,6 +493,10 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
               child: THeader(title: "Behaviour and remarks"),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: SyncStatusBanner(),
             ),
             Expanded(
               child: ListView.builder(

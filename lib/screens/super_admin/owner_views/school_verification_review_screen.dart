@@ -85,12 +85,20 @@ class _SchoolVerificationReviewScreenState
       reason = await _askReason(school['name']?.toString() ?? 'this school');
       if (reason == null) return;
     } else {
+      // Trideta can approve a school that has not sent its live photo, for
+      // example one it already knows. Only a Trideta owner (super admin) can
+      // approve at all: review_school_verification refuses anyone else, and
+      // the schools table's guard stops a school changing its own status.
+      final noPhoto = (school['verification_photo_path'] ?? '').toString().isEmpty;
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Approve this school?'),
+          title: Text(noPhoto ? 'Approve without a live photo?' : 'Approve this school?'),
           content: Text(
-            '${school['name']} will be able to add students, staff, fees and results.',
+            noPhoto
+                ? '${school['name']} has not sent its live photo, so Trideta has not seen who registered it. '
+                    'Approve only if you know this school. It will be able to add students, staff, fees and results.'
+                : '${school['name']} will be able to add students, staff, fees and results.',
           ),
           actions: [
             TextButton(
@@ -99,7 +107,7 @@ class _SchoolVerificationReviewScreenState
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Approve'),
+              child: Text(noPhoto ? 'Approve without photo' : 'Approve'),
             ),
           ],
         ),
@@ -304,10 +312,10 @@ class _SchoolVerificationReviewScreenState
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: busy || photo == null ? null : () => _review(s, true),
+                        onPressed: busy ? null : () => _review(s, true),
                         style: FilledButton.styleFrom(),
                         icon: const Icon(Icons.check_rounded),
-                        label: const Text('Approve'),
+                        label: Text((s['verification_photo_path'] ?? '').toString().isEmpty ? 'Approve without photo' : 'Approve'),
                       ),
                     ),
                   ],

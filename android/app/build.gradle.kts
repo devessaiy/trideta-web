@@ -74,7 +74,15 @@ android {
                 signingConfigs.getByName("release")
             else
                 signingConfigs.getByName("debug")
-            // Add shrinkResources and minifyEnable here later if you want a smaller APK
+            // Shrinking: drops unused Java/Kotlin code and Android resources.
+            // Keep rules for plugins that ship none are in proguard-rules.pro;
+            // resources looked up by name are kept in res/raw/keep_icons.xml.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

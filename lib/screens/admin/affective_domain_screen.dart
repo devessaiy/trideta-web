@@ -7,6 +7,7 @@ import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/widgets/sync_status_banner.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/screens/admin/report_designs/report_card_data.dart';
+import 'package:trideta_v2/screens/admin/remark_bands.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -41,6 +42,9 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
   /// True when this class's results for the term are published (locked):
   /// ratings can no longer change; the principal's remark still can.
   bool _isLocked = false;
+  // Bumped after remarks are filled for the whole class, so the remark boxes
+  // show the new text.
+  int _fillVersion = 0;
 
   List<Map<String, dynamic>> _students = [];
   final Map<String, Map<String, dynamic>> _affectiveData = {};
@@ -215,7 +219,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
         '622e2f8a|term_results|${_schoolId!}|${_selectedSession!}|${_selectedTerm!}|${_classNameToIdMap[_selectedClass]!}',
         () async => await _supabase
             .from('term_results')
-            .select('student_id, principal_remark')
+            .select('student_id, principal_remark, average_score')
             .eq('school_id', _schoolId!)
             .eq('academic_session', _selectedSession!)
             .eq('term', _selectedTerm!)
@@ -253,6 +257,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
           'manual_dexterity': trait?['manual_dexterity'] ?? 3,
           'class_teacher_remark': trait?['class_teacher_remark'] ?? "",
           'principal_remark': result?['principal_remark'] ?? "",
+          'average_score': (result?['average_score'] as num?)?.toDouble(),
           // The head's remark is kept on the published result, so it can
           // only be saved once this student's result exists.
           'has_result': result != null,
@@ -290,8 +295,11 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
     int headSaved = 0;
     bool queued = false;
     try {
-      // Published (locked): only the head's remark can still be saved.
-      if (!_isLocked) {
+      // Published (locked): a teacher can no longer change anything here, but
+      // the school admin still can, as the database allows (see the
+      // affective_traits guard). Before this, the admin's ratings and class
+      // teacher's remarks on a published class were skipped without a word.
+      if (!_isLocked || isAdmin) {
         // ⚡ One request for the whole class instead of a read plus a write
         // per student. The table has one row per (student, session, term),
         // so "insert, or update the row that is already there" is exactly
@@ -402,9 +410,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
                   ? "No usable internet. The ratings and class teacher's remarks are saved on this phone and will upload automatically.${isAdmin ? " Save again when you are online to save the $headTitle's remarks." : ""}"
                   : headSaved < headWanted
                   ? "Saved. ${headWanted - headSaved} $headTitle's remark${headWanted - headSaved == 1 ? '' : 's'} could not be saved: publish this class's results first, then add them."
-                  : _isLocked
-                      ? "$headTitle's remarks saved. (The ratings are published and locked.)"
-                      : "Ratings and remarks saved.",
+                  : "Ratings and remarks saved.",
             ),),
         );
         setState(() => _isLoading = false);
@@ -422,6 +428,206 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
         }
       }
     }
+  }
+
+  /// Each student's average score this term: from the published result, or
+  /// worked out from the subject scores when the class isn't published yet.
+  Future<Map<String, double>> _averages() async {
+    final out = <String, double>{};
+    final missing = <String>[];
+    for (final st in _students) {
+      final id = st['id'].toString();
+      final a = _affectiveData[id]?['average_score'] as double?;
+      if (a != null) {
+        out[id] = a;
+      } else {
+        missing.add(id);
+      }
+    }
+    if (missing.isEmpty) return out;
+    final rows = await readThrough(
+      'remark-fill|exam_scores|${_schoolId!}|${_selectedSession!}|${_selectedTerm!}|${_classNameToIdMap[_selectedClass]!}',
+      () async => await _supabase
+          .from('exam_scores')
+          .select('student_id, total_score')
+          .eq('school_id', _schoolId!)
+          .eq('academic_session', _selectedSession!)
+          .eq('term', _selectedTerm!)
+          .eq('class_id', _classNameToIdMap[_selectedClass]!),
+    );
+    final totals = <String, List<num?>>{};
+    for (final r in rows) {
+      totals.putIfAbsent(r['student_id'].toString(), () => []).add(r['total_score'] as num?);
+    }
+    for (final id in missing) {
+      final avg = RemarkBands.averageOf(totals[id] ?? const []);
+      if (avg != null) out[id] = avg;
+    }
+    return out;
+  }
+
+  /// Lets the school admin fill one remark for every student, or a remark by
+  /// each student's average score. It only fills the boxes on this phone:
+  /// nothing is saved until the admin checks them and taps Save.
+  Future<void> _openFillRemarks(String headTitle) async {
+    int target = 0; // 0 = form teacher's remark, 1 = head's remark
+    int mode = 0; // 0 = same for everyone, 1 = by average score
+    bool keepTyped = true;
+    final sameCtrl = TextEditingController();
+    final bands = [
+      for (final b in RemarkBands.defaults)
+        (
+          TextEditingController(text: b.min.toStringAsFixed(0)),
+          TextEditingController(text: b.text),
+        ),
+    ];
+    final headReady = _students
+        .where((st) => _affectiveData[st['id'].toString()]?['has_result'] == true)
+        .length;
+
+    final apply = await showTSheet<bool>(
+      context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final d = TD.dark(ctx);
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 16),
+                Text("Fill remarks for $_selectedClass", style: TD.t(d).copyWith(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                TSegmented(
+                  labels: ["Form teacher's", "$headTitle's"],
+                  index: target,
+                  onChanged: (i) => setSheet(() => target = i),
+                ),
+                if (target == 1 && headReady < _students.length) ...[
+                  const SizedBox(height: 8),
+                  TNotice(
+                    "$headReady of ${_students.length} students have published results, so only they can get the $headTitle's remark.",
+                    tone: TTone.warning,
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TSegmented(
+                  labels: const ["Same for everyone", "By average score"],
+                  index: mode,
+                  onChanged: (i) => setSheet(() => mode = i),
+                ),
+                const SizedBox(height: 12),
+                if (mode == 0)
+                  TextField(
+                    controller: sameCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    maxLines: 2,
+                    decoration: InputDecoration(labelText: "Remark for every student", fillColor: TD.bg(d)),
+                  )
+                else ...[
+                  Text("A student gets the remark of the highest score they reach.", style: TD.u(d, size: 13)),
+                  const SizedBox(height: 8),
+                  for (final b in bands)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 78,
+                            child: TextField(
+                              controller: b.$1,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: InputDecoration(labelText: "From", fillColor: TD.bg(d)),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: b.$2,
+                              textCapitalization: TextCapitalization.sentences,
+                              decoration: InputDecoration(labelText: "Remark", fillColor: TD.bg(d)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: keepTyped,
+                  onChanged: (v) => setSheet(() => keepTyped = v),
+                  title: Text("Keep remarks already typed", style: TD.t(d).copyWith(fontSize: 14.5)),
+                  subtitle: Text(
+                    keepTyped ? "Only empty remarks are filled." : "Every remark is replaced.",
+                    style: TD.u(d, size: 12.5),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TButton("Fill remarks", onPressed: () => Navigator.pop(ctx, true)),
+                const SizedBox(height: 8),
+                TButton("Cancel", secondary: true, height: 48, onPressed: () => Navigator.pop(ctx, false)),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (apply != true || !mounted) return;
+
+    final key = target == 0 ? 'class_teacher_remark' : 'principal_remark';
+    Map<String, double> averages = const {};
+    final parsedBands = [
+      for (final b in bands)
+        if (double.tryParse(b.$1.text.trim()) != null)
+          RemarkBand(double.parse(b.$1.text.trim()), b.$2.text),
+    ];
+    if (mode == 0 && sameCtrl.text.trim().isEmpty) {
+      showTSnack(context, "Type the remark first.", error: true);
+      return;
+    }
+    if (mode == 1) {
+      try {
+        averages = await _averages();
+      } catch (_) {
+        if (mounted) showTSnack(context, "Could not read the scores. Check the internet and try again.", error: true);
+        return;
+      }
+    }
+
+    int filled = 0, kept = 0, noScore = 0, notPublished = 0;
+    for (final st in _students) {
+      final id = st['id'].toString();
+      final data = _affectiveData[id]!;
+      if (target == 1 && data['has_result'] != true) {
+        notPublished++;
+        continue;
+      }
+      if (keepTyped && (data[key] ?? '').toString().trim().isNotEmpty) {
+        kept++;
+        continue;
+      }
+      final String? text = mode == 0
+          ? sameCtrl.text.trim()
+          : RemarkBands.remarkFor(averages[id], parsedBands);
+      if (text == null) {
+        noScore++;
+        continue;
+      }
+      data[key] = text;
+      filled++;
+    }
+    if (!mounted) return;
+    setState(() => _fillVersion++);
+    final notes = [
+      if (kept > 0) "$kept kept as typed",
+      if (noScore > 0) "$noScore with no scores left empty",
+      if (notPublished > 0) "$notPublished without published results left empty",
+    ];
+    showTSnack(
+      context,
+      "Filled $filled remark${filled == 1 ? '' : 's'}${notes.isEmpty ? '' : ' (${notes.join(', ')})'}. Check them, then tap Save.",
+    );
   }
 
   @override
@@ -467,6 +673,17 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
             tone: TTone.warning,
             icon: Icons.info_outline_rounded,
           ),
+        if (isAdmin && !_isLoading && _students.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          TButton(
+            "Fill remarks for the whole class",
+            icon: Icons.auto_fix_high_rounded,
+            secondary: true,
+            height: 48,
+            onPressed: () => _openFillRemarks(headTitle),
+          ),
+          const SizedBox(height: 6),
+        ],
         if (!_isLoading && _students.isNotEmpty) TLabel("${_students.length} students"),
       ],
     );
@@ -576,6 +793,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
             for (final t in _traits) _buildRatingRow(t.$1, sId, t.$2, isDark),
             const SizedBox(height: 10),
             TextFormField(
+              key: ValueKey('teacher-$sId-$_fillVersion'),
               initialValue: data['class_teacher_remark'],
               textCapitalization: TextCapitalization.sentences,
               onChanged: (val) => _affectiveData[sId]!['class_teacher_remark'] = val,
@@ -588,6 +806,7 @@ class _AffectiveDomainScreenState extends State<AffectiveDomainScreen>
               // the class's results are published in the broadsheet.
               final bool canWrite = isAdmin && data['has_result'] == true;
               return TextFormField(
+                key: ValueKey('head-$sId-$_fillVersion'),
                 initialValue: data['principal_remark'],
                 textCapitalization: TextCapitalization.sentences,
                 onChanged: canWrite ? (val) => _affectiveData[sId]!['principal_remark'] = val : null,

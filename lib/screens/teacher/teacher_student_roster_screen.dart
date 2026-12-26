@@ -1,4 +1,9 @@
 import 'package:trideta_v2/utils/auth_error_handler.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
+import 'package:trideta_v2/services/read_through.dart';
+import 'package:trideta_v2/utils/resilient_request.dart';
+import 'package:trideta_v2/widgets/sync_status_banner.dart';
+import 'package:trideta_v2/utils/db_messages.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'dart:typed_data';
@@ -50,23 +55,36 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
     super.dispose();
   }
 
-  // 🚨 LOGIC UNTOUCHED
+  /// Loads the teacher's classes, the class list and today's attendance.
+  /// Each read keeps a copy on the phone, so the roster still opens with weak
+  /// or no internet. Attendance saved on this phone but not yet uploaded is
+  /// shown on top, so a teacher always sees what they marked.
   Future<void> _fetchMyStudentsAndAttendance() async {
     try {
       final user = _supabase.auth.currentUser;
       if (user == null) return;
 
-      final profile = await _supabase
-          .from('profiles')
-          .select('school_id')
-          .eq('id', user.id)
-          .single();
+      final profile = await readThrough<Map<String, dynamic>>(
+        'roster-profile:${user.id}',
+        () async => Map<String, dynamic>.from(
+          await _supabase
+              .from('profiles')
+              .select('school_id')
+              .eq('id', user.id)
+              .single(),
+        ),
+      );
       _schoolId = profile['school_id'];
 
-      final assignments = await _supabase
-          .from('staff_assignments')
-          .select('class_assigned')
-          .eq('staff_id', user.id);
+      final assignments = await readThrough<List<Map<String, dynamic>>>(
+        'roster-classes:${user.id}',
+        () async => List<Map<String, dynamic>>.from(
+          await _supabase
+              .from('staff_assignments')
+              .select('class_assigned')
+              .eq('staff_id', user.id),
+        ),
+      );
 
       Set<String> allowedClasses = assignments
           .map((a) => a['class_assigned'].toString())
@@ -78,31 +96,51 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
       }
 
       if (_selectedClass != null) {
-        final studentsRes = await _supabase
-            .from('students')
-            .select(
-              'id, first_name, last_name, admission_no, class_level, gender, passport_url',
-            )
-            .eq('school_id', _schoolId!)
-            .eq('class_level', _selectedClass!)
-            .order('first_name', ascending: true);
+        final cls = _selectedClass!;
+        final studentsRes = await readThrough<List<Map<String, dynamic>>>(
+          'roster-students:${user.id}:$cls',
+          () async => List<Map<String, dynamic>>.from(
+            await _supabase
+                .from('students')
+                .select(
+                  'id, first_name, last_name, admission_no, class_level, gender, passport_url',
+                )
+                .eq('school_id', _schoolId!)
+                .eq('class_level', cls)
+                .order('first_name', ascending: true),
+          ),
+        );
 
         final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
-        final attendanceRes = await _supabase
-            .from('attendance')
-            .select('student_id, status')
-            .eq('class_level', _selectedClass!)
-            .eq('date', todayStr);
+        final attendanceRes = await readThrough<List<Map<String, dynamic>>>(
+          'roster-attendance:${user.id}:$cls:$todayStr',
+          () async => List<Map<String, dynamic>>.from(
+            await _supabase
+                .from('attendance')
+                .select('student_id, status')
+                .eq('class_level', cls)
+                .eq('date', todayStr),
+          ),
+        );
 
         Map<String, String> existingData = {};
         for (var record in attendanceRes) {
           existingData[record['student_id'].toString()] = record['status']
               .toString();
         }
+        // Marks waiting on this phone are newer than the server copy.
+        await OfflineQueue.instance.ready();
+        final ids = {for (final s in studentsRes) s['id'].toString()};
+        for (final r in OfflineQueue.instance.queuedRows('attendance')) {
+          final sid = r['student_id']?.toString();
+          if (r['date'] == todayStr && sid != null && ids.contains(sid)) {
+            existingData[sid] = r['status'].toString();
+          }
+        }
 
-        if (mounted) {
+        if (mounted && _selectedClass == cls) {
           setState(() {
-            _allMyStudents = List<Map<String, dynamic>>.from(studentsRes);
+            _allMyStudents = studentsRes;
             _attendanceState = existingData;
             _isLoading = false;
           });
@@ -113,12 +151,53 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        showAuthErrorDialog("Failed to load roster and attendance: $e");
+        showAuthErrorDialog(
+          isTransientError(e)
+              ? "There is no usable internet, and this class has not been opened on this phone before. Please try again when you are online."
+              : "Failed to load roster and attendance: $e",
+        );
       }
     }
   }
 
-  // 🚨 LOGIC UNTOUCHED
+  /// Saves attendance rows. One request: each student has one row per day
+  /// (the database allows no second), so saving again only updates the
+  /// status and repeating it after a bad connection is harmless. Nothing is
+  /// deleted first, so a dropped connection can never wipe a day's register.
+  /// With no usable internet the rows are kept safely on the phone and
+  /// uploaded automatically. Returns true when they were kept on the phone.
+  Future<bool> _saveAttendanceRows(
+    List<Map<String, dynamic>> rows, {
+    required String label,
+  }) async {
+    String keyOf(Map<String, dynamic> r) => '${r['student_id']}|${r['date']}';
+    try {
+      await retryIdempotent(
+        () async => await _supabase
+            .from('attendance')
+            .upsert(rows, onConflict: 'student_id,date'),
+        maxAttempts: 2,
+        timeout: const Duration(seconds: 20),
+      );
+      // This save is newer than anything still waiting on the phone.
+      await OfflineQueue.instance.dropSuperseded(
+        table: 'attendance',
+        savedRows: rows,
+        keyOf: keyOf,
+      );
+      return false;
+    } catch (e) {
+      if (!isTransientError(e)) rethrow;
+      await OfflineQueue.instance.enqueueUpsert(
+        label: label,
+        table: 'attendance',
+        onConflict: 'student_id,date',
+        rows: rows,
+      );
+      return true;
+    }
+  }
+
   Future<void> _saveManualAttendance() async {
     if (_attendanceState.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -135,9 +214,11 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
     try {
       final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
       final user = _supabase.auth.currentUser!;
+      final classIds = {for (final s in _allMyStudents) s['id'].toString()};
 
       List<Map<String, dynamic>> upsertData = [];
       _attendanceState.forEach((studentId, status) {
+        if (!classIds.contains(studentId)) return;
         upsertData.add({
           'school_id': _schoolId,
           'student_id': studentId,
@@ -148,23 +229,28 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
         });
       });
 
-      await _supabase
-          .from('attendance')
-          .delete()
-          .eq('class_level', _selectedClass!)
-          .eq('date', todayStr);
-      await _supabase.from('attendance').insert(upsertData);
+      final queued = await _saveAttendanceRows(
+        upsertData,
+        label: 'Attendance - $_selectedClass ($todayStr)',
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text("Attendance saved successfully!"),),
+            content: Text(
+              queued
+                  ? "No usable internet. Attendance is saved on this phone and will upload automatically."
+                  : "Attendance saved successfully!",
+            ),
+          ),
         );
         setState(() => _isLoading = false);
       }
     } catch (e) {
-      setState(() => _isLoading = false);
-      if (mounted) showAuthErrorDialog("Save Error: $e");
+      if (mounted) {
+        setState(() => _isLoading = false);
+        showAuthErrorDialog("Save Error: ${friendlyDbMessage(e)}");
+      }
     }
   }
 
@@ -249,16 +335,27 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
                   onPressed: () async {
                     Navigator.pop(ctx);
                     try {
-                      await _supabase.from('attendance').insert({
-                        'school_id': _schoolId,
-                        'student_id': student['id'],
-                        'class_level': _selectedClass,
-                        'date': todayStr,
-                        'status': selectedStatus,
-                        'recorded_by': _supabase.auth.currentUser!.id,
-                      });
+                      final queued = await _saveAttendanceRows(
+                        [
+                          {
+                            'school_id': _schoolId,
+                            'student_id': student['id'],
+                            'class_level': _selectedClass,
+                            'date': todayStr,
+                            'status': selectedStatus,
+                            'recorded_by': _supabase.auth.currentUser!.id,
+                          },
+                        ],
+                        label: 'Attendance - ${student['first_name']} ${student['last_name']} ($todayStr)',
+                      );
+                      if (!mounted) return;
                       setState(() => _attendanceState[student['id'].toString()] = selectedStatus);
-                      if (mounted) showTSnack(this.context, "${student['first_name']} marked $selectedStatus");
+                      showTSnack(
+                        this.context,
+                        queued
+                            ? "${student['first_name']} marked $selectedStatus, saved on this phone until the internet is back"
+                            : "${student['first_name']} marked $selectedStatus",
+                      );
                     } catch (e) {
                       if (mounted) showTSnack(this.context, "Failed to save", error: true);
                     }
@@ -307,6 +404,10 @@ class _TeacherStudentRosterScreenState extends State<TeacherStudentRosterScreen>
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 8, 20, 6),
                 child: THeader(title: "Class roster"),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: SyncStatusBanner(),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),

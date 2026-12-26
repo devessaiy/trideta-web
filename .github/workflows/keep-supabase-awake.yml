@@ -1,0 +1,43 @@
+# Keeps Trideta's free Supabase project from being paused for inactivity.
+# Every two days it makes one small read-only request (the same kind the app
+# makes when it opens, with the public anon key that ships in every app), so
+# the database sees activity. It writes nothing and changes nothing.
+# The anon key is read from lib/services/supabase_config.dart, so no secret
+# is needed and the key is not copied here.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '23 6 */2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-supabase-awake
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: lib/services/supabase_config.dart
+          sparse-checkout-cone-mode: false
+
+      - name: One read-only request to Supabase
+        run: |
+          set -euo pipefail
+          f=lib/services/supabase_config.dart
+          url=$(grep -oE "https://[a-z0-9]+\.supabase\.co" "$f" | head -1)
+          key=$(tr -d '\n' < "$f" | grep -oE "supabaseAnonKey *= *'[^']+'" | sed -E "s/.*'([^']+)'/\1/")
+          [ -n "$url" ] && [ -n "$key" ] || { echo "Could not read the Supabase address or key"; exit 1; }
+          echo "::add-mask::$key"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 \
+            -H "apikey: $key" -H "Authorization: Bearer $key" \
+            "$url/rest/v1/schools?select=id&limit=1")
+          echo "Supabase answered HTTP $code"
+          [ "$code" = 200 ] || exit 1

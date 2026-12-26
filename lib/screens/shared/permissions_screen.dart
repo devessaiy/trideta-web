@@ -134,6 +134,12 @@ class _PermissionsScreenState extends State<PermissionsScreen>
     final anyAskable = _states.values.any((s) => s == PermState.askable);
     final allDone = _states.isNotEmpty &&
         _states.values.every((s) => s == PermState.granted);
+    final shown = [
+      for (final k in AppPermissions.all)
+        if (_states.containsKey(k)) k,
+    ];
+    final allowed =
+        shown.where((k) => _states[k] == PermState.granted).length;
 
     return PopScope(
       canPop: false,
@@ -149,18 +155,21 @@ class _PermissionsScreenState extends State<PermissionsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  "Trideta works best with these allowed. You can change any "
-                  "of them later in your phone's settings.",
-                  style: TD.u(d, size: 14.5),
+                THero(
+                  label: "Phone permissions",
+                  value: shown.isEmpty ? "Checking…" : "$allowed of ${shown.length} allowed",
+                  caption: "Trideta works best with these allowed. You can "
+                      "change any of them later in your phone's settings.",
+                  trailing: TChip(
+                    icon: allDone
+                        ? Icons.verified_rounded
+                        : Icons.shield_outlined,
+                    size: 52,
+                    round: true,
+                  ),
                 ),
-                const SizedBox(height: 16),
-                TGroup(
-                  children: [
-                    for (final k in AppPermissions.all)
-                      if (_states.containsKey(k)) _row(k, d),
-                  ],
-                ),
+                const SizedBox(height: 8),
+                for (final (i, k) in shown.indexed) _card(k, i, d),
                 if (_states.values.any((s) => s == PermState.settings))
                   const TNotice(
                     "Android will not ask again for the items marked "
@@ -170,14 +179,15 @@ class _PermissionsScreenState extends State<PermissionsScreen>
                     tone: TTone.info,
                   ),
                 const SizedBox(height: 12),
-                if (anyAskable)
+                if (anyAskable) ...[
                   TButton(
-                    "Allow",
+                    "Allow all",
                     icon: Icons.check_rounded,
                     loading: _asking,
                     onPressed: _asking ? null : _allowAll,
                   ),
-                const SizedBox(height: 10),
+                  const SizedBox(height: 10),
+                ],
                 TButton(
                   allDone ? "Continue" : "Continue for now",
                   secondary: !allDone,
@@ -191,20 +201,37 @@ class _PermissionsScreenState extends State<PermissionsScreen>
     );
   }
 
-  Widget _row(PermKind k, bool d) {
+  Widget _card(PermKind k, int i, bool d) {
     final info = _info[k]!;
     final s = _states[k]!;
-    return TRow(
-      icon: info.icon,
-      title: info.title,
-      subtitle: info.why,
-      subtitleLines: 4,
-      trailing: switch (s) {
-        PermState.granted => TPill("Allowed", small: true, color: TD.success(d)),
-        PermState.askable => const TPill("Allow", small: true),
-        PermState.settings => const TPill("Settings", small: true),
-      },
+    return TCard(
       onTap: s == PermState.granted || _asking ? null : () => _fix(k),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TChip(icon: info.icon, background: TD.pastel(i, d), size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(info.title, style: TD.t(d).copyWith(fontSize: 15.5)),
+                const SizedBox(height: 3),
+                Text(info.why, style: TD.u(d, size: 12.5)),
+                const SizedBox(height: 8),
+                switch (s) {
+                  PermState.granted => const TTag("Allowed",
+                      tone: TTone.success, icon: Icons.check_circle_rounded),
+                  PermState.askable => const TTag("Tap to allow",
+                      tone: TTone.info, icon: Icons.touch_app_rounded),
+                  PermState.settings => const TTag("Allow in settings",
+                      tone: TTone.warning, icon: Icons.settings_rounded),
+                },
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -2,7 +2,7 @@ name: trideta_v2
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 2.2.10+21
+version: 2.2.11+22
 
 environment:
   sdk: ^3.10.8
@@ -67,6 +67,7 @@ flutter:
 
   assets:
     - assets/icon/
+    - assets/tutorials/
 
 flutter_launcher_icons:
   android: "launcher_icon"

@@ -87,7 +87,7 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
                     onTap: () => _open(t),
                     child: Row(
                       children: [
-                        TChip(icon: Icons.play_arrow_rounded, background: TD.pastel(i, d), size: 48),
+                        _PreviewTile(tutorial: t, background: TD.pastel(i, d)),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
@@ -119,6 +119,56 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A still picture from the video, with a play
+/// badge. Falls back to the plain play icon when there is no preview.
+class _PreviewTile extends StatelessWidget {
+  final Tutorial tutorial;
+  final Color background;
+  const _PreviewTile({required this.tutorial, required this.background});
+
+  static const double _w = 64, _h = 104;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<TutorialPreviewSource?>(
+      future: TutorialPreview.find(tutorial),
+      builder: (context, snap) {
+        final src = snap.data;
+        if (src == null) {
+          return TChip(icon: Icons.play_arrow_rounded, background: background, size: 48);
+        }
+        final dpr = MediaQuery.of(context).devicePixelRatio;
+        final cw = (_w * dpr).round();
+        final img = src.asset != null
+            ? Image.asset(src.asset!, fit: BoxFit.cover, cacheWidth: cw, gaplessPlayback: true)
+            : Image.file(src.file!, fit: BoxFit.cover, cacheWidth: cw, gaplessPlayback: true);
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(TD.rChip),
+          child: Container(
+            width: _w,
+            height: _h,
+            color: background,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                img,
+                Center(
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                    child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

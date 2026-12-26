@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -37,6 +38,12 @@ class Tutorial {
     final m = seconds ~/ 60, s = seconds % 60;
     return '$m:${s.toString().padLeft(2, '0')}';
   }
+
+  /// A still picture from the video, shown in the list
+  /// (`teacher-scores-v1.mp4` -> `teacher-scores-v1-preview.webp`), or null
+  /// for a video given by full address.
+  String? get previewName =>
+      file.startsWith('http') || !file.endsWith('.mp4') ? null : '${file.substring(0, file.length - 4)}-preview.webp';
 
   String get sizeLabel => bytes >= 1000000 ? '${(bytes / 1000000).toStringAsFixed(1)} MB' : '${(bytes / 1000).round()} KB';
 
@@ -330,6 +337,49 @@ class TutorialCache {
       }
     } catch (_) {}
   }
+}
+
+/// Finds the preview picture for a video. Previews of the videos that came
+/// with the app are inside the app, so they use no data at all. A newer
+/// video's preview is fetched once from the tutorials release (a few KB) and
+/// kept on the phone. With none, the list shows its plain play icon.
+class TutorialPreview {
+  static final Map<String, Future<TutorialPreviewSource?>> _memo = {};
+
+  static Future<TutorialPreviewSource?> find(Tutorial t) {
+    final name = t.previewName;
+    if (name == null) return Future.value(null);
+    return _memo.putIfAbsent(name, () => _find(name));
+  }
+
+  static Future<TutorialPreviewSource?> _find(String name) async {
+    try {
+      await rootBundle.load('assets/tutorials/$name');
+      return TutorialPreviewSource.asset('assets/tutorials/$name');
+    } catch (_) {}
+    if (kIsWeb) return null;
+    try {
+      final dir = Directory('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}tutorial_previews');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      final f = File('${dir.path}${Platform.pathSeparator}$name');
+      if (await f.exists() && await f.length() > 0) return TutorialPreviewSource.file(f);
+      final res = await http.get(Uri.parse('${TutorialCatalog.base}$name')).timeout(const Duration(seconds: 12));
+      // Previews are small; anything large is not one, so it is not kept.
+      if (res.statusCode != 200 || res.bodyBytes.isEmpty || res.bodyBytes.length > 300000) return null;
+      await f.writeAsBytes(res.bodyBytes, flush: true);
+      return TutorialPreviewSource.file(f);
+    } catch (_) {
+      _memo.remove(name); // try again next time the list opens
+      return null;
+    }
+  }
+}
+
+class TutorialPreviewSource {
+  final String? asset;
+  final File? file;
+  const TutorialPreviewSource.asset(String this.asset) : file = null;
+  const TutorialPreviewSource.file(File this.file) : asset = null;
 }
 
 class _Cancelled implements Exception {

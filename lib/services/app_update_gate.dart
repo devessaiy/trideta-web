@@ -12,6 +12,7 @@ import 'package:trideta_v2/main.dart' show navigatorKey;
 import 'package:trideta_v2/screens/auth/login_screen.dart';
 import 'package:trideta_v2/services/in_app_updater.dart';
 import 'package:trideta_v2/theme/t.dart';
+import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/widgets/update_panel.dart';
 
 /// What the running build has to do about updates.
@@ -191,31 +192,7 @@ class AppUpdateGate {
       if (ctx == null) return;
       showDialog<void>(
         context: ctx,
-        builder: (dialogCtx) => AlertDialog(
-          title: const Text('Update available'),
-          content: Text(
-            info.message?.trim().isNotEmpty == true
-                ? info.message!
-                : 'A newer version of Trideta'
-                      '${info.latestVersion != null ? ' (${info.latestVersion})' : ''}'
-                      ' is available.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: const Text('Later'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(dialogCtx).pop();
-                navigatorKey.currentState?.push(
-                  MaterialPageRoute(builder: (_) => UpdateScreen(info: info)),
-                );
-              },
-              child: const Text('Update'),
-            ),
-          ],
-        ),
+        builder: (dialogCtx) => _OptionalUpdateDialog(info: info),
       );
     });
   }
@@ -254,6 +231,101 @@ class AppUpdateGate {
     } catch (e) {
       debugPrint('Could not open update link: $e');
     }
+  }
+}
+
+/// The small, skippable "Update available" pop-up. The note in
+/// `app_release.message` sits under a "What's new" row that starts closed
+/// and opens when tapped.
+class _OptionalUpdateDialog extends StatefulWidget {
+  const _OptionalUpdateDialog({required this.info});
+
+  final AppUpdateInfo info;
+
+  @override
+  State<_OptionalUpdateDialog> createState() => _OptionalUpdateDialogState();
+}
+
+class _OptionalUpdateDialogState extends State<_OptionalUpdateDialog> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = TD.dark(context);
+    final info = widget.info;
+    final note = info.message?.trim() ?? '';
+    final media = MediaQuery.of(context);
+    return TDialog(
+      title: 'Update available',
+      icon: Icons.system_update_rounded,
+      iconBackground: TD.pastel(2, d),
+      message: 'A newer version of Trideta'
+          '${info.latestVersion != null ? ' (${info.latestVersion})' : ''}'
+          ' is ready. You can update now or later.',
+      content: note.isEmpty
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                InkWell(
+                  key: const ValueKey('whats-new-toggle'),
+                  borderRadius: BorderRadius.circular(TD.rChip),
+                  onTap: () => setState(() => _open = !_open),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: TD.mint(d),
+                      borderRadius: BorderRadius.circular(TD.rChip),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.auto_awesome_rounded, size: 18, color: TD.ink(d)),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text("What's new", style: TD.t(d).copyWith(fontSize: 15))),
+                        Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: TD.ink(d)),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_open)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: media.size.height * 0.35),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+                      child: Text(
+                        note,
+                        key: const ValueKey('whats-new-text'),
+                        style: TextStyle(fontSize: 14, height: 1.5, color: TD.ink(d)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+      actions: [
+        Expanded(
+          child: TButton(
+            'Later',
+            secondary: true,
+            height: 52,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TButton(
+            'Update now',
+            height: 52,
+            onPressed: () {
+              Navigator.of(context).pop();
+              navigatorKey.currentState?.push(
+                MaterialPageRoute(builder: (_) => UpdateScreen(info: info)),
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
 

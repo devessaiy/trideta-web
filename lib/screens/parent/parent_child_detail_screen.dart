@@ -5,6 +5,7 @@ import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/widgets/trideta_loader.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -60,7 +61,15 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    FinanceSignal.changes.addListener(_onFinanceChanged);
     _fetchDetails();
+  }
+
+  @override
+  void dispose() {
+    FinanceSignal.changes.removeListener(_onFinanceChanged);
+    _tabController.dispose();
+    super.dispose();
   }
 
   // Helper to get brand color safely
@@ -100,7 +109,40 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     return true;
   }
 
+  /// A payment or fee changed (or the app came back on screen): reload
+  /// quietly, so the new balance shows without a spinner.
+  void _onFinanceChanged() {
+    if (mounted) _fetchDetails();
+  }
+
+  /// Pull-to-refresh: fresh lookups, then a quiet reload.
+  Future<void> _refresh() {
+    LookupCache.clear();
+    return _fetchDetails();
+  }
+
+  bool _fetching = false;
+  bool _fetchAgain = false;
+
   Future<void> _fetchDetails() async {
+    // One load at a time; a change during a load runs one more after it.
+    if (_fetching) {
+      _fetchAgain = true;
+      return;
+    }
+    _fetching = true;
+    try {
+      await _loadDetails();
+    } finally {
+      _fetching = false;
+      if (_fetchAgain && mounted) {
+        _fetchAgain = false;
+        _fetchDetails();
+      }
+    }
+  }
+
+  Future<void> _loadDetails() async {
     final showing = !_isLoading || await _showSaved();
     try {
       final String studentId = widget.childData['id'].toString();
@@ -109,35 +151,71 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       final String sCategory =
           widget.childData['category']?.toString() ?? 'Regular';
 
-      // 🚨 FIXED: Fetch real-time active session and term directly from the database!
-      final schoolData = await _supabase
-          .from('schools')
-          .select('current_session, current_term')
-          .eq('id', schoolId)
-          .single();
+      // ⚡ The money figures do not depend on the term lookup below, so they
+      // start straight away. Payments are always read from the server.
+      final financeFuture = _financialService.getFinancialSummary(
+        schoolId: schoolId,
+        studentId: studentId,
+        sClass: sClass,
+        sCategory: sCategory,
+        session: '', // not used by the calculation
+      );
+      final paymentsFuture = _supabase
+          .from('transactions')
+          .select()
+          .eq('student_id', studentId)
+          .order('created_at', ascending: false)
+          .then((v) => v); // a plain Future: the request is sent once
+      // Fees switched on = the school has at least one fee structure.
+      final feesOnFuture = LookupCache.feeStructures(
+        _supabase,
+        schoolId,
+      ).then((fees) => fees.isNotEmpty);
+      final accessFuture = _supabase
+          .rpc('my_child_results_access', params: {'p_student_id': studentId})
+          .then<dynamic>((v) => v, onError: (Object _) => null);
+      financeFuture.ignore();
+      paymentsFuture.ignore();
+      feesOnFuture.ignore();
+
+      // The active session and term, as set by the school.
+      final schoolData = await LookupCache.schoolTerm(_supabase, schoolId);
 
       final String currentSession =
           schoolData['current_session']?.toString() ?? '';
       final String currentTerm =
           schoolData['current_term']?.toString() ?? '1st Term';
 
-      // --- ACADEMICS ---
-      // 🚨 RESTORED: Now safely queries the new database columns!
-      final classAttRes = await _supabase
-          .from('attendance')
-          .select('date')
-          .eq('class_level', sClass)
-          .eq('academic_session', currentSession)
-          .eq('term', currentTerm);
+      // --- ACADEMICS --- (three reads at the same time)
+      final academics = await Future.wait<List<Map<String, dynamic>>>([
+        _supabase
+            .from('attendance')
+            .select('date')
+            .eq('class_level', sClass)
+            .eq('academic_session', currentSession)
+            .eq('term', currentTerm)
+            .then((v) => v),
+        _supabase
+            .from('attendance')
+            .select('status')
+            .eq('student_id', studentId)
+            .eq('academic_session', currentSession)
+            .eq('term', currentTerm)
+            .then((v) => v),
+        _supabase
+            .from('exam_scores')
+            .select('subject_name, total_score, grade')
+            .eq('student_id', studentId)
+            .eq('academic_session', currentSession)
+            .eq('term', currentTerm)
+            .then((v) => v),
+      ]);
+      final classAttRes = academics[0];
+      final stuAttRes = academics[1];
+      final scoresRes = academics[2];
+
       final uniqueDates = classAttRes.map((r) => r['date'].toString()).toSet();
       int totalSchoolDays = uniqueDates.length;
-
-      final stuAttRes = await _supabase
-          .from('attendance')
-          .select('status')
-          .eq('student_id', studentId)
-          .eq('academic_session', currentSession)
-          .eq('term', currentTerm);
       int presentCount = stuAttRes
           .where((r) => r['status'] == 'Punctual' || r['status'] == 'Late')
           .length;
@@ -149,14 +227,6 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       } else {
         _attendancePercentage = "No class records";
       }
-
-      // 🚨 FIXED: Filter exam scores precisely by active Session and Term
-      final scoresRes = await _supabase
-          .from('exam_scores')
-          .select('subject_name, total_score, grade')
-          .eq('student_id', studentId)
-          .eq('academic_session', currentSession)
-          .eq('term', currentTerm);
 
       if (scoresRes.isNotEmpty) {
         double totalSum = 0;
@@ -179,16 +249,11 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       }
 
       // --- RESULTS LOCK (decided by the server) and report sheet terms ---
-      try {
-        final access = await _supabase.rpc(
-          'my_child_results_access',
-          params: {'p_student_id': studentId},
-        );
-        if (access is Map) {
-          _resultsLocked = access['unlocked'] != true;
-          _lockOwed = (access['total_owed'] as num?)?.toDouble() ?? 0.0;
-        }
-      } catch (_) {}
+      final access = await accessFuture;
+      if (access is Map) {
+        _resultsLocked = access['unlocked'] != true;
+        _lockOwed = (access['total_owed'] as num?)?.toDouble() ?? 0.0;
+      }
       _reportTerms = [];
       if (!_resultsLocked) {
         final terms = await _supabase
@@ -212,25 +277,9 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
       }
 
       // --- FINANCES ---
-      final financialSummary = await _financialService.getFinancialSummary(
-        schoolId: schoolId,
-        studentId: studentId,
-        sClass: sClass,
-        sCategory: sCategory,
-        session: currentSession, // Works perfectly with the service logic
-      );
-
-      final paymentsRes = await _supabase
-          .from('transactions')
-          .select()
-          .eq('student_id', studentId)
-          .order('created_at', ascending: false);
-
-      final feeCheck = await _supabase
-          .from('fee_structures')
-          .select('id')
-          .eq('school_id', schoolId)
-          .limit(1);
+      final financialSummary = await financeFuture;
+      final paymentsRes = await paymentsFuture;
+      final bool feesOn = await feesOnFuture;
 
       if (mounted) {
         setState(() {
@@ -240,7 +289,7 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
           _pastArrears = financialSummary['arrears'] ?? 0.0;
           _thisTermOwed = financialSummary['thisTermOwed'] ?? 0.0;
           _receipts = List<Map<String, dynamic>>.from(paymentsRes);
-          _isFinanceActivated = feeCheck.isNotEmpty;
+          _isFinanceActivated = feesOn;
           _isLoading = false;
         });
       }
@@ -724,14 +773,21 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
                           : TabBarView(
                               controller: _tabController,
                               children: [
-                                _buildAcademicTab(
-                                  isDark,
-                                  schoolColor,
-                                  balance,
-                                  wide,
-                                  hPad,
+                                // Pull down on either tab to refresh.
+                                RefreshIndicator(
+                                  onRefresh: _refresh,
+                                  child: _buildAcademicTab(
+                                    isDark,
+                                    schoolColor,
+                                    balance,
+                                    wide,
+                                    hPad,
+                                  ),
                                 ),
-                                _buildFinanceTab(isDark, balance, wide, hPad),
+                                RefreshIndicator(
+                                  onRefresh: _refresh,
+                                  child: _buildFinanceTab(isDark, balance, wide, hPad),
+                                ),
                               ],
                             ),
                     ),
@@ -894,6 +950,8 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     if (wide) {
       return SingleChildScrollView(
         padding: padding,
+        // Short pages can still be pulled down to refresh.
+        physics: const AlwaysScrollableScrollPhysics(),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -913,6 +971,8 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
 
     return ListView(
       padding: padding,
+      // Short pages can still be pulled down to refresh.
+      physics: const AlwaysScrollableScrollPhysics(),
       children: [stats, const SizedBox(height: 8), grades, dossier],
     );
   }
@@ -1234,6 +1294,8 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
     if (wide) {
       return SingleChildScrollView(
         padding: padding,
+        // Short pages can still be pulled down to refresh.
+        physics: const AlwaysScrollableScrollPhysics(),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1253,6 +1315,8 @@ class _ParentChildDetailScreenState extends State<ParentChildDetailScreen>
 
     return ListView(
       padding: padding,
+      // Short pages can still be pulled down to refresh.
+      physics: const AlwaysScrollableScrollPhysics(),
       children: [notice, outstanding, const SizedBox(height: 8), history],
     );
   }

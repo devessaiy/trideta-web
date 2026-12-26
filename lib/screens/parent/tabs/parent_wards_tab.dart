@@ -135,10 +135,17 @@ class _ParentWardsTabState extends State<ParentWardsTab> {
   /// records screen: the shared finance calculator, the server's results lock,
   /// and this term's exam scores.
   Future<void> _loadSummaries() async {
+    // ⚡ Every child's card loads at the same time instead of one by one.
+    await Future.wait([
+      for (final child in widget.myChildren) _loadSummary(child),
+    ]);
+  }
+
+  Future<void> _loadSummary(Map<String, dynamic> child) async {
     final db = Supabase.instance.client;
-    for (final child in widget.myChildren) {
+    {
       final String id = child['id'].toString();
-      if (_summaries.containsKey(id)) continue;
+      if (_summaries.containsKey(id)) return;
       _summaries[id] = const {};
       final Map<String, dynamic> s = {};
       try {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trideta_v2/theme/t.dart';
 
@@ -7,6 +8,9 @@ import 'package:trideta_v2/theme/t.dart';
 /// guide carousel and the ads carousel so both look and behave the same.
 class AutoSlideCarousel extends StatefulWidget {
   final List<Widget> children;
+
+  /// The least height of the strip. It grows to fit its tallest card (a long
+  /// announcement, or large text set on the phone), so nothing spills out.
   final double height;
   final Duration interval;
   final bool autoSlide;
@@ -68,9 +72,10 @@ class _AutoSlideCarouselState extends State<AutoSlideCarousel> {
     final d = TD.dark(context);
     return Column(
       children: [
-        SizedBox(
-          height: widget.height,
-          child: NotificationListener<ScrollStartNotification>(
+        _TallestStrip(
+          minHeight: widget.height,
+          children: [
+            NotificationListener<ScrollStartNotification>(
             // A swipe by the user restarts the countdown so the strip does
             // not jump away right after they move it.
             onNotification: (n) {
@@ -87,6 +92,11 @@ class _AutoSlideCarouselState extends State<AutoSlideCarousel> {
               itemBuilder: (context, i) => widget.children[i],
             ),
           ),
+            // Unseen copies, only measured: they set the strip's height and
+            // take no taps, focus, paint or animation time.
+            for (final c in widget.children)
+              TickerMode(enabled: false, child: ExcludeFocus(child: c)),
+          ],
         ),
         if (widget.children.length > 1) ...[
           const SizedBox(height: 8),
@@ -109,5 +119,93 @@ class _AutoSlideCarouselState extends State<AutoSlideCarousel> {
         ],
       ],
     );
+  }
+}
+
+/// Shows its first child (the strip), as tall as the tallest of the others
+/// (unseen copies of the cards) and at least [minHeight]. The copies are laid
+/// out to be measured but never painted, tapped, read out or found by tests.
+class _TallestStrip extends MultiChildRenderObjectWidget {
+  final double minHeight;
+  const _TallestStrip({required this.minHeight, required super.children});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTallestStrip(minHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTallestStrip renderObject) {
+    renderObject.minHeight = minHeight;
+  }
+
+  @override
+  MultiChildRenderObjectElement createElement() => _TallestStripElement(this);
+}
+
+class _TallestStripElement extends MultiChildRenderObjectElement {
+  _TallestStripElement(super.widget);
+
+  @override
+  void debugVisitOnstageChildren(ElementVisitor visitor) {
+    if (children.isNotEmpty) visitor(children.first);
+  }
+}
+
+class _StripParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderTallestStrip extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _StripParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _StripParentData> {
+  _RenderTallestStrip(this._minHeight);
+
+  double _minHeight;
+  set minHeight(double v) {
+    if (v == _minHeight) return;
+    _minHeight = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _StripParentData) child.parentData = _StripParentData();
+  }
+
+  @override
+  void performLayout() {
+    final strip = firstChild;
+    final bounded = constraints.hasBoundedWidth;
+    double w = bounded ? constraints.maxWidth : 0;
+    double h = _minHeight;
+    final measure = bounded
+        ? BoxConstraints(minWidth: w, maxWidth: w)
+        : const BoxConstraints();
+    var c = strip == null ? null : childAfter(strip);
+    while (c != null) {
+      c.layout(measure, parentUsesSize: true);
+      if (c.size.height > h) h = c.size.height;
+      if (!bounded && c.size.width > w) w = c.size.width;
+      c = childAfter(c);
+    }
+    final s = constraints.constrain(Size(w, h));
+    strip?.layout(BoxConstraints.tight(s));
+    size = s;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final strip = firstChild;
+    if (strip != null) context.paintChild(strip, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final strip = firstChild;
+    return strip != null && strip.hitTest(result, position: position);
+  }
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    final strip = firstChild;
+    if (strip != null) visitor(strip);
   }
 }

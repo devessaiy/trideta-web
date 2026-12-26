@@ -4,6 +4,7 @@ import 'package:trideta_v2/utils/input_kind.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/resilient_request.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
@@ -576,6 +577,8 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen>
 
       // Saved: the next payment gets a fresh request id.
       await _clearPendingPayment();
+      // The balance changed: open finance screens reload it at once.
+      FinanceSignal.changed();
       final Map<String, dynamic> receiptData = txnData;
 
       // 🚨 INJECTED LOGGER

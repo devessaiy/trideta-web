@@ -5,6 +5,8 @@ import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:trideta_v2/screens/admin/record_payment_screen.dart';
 import 'package:trideta_v2/utils/term_balances.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
+import 'package:trideta_v2/services/offline_queue.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -31,30 +33,85 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
   @override
   void initState() {
     super.initState();
+    FinanceSignal.changes.addListener(_onFinanceChanged);
     _fetchDebtors();
   }
+
+  @override
+  void dispose() {
+    FinanceSignal.changes.removeListener(_onFinanceChanged);
+    super.dispose();
+  }
+
+  /// A payment or fee changed: reload quietly (the list stays on screen).
+  void _onFinanceChanged() {
+    if (mounted) _fetchDebtors();
+  }
+
+  /// Pull-to-refresh: fresh lookups, then a quiet reload.
+  Future<void> _refresh() {
+    LookupCache.clear();
+    return _fetchDebtors();
+  }
+
+  String get _cacheKey => 'debtors:${_supabase.auth.currentUser?.id}';
+
+  bool _fetching = false;
+  bool _fetchAgain = false;
 
   // ===========================================================================
   // 🚨 LOGIC ENGINE: UPGRADED & BULLETPROOFED (CURRENT TERM ONLY)
   Future<void> _fetchDebtors() async {
-    setState(() => _isLoading = true);
+    // One load at a time; a change during a load runs one more after it.
+    if (_fetching) {
+      _fetchAgain = true;
+      return;
+    }
+    _fetching = true;
+    try {
+      await _loadDebtors();
+    } finally {
+      _fetching = false;
+      if (_fetchAgain && mounted) {
+        _fetchAgain = false;
+        _fetchDebtors();
+      }
+    }
+  }
+
+  /// Shows the last saved list at once (no spinner), then the fresh one.
+  Future<bool> _showSaved() async {
+    final c = await LocalCache.get(_cacheKey);
+    if (c is! Map || !mounted) return false;
+    setState(() {
+      _debtors = [
+        for (final x in (c['debtors'] as List? ?? const []))
+          {
+            ...Map<String, dynamic>.from(x as Map),
+            'debt': ((x)['debt'] as num?)?.toDouble() ?? 0.0,
+            'arrears': (x['arrears'] as num?)?.toDouble() ?? 0.0,
+            'current': (x['current'] as num?)?.toDouble() ?? 0.0,
+          },
+      ];
+      _isFeesActivated = c['feesOn'] == true;
+      _activeSessionLabel = (c['label'] ?? "CURRENT TERM").toString();
+      _isLoading = false;
+    });
+    return true;
+  }
+
+  Future<void> _loadDebtors() async {
+    final showing = !_isLoading || await _showSaved();
+    if (!showing && mounted) setState(() => _isLoading = true);
     try {
       final user = _supabase.auth.currentUser;
       if (user == null) return;
 
-      final profile = await _supabase
-          .from('profiles')
-          .select('school_id')
-          .eq('id', user.id)
-          .single();
-      final schoolId = profile['school_id'];
+      final schoolId = await LookupCache.mySchoolId(_supabase);
+      if (schoolId == null) throw StateError('No school on this profile');
 
       // 1. FETCH ACTIVE SESSION & TERM
-      final schoolData = await _supabase
-          .from('schools')
-          .select('current_session, current_term')
-          .eq('id', schoolId)
-          .single();
+      final schoolData = await LookupCache.schoolTerm(_supabase, schoolId);
 
       String currentSession = schoolData['current_session'] ?? "";
       String currentTerm = schoolData['current_term'] ?? "";
@@ -67,13 +124,25 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
         return;
       }
 
+      // ⚡ 2-4 are independent, so they are read at the same time.
+      final balancesFuture = TermBalances.forSchool(
+        _supabase,
+        schoolId: schoolId,
+        session: currentSession,
+        term: currentTerm,
+      );
+      final studentsFuture = fetchAllRows(
+        () => _supabase
+          .from('students')
+          .select('id, first_name, last_name, admission_no, class_level, parent_phone')
+          .eq('school_id', schoolId)
+          .eq('is_active', true),
+      );
+      balancesFuture.ignore();
+      studentsFuture.ignore();
+
       // 2. Get Fee Structure (STRICTLY FILTERED BY ACTIVE TIMELINE)
-      final rawFeeData = await _supabase
-          .from('fee_structures')
-          .select(
-            'id, fee_name, amount, applicable_classes, applicable_class_ids, applicable_categories, academic_session, academic_term',
-          )
-          .eq('school_id', schoolId);
+      final rawFeeData = await LookupCache.feeStructures(_supabase, schoolId);
 
       List<Map<String, dynamic>> feeData = [];
       for (var fee in rawFeeData) {
@@ -91,21 +160,10 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
 
       // 3. What each student owes, worked out by the database with the same
       // rule End of Term uses (past arrears + this term, after any credit).
-      final balances = await TermBalances.forSchool(
-        _supabase,
-        schoolId: schoolId.toString(),
-        session: currentSession,
-        term: currentTerm,
-      );
+      final balances = await balancesFuture;
 
       // 4. Names and phone numbers of active students
-      final studentsData = await fetchAllRows(
-        () => _supabase
-          .from('students')
-          .select('id, first_name, last_name, admission_no, class_level, parent_phone')
-          .eq('school_id', schoolId)
-          .eq('is_active', true),
-      );
+      final studentsData = await studentsFuture;
 
       List<Map<String, dynamic>> tempDebtors = [];
 
@@ -138,10 +196,16 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
           _isLoading = false;
         });
       }
+      await LocalCache.put(_cacheKey, {
+        'debtors': tempDebtors,
+        'feesOn': feeData.isNotEmpty,
+        'label': sessionLabel,
+      });
     } catch (e) {
       debugPrint("Debtors Fetch Error: $e");
       if (mounted) {
         setState(() => _isLoading = false);
+        if (showing) return; // the saved list stays on screen, quietly
         showAuthErrorDialog(
           "Failed to load debtors. Please check your internet connection.",
         );
@@ -295,7 +359,7 @@ class _DebtorsListScreenState extends State<DebtorsListScreen>
 
     return TPage(
       title: "Debtors",
-      onRefresh: _fetchDebtors,
+      onRefresh: _refresh,
       children: [
         TMaxWidth(
           child: _debtors.isEmpty

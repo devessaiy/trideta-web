@@ -193,6 +193,76 @@ class PhotoStore {
     }
   }
 
+  // ------------------------------------------------------------ small copies
+
+  /// Avatars and logos are shown small, so a small copy of each photo is kept
+  /// beside the full one. After the first load a list then reads and decodes
+  /// a few KB per photo instead of the whole passport (old ones are
+  /// 300-500 KB), so the photos show at once. Made once per photo; the full
+  /// photo stays as it is for profiles, ID cards and reports.
+  static const _thumbSides = {96, 192};
+  static Future<void> _thumbQueue = Future.value();
+  static final Set<String> _thumbing = {};
+
+  static Future<File?> _thumbFile(String key, int side) async {
+    final full = await _cacheFile(key);
+    if (full == null) return null;
+    final name = full.path.split(RegExp(r'[\\/]')).last;
+    return File('${full.parent.path}/small/${side}_$name');
+  }
+
+  /// The kept small copy of [key] for [side], or null if there is none yet.
+  static Future<Uint8List?> thumbOf(String key, int side) async {
+    if (!_thumbSides.contains(side)) return null;
+    try {
+      final f = await _thumbFile(key, side);
+      if (f != null && await f.exists()) return await f.readAsBytes();
+    } catch (_) {}
+    return null;
+  }
+
+  /// Removes a small copy that could not be shown (the full photo is used).
+  static Future<void> dropThumb(String key, int side) async {
+    try {
+      final f = await _thumbFile(key, side);
+      if (f != null && await f.exists()) await f.delete();
+    } catch (_) {}
+  }
+
+  /// Makes the small copy from the [full] photo, one photo at a time and
+  /// after it has been shown, so it never slows the screen down.
+  static void saveThumb(String key, int side, Uint8List full) {
+    if (kIsWeb || !_thumbSides.contains(side) || !_thumbing.add('$side:$key')) return;
+    _thumbQueue = _thumbQueue.then((_) async {
+      // Lets the photo on screen decode first.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      try {
+        final f = await _thumbFile(key, side);
+        if (f == null || await f.exists()) return;
+        var shrunk = false;
+        final codec = await ui.instantiateImageCodecWithSize(
+          await ui.ImmutableBuffer.fromUint8List(full),
+          getTargetSize: (int w, int h) {
+            if (w <= side || h <= side) return const ui.TargetImageSize();
+            shrunk = true;
+            return w <= h ? ui.TargetImageSize(width: side) : ui.TargetImageSize(height: side);
+          },
+        );
+        final frame = await codec.getNextFrame();
+        codec.dispose();
+        final png = shrunk ? await frame.image.toByteData(format: ui.ImageByteFormat.png) : null;
+        frame.image.dispose();
+        // Kept only when it is smaller than the photo itself.
+        if (png == null || png.lengthInBytes >= full.length) return;
+        await f.parent.create(recursive: true);
+        await f.writeAsBytes(png.buffer.asUint8List(), flush: true);
+      } catch (_) {
+      } finally {
+        _thumbing.remove('$side:$key');
+      }
+    });
+  }
+
   /// Keys asked for within 40 ms go to the server in one call.
   static Future<String?> _linkFor(String key, bool public) {
     if (public) {
@@ -461,11 +531,23 @@ class R2Image extends ImageProvider<R2Image> {
   }
 
   Future<ui.Codec> _codec(ImageDecoderCallback decode) async {
+    final side = decodeSide;
+    // Shown small: use the kept small copy when there is one.
+    if (side != null) {
+      final small = await PhotoStore.thumbOf(key, side);
+      if (small != null) {
+        try {
+          return await decode(await ui.ImmutableBuffer.fromUint8List(small));
+        } catch (_) {
+          await PhotoStore.dropThumb(key, side); // damaged: use the full photo
+        }
+      }
+    }
     final bytes = await PhotoStore.bytesOf(key, public: public);
     if (bytes == null) {
       throw StateError('Photo not available: $key');
     }
-    final side = decodeSide;
+    if (side != null) PhotoStore.saveThumb(key, side, bytes);
     return decode(
       await ui.ImmutableBuffer.fromUint8List(bytes),
       getTargetSize: side == null

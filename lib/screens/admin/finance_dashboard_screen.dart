@@ -4,6 +4,8 @@ import 'package:trideta_v2/widgets/t_widgets.dart';
 import 'package:trideta_v2/theme/t.dart';
 import 'package:trideta_v2/utils/fetch_all.dart';
 import 'package:trideta_v2/services/offline_queue.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
+import 'package:trideta_v2/widgets/lazy_indexed_stack.dart';
 import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +13,8 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:trideta_v2/utils/photo_crop.dart';
+import 'package:trideta_v2/main.dart' show isInteractingWithSystem;
 
 // --- IMPORT YOUR ADMIN MODULAR SCREENS ---
 import 'package:trideta_v2/screens/admin/record_payment_screen.dart';
@@ -60,12 +64,50 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
   @override
   void initState() {
     super.initState();
+    FinanceSignal.changes.addListener(_onFinanceChanged);
     _fetchAllData();
   }
 
+  @override
+  void dispose() {
+    FinanceSignal.changes.removeListener(_onFinanceChanged);
+    super.dispose();
+  }
+
+  /// A payment or fee changed: reload quietly (the figures stay on screen).
+  void _onFinanceChanged() {
+    if (mounted) _fetchAllData();
+  }
+
+  /// Pull-to-refresh: fresh lookups, then a quiet reload.
+  Future<void> _refresh() {
+    LookupCache.clear();
+    return _fetchAllData();
+  }
+
   bool _loadedOnce = false;
+  bool _fetching = false;
+  bool _fetchAgain = false;
 
   Future<void> _fetchAllData() async {
+    // One load at a time; a change during a load runs one more after it.
+    if (_fetching) {
+      _fetchAgain = true;
+      return;
+    }
+    _fetching = true;
+    try {
+      await _loadAllData();
+    } finally {
+      _fetching = false;
+      if (_fetchAgain && mounted) {
+        _fetchAgain = false;
+        _fetchAllData();
+      }
+    }
+  }
+
+  Future<void> _loadAllData() async {
     final cacheKey = 'dash:bursar:${_supabase.auth.currentUser?.id}';
     // Open with the last saved copy (or what is already on screen) and
     // refresh quietly; the spinner shows only when there is nothing yet.
@@ -102,7 +144,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
       // 1. Get Bursar Profile
       final profile = await _supabase
           .from('profiles')
-          .select()
+          .select('school_id, full_name, passport_url')
           .eq('id', user.id)
           .single();
       _schoolId = profile['school_id'];
@@ -129,27 +171,37 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
       );
       _activeClasses = ['All Classes', ...fetchedClasses];
 
-      // 3. Fetch from the dedicated tables
-      final studentsRes = await fetchAllRows(
+      // 3. Fetch from the dedicated tables. ⚡ Only the columns used below,
+      // and the three reads run at the same time.
+      final studentsFuture = fetchAllRows(
         () => _supabase
           .from('students')
-          .select()
+          .select(
+            'id, first_name, last_name, class_level, category, admission_no, passport_url',
+          )
           .eq('school_id', _schoolId!),
       );
-
-      final feesRes = await _supabase
+      final feesFuture = _supabase
           .from('fee_structures')
-          .select()
+          .select('amount, applicable_classes, applicable_categories')
           .eq('school_id', _schoolId!)
-          .eq('academic_session', _currentSession);
-
-      final paymentsRes = await fetchAllRows(
+          .eq('academic_session', _currentSession)
+          .then((v) => v); // a plain Future: the request is sent once
+      final paymentsFuture = fetchAllRows(
         () => _supabase
           .from('transactions')
           .select('student_id, amount')
           .eq('school_id', _schoolId!)
           .eq('academic_session', _currentSession),
       );
+      final results = await Future.wait<List<Map<String, dynamic>>>([
+        studentsFuture,
+        feesFuture,
+        paymentsFuture,
+      ]);
+      final studentsRes = results[0];
+      final feesRes = results[1];
+      final paymentsRes = results[2];
 
       // 4. PROCESS THE DYNAMIC CALCULATIONS
       double totalCollected = 0.0;
@@ -354,6 +406,28 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
     );
   }
 
+  /// Picks a new profile picture, then opens the cropper (the same one the
+  /// staff and student passport photos use), so the bursar can frame it.
+  Future<void> _pickAvatar() async {
+    isInteractingWithSystem = true;
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1600, maxHeight: 1600);
+      if (image == null || !mounted) return;
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      final cropped = await cropPhoto(context, bytes);
+      if (cropped == null || !mounted) return;
+      setState(() {
+        _newAvatarBytes = cropped;
+        _newAvatarExtension = 'jpg';
+      });
+    } catch (e) {
+      debugPrint("Profile picture pick error: $e");
+    } finally {
+      isInteractingWithSystem = false;
+    }
+  }
+
   Future<void> _uploadAvatar() async {
     if (_newAvatarBytes == null) return;
     setState(() => _isUploadingAvatar = true);
@@ -403,7 +477,8 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
 
     final Widget body = _isLoading
         ? Center(child: CircularProgressIndicator(strokeWidth: 2.6, color: TD.ink(isDark)))
-        : IndexedStack(index: _currentIndex, children: pages);
+        // ⚡ A tab is built (and loads its data) the first time it is opened.
+        : LazyIndexedStack(index: _currentIndex, children: pages);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -454,7 +529,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
-        onRefresh: _fetchAllData,
+        onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
@@ -546,7 +621,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
-        onRefresh: _fetchAllData,
+        onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
@@ -614,16 +689,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen>
             child: Row(
               children: [
                 GestureDetector(
-                  onTap: () async {
-                    final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 50);
-                    if (image != null) {
-                      final bytes = await image.readAsBytes();
-                      setState(() {
-                        _newAvatarBytes = bytes;
-                        _newAvatarExtension = image.name.split('.').last;
-                      });
-                    }
-                  },
+                  onTap: _pickAvatar,
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [

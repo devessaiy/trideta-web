@@ -2,6 +2,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:trideta_v2/services/lookup_cache.dart';
 
 class NotificationService {
   final FirebaseMessaging _fcm = FirebaseMessaging.instance;
@@ -65,6 +66,10 @@ class NotificationService {
           "🚨 IN-APP NOTIFICATION CAUGHT: ${message.notification?.title}",
         );
         _showLocalNotification(message);
+        // A message often means something changed (for example a payment
+        // was recorded on the bursar's phone): open finance screens reload
+        // their balances quietly.
+        FinanceSignal.changed();
       });
 
       await _forceSaveToken();

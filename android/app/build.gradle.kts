@@ -46,9 +46,13 @@ android {
         // android/build.gradle.kts: a library for an ABI with no app code
         // would let that device install an app that can't run. x86 Chromebooks
         // run the ARM code through translation.
-        ndk {
-            abiFilters.clear()
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        // With --split-per-abi Flutter sets the same two types as ABI splits
+        // (one APK each), and Gradle refuses abiFilters next to them.
+        if (project.findProperty("split-per-abi")?.toString()?.toBoolean() != true) {
+            ndk {
+                abiFilters.clear()
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+            }
         }
     }
 
@@ -74,7 +78,15 @@ android {
                 signingConfigs.getByName("release")
             else
                 signingConfigs.getByName("debug")
-            // Add shrinkResources and minifyEnable here later if you want a smaller APK
+            // Shrinking: drops unused Java/Kotlin code and Android resources.
+            // Keep rules for plugins that ship none are in proguard-rules.pro;
+            // resources looked up by name are kept in res/raw/keep_icons.xml.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

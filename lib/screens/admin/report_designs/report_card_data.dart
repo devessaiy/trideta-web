@@ -135,29 +135,47 @@ class ReportCardData {
   String get averageText =>
       average == null ? 'N/A' : '${average!.toStringAsFixed(1)}%';
 
-  /// Headmaster for nursery/primary classes, Principal otherwise.
-  static String headTitleFor(String className) {
-    final c = className.toLowerCase();
+  /// Who writes the head's remark for a class: "Headmaster" for creche,
+  /// nursery and primary classes, "Principal" for secondary (JSS, SS, JAISS).
+  ///
+  /// Schools name classes freely, so this reads the name:
+  ///  - Principal: JSS / JAISS / SSS / SS 1 / "Senior" / "Junior" /
+  ///    "Secondary", and Basic 7 to 9 (junior secondary).
+  ///  - Headmaster: Primary, Nursery (also misspelt, like "Nusury"),
+  ///    Creche, KG, Kindergarten, Pre-school, Playgroup, Reception,
+  ///    Basic 1 to 6, and "Class 3" style names.
+  ///  - Anything else (an Islamiyya or a named class): Principal, as before.
+  /// The same rule is used where the remarks are typed and on the report
+  /// card, so the two always match.
+  static String headTitleFor(String className) =>
+      isPrimaryClass(className) ? 'Headmaster' : 'Principal';
+
+  static bool isPrimaryClass(String className) {
+    final c = className.toLowerCase().trim();
+    final basic = RegExp(r'\bbasic').hasMatch(c);
+    if (basic) {
+      final upper = RegExp(r'\b(7|8|9|seven|eight|nine)\b|basic\s*[789]').hasMatch(c);
+      return !upper;
+    }
     final secondary = c.contains('jss') ||
+        c.contains('jaiss') ||
         c.contains('sss') ||
+        RegExp(r'\bs{2,3}(\b|\d)').hasMatch(c) ||
         c.contains('senior') ||
         c.contains('junior') ||
-        c.contains('sec');
-    if (c.contains('primary') ||
-        c.contains('nursery') ||
-        c.contains('pre') ||
+        c.contains('secondary');
+    if (secondary) return false;
+    return c.contains('primary') ||
+        RegExp(r'\bnu[rs]').hasMatch(c) ||
         c.contains('creche') ||
-        c.contains('kg') ||
-        c.contains('kinder')) {
-      return 'Headmaster';
-    }
-    if (secondary) return 'Principal';
-    if (c.contains('basic')) {
-      return (c.contains('7') || c.contains('8') || c.contains('9'))
-          ? 'Principal'
-          : 'Headmaster';
-    }
-    return 'Principal';
+        c.contains('crèche') ||
+        RegExp(r'\bkg').hasMatch(c) ||
+        c.contains('kinder') ||
+        RegExp(r'\bpre').hasMatch(c) ||
+        c.contains('playgroup') ||
+        c.contains('play group') ||
+        c.contains('reception') ||
+        RegExp(r'\bclass\s*\d').hasMatch(c);
   }
 
   /// Loads one student's report and the design chosen for their class.

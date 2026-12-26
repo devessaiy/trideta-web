@@ -4,6 +4,7 @@ import 'package:trideta_v2/services/photo_store.dart';
 import 'package:trideta_v2/services/read_through.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:trideta_v2/utils/photo_crop.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:trideta_v2/utils/auth_error_handler.dart';
 import 'package:trideta_v2/widgets/t_widgets.dart';
@@ -63,15 +64,22 @@ class _AddStaffScreenState extends State<AddStaffScreen> with AuthErrorHandler {
     // Auto-compression to prevent massive 5MB+ photos
     final XFile? image = await picker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 70,
-      maxWidth: 600,
-      maxHeight: 600,
+      imageQuality: 85,
+      maxWidth: 1600,
+      maxHeight: 1600,
     );
 
     setState(() => isInteractingWithSystem = false);
 
     if (image != null) {
-      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      // Crop and rotate (the phone's own cropper; see photo_crop.dart).
+      final picked = await image.readAsBytes();
+      if (!mounted) return;
+      setState(() => isInteractingWithSystem = true);
+      final Uint8List? bytes = await cropPhoto(context, picked);
+      setState(() => isInteractingWithSystem = false);
+      if (bytes == null) return;
 
       // Safety net: Reject if it somehow remains over 500KB
       if (bytes.lengthInBytes > 500 * 1024) {

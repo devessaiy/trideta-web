@@ -239,6 +239,117 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
     }
   }
 
+  // ── PLANS ───────────────────────────────────────────────────────
+  // Plans from the subscription_tiers table, in their own order.
+  List<Map<String, dynamic>> _sortedTiers() {
+    final tiers = _tierInfo.values.toList()
+      ..sort((a, b) => ((a['sort_order'] as num?) ?? 0).compareTo((b['sort_order'] as num?) ?? 0));
+    return tiers;
+  }
+
+  String _tierLabel(Map<String, dynamic> t) {
+    final price = (t['price_per_term'] as num?) ?? 0;
+    final label = (t['label'] ?? t['tier']).toString();
+    return price <= 0 ? label : "$label · ${currencyFormat.format(price)}/term";
+  }
+
+  // Paid plans for the Record payment form. Falls back to the old list if
+  // the plans could not be loaded.
+  List<DropdownMenuItem<String>> _paidTierItems() {
+    final paid = _sortedTiers().where((t) => ((t['price_per_term'] as num?) ?? 0) > 0).toList();
+    if (paid.isEmpty) {
+      return const [
+        DropdownMenuItem(value: 'tier_2', child: Text("Tier 2")),
+        DropdownMenuItem(value: 'tier_3', child: Text("Tier 3")),
+        DropdownMenuItem(value: 'tier_4', child: Text("Tier 4")),
+      ];
+    }
+    return [
+      for (final t in paid)
+        DropdownMenuItem(value: t['tier'].toString(), child: Text(_tierLabel(t), overflow: TextOverflow.ellipsis)),
+    ];
+  }
+
+  Future<void> _showChangePlanDialog(String currentTier) async {
+    final tiers = _sortedTiers();
+    if (tiers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Plans could not be loaded. Pull to refresh and try again.")),
+      );
+      return;
+    }
+    String chosen = tiers.any((t) => t['tier'] == currentTier) ? currentTier : tiers.first['tier'].toString();
+    final reasonController = TextEditingController();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text("Change plan"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                "Moves this school to another plan now, with no payment recorded. The expiry date stays as it is.",
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: chosen,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: "New plan", border: OutlineInputBorder()),
+                items: [
+                  for (final t in tiers)
+                    DropdownMenuItem(value: t['tier'].toString(), child: Text(_tierLabel(t), overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setDialogState(() => chosen = v ?? chosen),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: "Reason (required)", border: OutlineInputBorder()),
+                maxLines: 2,
+                onChanged: (_) => setDialogState(() {}),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+            FilledButton(
+              onPressed: reasonController.text.trim().isEmpty || chosen == currentTier
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              child: const Text("Change plan"),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    setState(() => _isActionInProgress = true);
+    try {
+      await _supabase.rpc('set_school_tier', params: {
+        'p_school_id': _school['id'].toString(),
+        'p_tier': chosen,
+        'p_reason': reasonController.text.trim(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Plan changed")));
+      }
+      await _fetchAll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Failed: $e"), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isActionInProgress = false);
+    }
+  }
+
   Future<void> _confirmAndSetStaffAttendance(bool activate) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -360,7 +471,7 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                   Text("Record Payment", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: textColor)),
                   const SizedBox(height: 8),
                   Text(
-                    "Logs the transaction, activates the school, and updates the subscription expiry date.",
+                    "Logs the transaction, activates the school, and updates the subscription expiry date. If the school's current period is still running, the new period starts when it ends, so no paid days are lost.",
                     style: TextStyle(fontSize: 13, color: TD.muted(isDark), height: 1.4),
                   ),
                   const SizedBox(height: 24),
@@ -396,12 +507,9 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                     second: DropdownButtonFormField<String>(
                           initialValue: selectedTier,
                           dropdownColor: sheetColor,
-                          decoration: _sheetFieldDecoration("Tier", isDark),
-                          items: const [
-                            DropdownMenuItem(value: 'tier_2', child: Text("Tier 2")),
-                            DropdownMenuItem(value: 'tier_3', child: Text("Tier 3")),
-                            DropdownMenuItem(value: 'tier_4', child: Text("Tier 4")),
-                          ],
+                          decoration: _sheetFieldDecoration("Plan", isDark),
+                          isExpanded: true,
+                          items: _paidTierItems(),
                           onChanged: (val) => setSheetState(() => selectedTier = val!),
                         ),
                   ),
@@ -822,6 +930,21 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
               color: PUi.ink(isDark),
             ),
           ),
+          if (isFreeGranted) ...[
+            const SizedBox(height: 6),
+            Text(
+              "Free access: gets every feature and limit of the Enterprise plan",
+              style: TextStyle(color: PUi.muted(isDark), fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _isActionInProgress ? null : () => _showChangePlanDialog(tier),
+              icon: const Icon(Icons.swap_vert_rounded, size: 18),
+              label: const Text("Change plan", style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
           if (expiryText != null) ...[
             const SizedBox(height: 6),
             Text(
@@ -879,7 +1002,8 @@ class _SchoolMasterDetailsScreenState extends State<SchoolMasterDetailsScreen> {
                       ),
                     ),
                     Text(
-                      ['tier_3', 'tier_4'].contains(_school['subscription_tier'])
+                      (_school['is_free_granted'] == true ||
+                              ['tier_3', 'tier_4'].contains(_school['subscription_tier']))
                           ? "Premium feature · daily staff check-in"
                           : "Needs the Premium or Enterprise plan to work",
                       style: TextStyle(color: PUi.muted(isDark), fontSize: 11.5),

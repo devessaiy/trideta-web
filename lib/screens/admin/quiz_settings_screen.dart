@@ -51,7 +51,7 @@ class _QuizSettingsScreenState extends State<QuizSettingsScreen> {
     try {
       final school = await _db
           .from('schools')
-          .select('subscription_tier, quiz_question_count')
+          .select('subscription_tier, is_free_granted, quiz_question_count')
           .eq('id', widget.schoolId)
           .single();
       var tierMax = 10;
@@ -59,7 +59,10 @@ class _QuizSettingsScreenState extends State<QuizSettingsScreen> {
         final tier = await _db
             .from('subscription_tiers')
             .select('max_quiz_questions')
-            .eq('tier', (school['subscription_tier'] ?? 'tier_1').toString())
+            // Free access gets the biggest plan's limit.
+            .eq('tier', school['is_free_granted'] == true
+                ? 'tier_4'
+                : (school['subscription_tier'] ?? 'tier_1').toString())
             .maybeSingle();
         tierMax = ((tier?['max_quiz_questions'] as num?) ?? 10).toInt().clamp(5, 50);
       } catch (_) {}

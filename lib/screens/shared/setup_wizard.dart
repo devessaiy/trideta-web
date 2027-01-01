@@ -29,7 +29,21 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
   String? _schoolId;
 
   // --- STEP 1: TIMELINE ---
-  String _selectedSession = "2025/2026";
+  // The session list follows today's date: three sessions back and three
+  // ahead, starting on the session a school is in today. A Nigerian
+  // session starts in September, so January 2027 is in 2026/2027.
+  static int _currentSessionStartYear() {
+    final now = DateTime.now();
+    return now.month >= 9 ? now.year : now.year - 1;
+  }
+
+  static List<String> _generateDynamicSessions() {
+    final int start = _currentSessionStartYear();
+    return [for (int y = start - 3; y <= start + 3; y++) "$y/${y + 1}"];
+  }
+
+  String _selectedSession =
+      "${_currentSessionStartYear()}/${_currentSessionStartYear() + 1}";
   String _selectedTerm = "1st Term";
 
   // --- STEP 2: CLASSES (Relational State) ---
@@ -394,7 +408,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen>
         TDropdown<String>(
           label: "Current session",
           icon: Icons.calendar_today_rounded,
-          items: const ["2024/2025", "2025/2026", "2026/2027"],
+          items: _generateDynamicSessions(),
           value: _selectedSession,
           onChanged: (val) => setState(() => _selectedSession = val ?? _selectedSession),
         ),

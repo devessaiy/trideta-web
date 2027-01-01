@@ -161,12 +161,13 @@ Deno.serve(async (req) => {
           .eq("id", job.lesson_note_id)
           .maybeSingle();
         const { data: school } = await supabase
-          .from("schools").select("ai_quiz_enabled, subscription_tier, quiz_question_count").eq("id", job.school_id).maybeSingle();
+          .from("schools").select("ai_quiz_enabled, subscription_tier, is_free_granted, quiz_question_count").eq("id", job.school_id).maybeSingle();
         // Questions per note: what the school chose, never more than its tier
         // allows (Free 10, Standard 25, Premium and Enterprise 50).
         const { data: tierRow } = await supabase
           .from("subscription_tiers").select("max_quiz_questions")
-          .eq("tier", school?.subscription_tier ?? "tier_1").maybeSingle();
+          // Free access gets the biggest plan's limit.
+          .eq("tier", school?.is_free_granted ? "tier_4" : (school?.subscription_tier ?? "tier_1")).maybeSingle();
         const tierMax = Math.min(Math.max(Number(tierRow?.max_quiz_questions) || 10, 5), 50);
         const chosen = Number(school?.quiz_question_count) || tierMax;
         const wanted = Math.min(Math.max(chosen, 5), tierMax);
